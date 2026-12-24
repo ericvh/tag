@@ -4,7 +4,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { T, DX, DZ, CELL, LVL } from './fields.js';
 import { surfH, cellX, cellZ } from './sim.js';
-import { SKIN, HAIRCOL, lookFor, drawLogo } from './cast.js';
+import { SKIN, HAIRCOL, FUR, lookFor, drawLogo } from './cast.js';
 
 export { THREE };
 
@@ -388,7 +388,10 @@ export function createWorld(canvas) {
     crown: new THREE.SphereGeometry(1, 14, 8, 0, 6.2832, 0, 1.5),      // the top of a head of hair
     shell: new THREE.SphereGeometry(1, 14, 10, Math.PI / 2 + 0.95, 6.2832 - 1.9, 0, 2.25),   // hair that leaves the face open
     hood: new THREE.SphereGeometry(1, 14, 10, Math.PI / 2 + 0.75, 6.2832 - 1.5, 0, 2.5),
-    cape: new THREE.CylinderGeometry(0.56, 1, 1, 8, 1, true, Math.PI / 2, Math.PI),   // the back half of a cone: hangs from the shoulders
+    cape: new THREE.CylinderGeometry(0.56, 1, 1, 8, 1, true, Math.PI / 2, Math.PI),
+    // a heater shield: flat along the top, curving in to a point. One wide, about 1.2 tall, one deep.
+    shield: (() => { const sh = new THREE.Shape(); sh.moveTo(-0.5, 0.5); sh.lineTo(0.5, 0.5); sh.lineTo(0.5, 0.12); sh.quadraticCurveTo(0.48, -0.42, 0, -0.72); sh.quadraticCurveTo(-0.48, -0.42, -0.5, 0.12); sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 7 }); g.translate(0, 0, -0.5); return g; })(),   // the back half of a cone: hangs from the shoulders
     skirt: new THREE.CylinderGeometry(0.62, 1, 1, 14, 1, true), ring: new THREE.TorusGeometry(1, 0.16, 5, 12),
     bib: (() => { const g = new THREE.BufferGeometry(), w = 0.07, z = 0.001;
       g.setAttribute('position', new THREE.Float32BufferAttribute([-w, -w, z, w, -w, z, w, w, z, -w, -w, z, w, w, z, -w, w, z], 3));
@@ -476,15 +479,16 @@ export function createWorld(canvas) {
     let hs = ((a.num * 2654435761) >>> 0) || 1;
     const rnd = () => { hs ^= hs << 13; hs >>>= 0; hs ^= hs >>> 17; hs ^= hs << 5; hs >>>= 0; return hs / 4294967296; };
     const pick = arr => arr[(rnd() * arr.length) | 0];
-    const f = L.sex === 'f' ? 1 : 0;
-    const skin = SKIN[L.skin % SKIN.length], hairC = HAIRCOL[L.hairColor % HAIRCOL.length], top0 = pick(BLACKS), bottom0 = pick(BLACKS), lip = pick([0x6a3a36, 0x7a4038, 0x241014, 0x4a1c22]);
+    const creature = L.creature && L.creature !== 'none' ? L.creature : '';
+    const f = L.sex === 'f' && !creature ? 1 : 0;
+    const skin = creature ? FUR[L.fur % FUR.length] : SKIN[L.skin % SKIN.length], hairC = HAIRCOL[L.hairColor % HAIRCOL.length], top0 = pick(BLACKS), bottom0 = pick(BLACKS), lip = pick([0x6a3a36, 0x7a4038, 0x241014, 0x4a1c22]);
     // weight against height sets the build: 1 is medium, 0.8 slight, 1.5 very heavy. Limbs thicken less than the trunk does.
     const bmi = L.weight / (L.height / 100) ** 2;
     const build = Math.max(0.8, Math.min(1.55, 1 + (bmi - 22) * 0.032)) * (L.outfit === 'layers' ? 1.16 : 1), lb = 1 + (build - 1) * 0.6;
-    const top = L.outfit === 'none' ? skin : top0, bottom = L.outfit === 'none' ? skin : bottom0;
+    const top = L.outfit === 'none' ? skin : top0, bottom = L.outfit === 'none' || creature ? skin : bottom0;      // fur all the way down
     const sw = (f ? 0.168 : 0.192) * (1 + (lb - 1) * 0.25);              // half shoulder width
     const tzs = (f ? 0.6 : 0.64) * build * (bmi > 26 ? 1 + (bmi - 26) * 0.012 : 1);   // how deep the chest is
-    const style = L.hair, outfit = L.outfit, legwear = L.legs;
+    const style = L.hair, outfit = L.outfit, legwear = creature ? 'jeans' : L.legs;
     const nude = outfit === 'none', tank = outfit === 'tank', coat = outfit === 'trench' || outfit === 'robe' || outfit === 'layers', bundled = outfit === 'layers';
     const sleeves = outfit === 'tee' || tank || nude ? 0 : 1, glasses = !!L.glasses, mood = (rnd() - 0.5) * 0.5;
     const beardKind = L.beard === true ? 'full' : L.beard || 'none', beard = beardKind === 'full' && style !== 'hood';
@@ -504,7 +508,10 @@ export function createWorld(canvas) {
     const checkMat = glitter ? new THREE.MeshPhongMaterial({ map: glitterTex, emissive: 0xffffff, emissiveMap: glitterTex, emissiveIntensity: 0.3, specular: 0xffffff, shininess: 90 }) : checker ? new THREE.MeshLambertMaterial({ map: checkTex }) : null;
     const cloth = (parent, parts, around, cell) => { const o = mesh(parent, parts, checkMat); wrapUV(o.geometry, around, cell); return o; };
     const pel = [[cyl, 0x1d1d21, 0, 0.105, 0, (f ? 0.132 : 0.146) * build, 0.035, hipZ], [box, 0x6c6f76, 0, 0.105, hipZ, 0.034, 0.028, 0.008]];
-    if (nude) { pel.length = 0; for (const s of [-1, 1]) pel.push([box, INK, 0, -0.015, s * (hipZ + 0.05), 0.36 * build, 0.15, 0.012]); }   // nothing on, so: a black bar, fore and aft
+    if (nude || creature) pel.length = 0;
+    if (nude && !creature) for (const s of [-1, 1]) pel.push([box, INK, 0, -0.015, s * (hipZ + 0.05), 0.36 * build, 0.15, 0.012]);   // nothing on, so: a black bar, fore and aft
+    if (creature === 'bunny') pel.push([sph, 0xf0eef2, 0, 0.0, -(hipZ + 0.06), 0.07, 0.07, 0.07]);
+    if (creature === 'bear') pel.push([sph, skin, 0, 0.03, -(hipZ + 0.04), 0.045, 0.045, 0.045]);
     if (checker) cloth(hip, [[PELVIS[f], 0xffffff, 0, 0, 0, build, 1, 0.7 * build]], 10, 0.055); else pel.push([PELVIS[f], bottom, 0, 0, 0, build, 1, 0.7 * build]);
     if (legwear === 'skirt' && !nude && !coat) pel.push([PG.skirt, top, 0, -0.13, 0, 0.27 * build, 0.3, 0.215 * build]);
     // long coats and robes hang from the waist over the legs
@@ -536,6 +543,9 @@ export function createWorld(canvas) {
       // the robe crosses over at the chest
       tor.push([box, 0x34343a, -0.02, 0.36, chestZ - 0.012, 0.024, 0.36, 0.012, 0, 0, -0.5], [box, 0x34343a, 0.04, 0.38, chestZ - 0.014, 0.024, 0.3, 0.012, 0, 0, 0.5], [sph, skin, 0, 0.49, chestZ - 0.07, 0.05, 0.05, 0.03]);
     }
+    // a pale belly on a bear; a seam and a patch on something stuffed
+    if (creature === 'bear' && nude) tor.push([sph, dark(skin, 1.5), 0, 0.2, chestZ - 0.075, 0.12 * build, 0.17, 0.085]);
+    if (creature === 'bunny') { tor.push([sph, 0xf0eef2, 0, 0.49, chestZ - 0.07, 0.06, 0.05, 0.03]); if (nude) tor.push([box, dark(skin, 0.55), 0, 0.24, chestZ + 0.002, 0.006, 0.44, 0.006], [box, dark(skin, 0.7), 0.07, 0.14, chestZ - 0.002, 0.07, 0.06, 0.01, 0, 0, 0.2]); }
     if (nude && f) tor.push([box, INK, 0, 0.3, chestZ + 0.035, 0.34 * build, 0.1, 0.012]);
     // the cape is drawn twice: once for its outside, and once mirrored so that its lining shows from the front
     if (L.cape) tor.push([PG.cape, 0x0a0a0d, 0, -0.07, -0.015, 0.37 * build, 1.06, 0.34 * tzs / 0.62], [PG.cape, 0x1a1a22, 0, -0.07, -0.015, -0.37 * build, 1.06, 0.34 * tzs / 0.62], [PG.cape, 0x1c1c24, 0, 0.475, -0.01, 0.33 * build, 0.07, 0.3 * tzs / 0.62], [lo, 0x8a8c90, 0, 0.47, chestZ - 0.03, 0.018, 0.018, 0.01], [box, 0x0a0a0d, 0, 0.475, chestZ - 0.045, 0.3 * build, 0.03, 0.012]);
@@ -574,13 +584,31 @@ export function createWorld(canvas) {
     else if (style === 'bob') { crownOn(0.016); hp.push([shell, hairC, 0, cy - 0.012, -0.004, R[0] + 0.022, R[1] + 0.026, R[2] + 0.02, 0, 0, 0], [box, hairC, 0, 0.165, 0.086, 0.15, 0.03, 0.03, 0.2, 0, 0]); }
     else if (style === 'pony') { crownOn(0.012); hp.push([shell, hairC, 0, cy + 0.02, -0.004, ...H(0.008), 0.25, 0, 0], [lo, hairC, 0, 0.15, -0.115, 0.03, 0.03, 0.03], [cap, hairC, 0, 0.03, -0.165, 0.028, 0.028, 0.028, 0.5, 0, 0]); }
     else if (style === 'longpony') { crownOn(0.012); hp.push([shell, hairC, 0, cy + 0.02, -0.004, ...H(0.008), 0.25, 0, 0], [lo, hairC, 0, 0.14, -0.115, 0.032, 0.032, 0.032], [lo, 0x8a8c90, 0, 0.1, -0.135, 0.02, 0.014, 0.02], [cap, hairC, 0, -0.1, -0.165, 0.026, 0.066, 0.026, 0.13, 0, 0], [cone4, hairC, 0, -0.33, -0.196, 0.024, 0.07, 0.024, Math.PI + 0.13, 0, 0]); }
+    else if (style === 'widehat') { hp.push([shell, hairC, 0, cy - 0.006, -0.004, R[0] + 0.012, R[1] + 0.012, R[2] + 0.012, 0, 0, 0], [cyl, 0x0b0b0e, 0, cy + 0.066, -0.004, 0.37, 0.014, 0.37, -0.07, 0, 0.04], [cyl, 0x0d0d11, 0, cy + 0.125, -0.008, 0.102, 0.12, 0.11, -0.07, 0, 0.04], [cyl, 0x3a3a42, 0, cy + 0.088, -0.006, 0.105, 0.03, 0.113, -0.07, 0, 0.04], [sph, 0x0d0d11, 0, cy + 0.185, -0.012, 0.1, 0.03, 0.108]); }
     else if (style === 'bun') { crownOn(0.012); hp.push([shell, hairC, 0, cy + 0.02, -0.004, ...H(0.008), 0.25, 0, 0], [sph, hairC, 0, 0.205, -0.065, 0.048, 0.044, 0.048]); }
     else if (style === 'braids') { crownOn(0.014); hp.push([shell, hairC, 0, cy + 0.01, -0.004, ...H(0.01), 0.1, 0, 0]); for (const s of [-1, 1]) { hp.push([cap, hairC, s * 0.098, -0.07, 0.02, 0.021, 0.036, 0.021, 0.1, 0, s * -0.08]); hp.push([lo, 0x8a8c90, s * 0.105, -0.165, 0.03, 0.014, 0.014, 0.014]); } }
     else if (style === 'mohawk') { crownOn(0.003, -0.2); hp[hp.length - 1][1] = dark(hairC, 0.6); for (let i = 0; i < 6; i++) { const an = -0.5 + i * 0.5; hp.push([box, hairC, 0, cy + Math.cos(an) * 0.135, Math.sin(an) * -0.118 + 0.01, 0.022, 0.085, 0.075, an, 0, 0]); } }
-    else if (style === 'beanie') { hp.push([crown, top, 0, cy + 0.008, -0.004, ...H(0.012), -0.18, 0, 0], [cyl, dark(top, 1.4), 0, cy + 0.03, -0.006, R[0] + 0.014, 0.034, R[2] + 0.014, -0.18, 0, 0]); if (rnd() < 0.6) hp.push([shell, hairC, 0, cy - 0.03, -0.004, R[0] + 0.01, R[1] - 0.01, R[2] + 0.008, 0, 0, 0]); }
+    else if (style === 'beanie') { hp.push([crown, top, 0, cy + 0.008, -0.004, ...H(0.012), -0.18, 0, 0], [cyl, dark(top, 1.4), 0, cy + 0.03, -0.006, R[0] + 0.014, 0.034, R[2] + 0.014, -0.18, 0, 0]); if (rnd() < 0.6 || a.look) hp.push([shell, hairC, 0, cy - 0.03, -0.004, R[0] + 0.01, R[1] - 0.01, R[2] + 0.008, 0, 0, 0]); }   // hair shows under it, always for someone designed
     else if (style === 'hood') { hp.push([PG.hood, top, 0, cy, -0.012, R[0] + 0.03, R[1] + 0.03, R[2] + 0.034, -0.1, 0, 0]); crownOn(0.006, -0.25); }
+    if (creature) {
+      // not a person's head at all: everything above is set aside
+      hp.length = 0; const pale = dark(skin, 1.45), NOSE = 0x0a0a0c;
+      if (creature === 'bear') {
+        hp.push([sph, skin, 0, 0.095, 0, 0.118, 0.115, 0.118], [sph, pale, 0, 0.06, 0.088, 0.058, 0.046, 0.055], [lo, NOSE, 0, 0.078, 0.14, 0.021, 0.015, 0.012], [box, NOSE, 0, 0.046, 0.138, 0.004, 0.03, 0.004]);
+        for (const s of [-1, 1]) hp.push([sph, skin, s * 0.088, 0.196, -0.005, 0.042, 0.042, 0.02], [sph, pale, s * 0.088, 0.194, 0.009, 0.025, 0.025, 0.012]);
+      } else {
+        const PINK = 0xe58fb3, WHITE = 0xf0eef2, SEAM = dark(skin, 0.5);
+        hp.push([sph, skin, 0, 0.095, 0, 0.112, 0.118, 0.112], [lo, PINK, 0, 0.074, 0.12, 0.015, 0.011, 0.01], [box, WHITE, 0, 0.022, 0.11, 0.028, 0.032, 0.008], [box, 0x9a98a0, 0, 0.022, 0.1145, 0.002, 0.032, 0.002]);
+        for (const s of [-1, 1]) hp.push([sph, WHITE, s * 0.028, 0.055, 0.09, 0.035, 0.03, 0.031]);
+        // one ear up, one bent over; a seam over the top of the head and a patch, because it has been through a few pits
+        hp.push([cap, skin, -0.052, 0.37, -0.012, 0.032, 0.054, 0.014, -0.1, 0, 0.12], [cap, PINK, -0.052, 0.37, 0.001, 0.017, 0.042, 0.008, -0.1, 0, 0.12]);
+        hp.push([cap, skin, 0.05, 0.285, -0.012, 0.032, 0.03, 0.014, -0.1, 0, -0.12], [cap, skin, 0.125, 0.385, 0.0, 0.032, 0.028, 0.014, 0.1, 0, -1.25], [cap, PINK, 0.125, 0.382, 0.012, 0.017, 0.02, 0.008, 0.1, 0, -1.25]);
+        hp.push([box, dark(skin, 0.7), -0.062, 0.155, 0.082, 0.045, 0.04, 0.012, -0.35, -0.6, 0.2]);
+        for (let i = 0; i < 5; i++) hp.push([box, SEAM, 0, 0.212 - i * i * 0.004, 0.02 + i * 0.02, 0.018, 0.004, 0.004, 0, 0, i % 2 ? 0.5 : -0.5]);
+      }
+    }
     mesh(head, hp);
-    const pupils = []; for (const s of [-1, 1]) pupils.push([lo, 0xffffff, s * 0.036, 0.088, 0.0915 + eyeZ, 0.0085, 0.0095, 0.006]);
+    const pupils = []; for (const s of [-1, 1]) pupils.push(creature === 'bear' ? [lo, 0xffffff, s * 0.046, 0.11, 0.105, 0.013, 0.014, 0.008] : creature ? [lo, 0xffffff, s * 0.044, 0.112, 0.097, 0.018, 0.018, 0.008] : [lo, 0xffffff, s * 0.036, 0.088, 0.0915 + eyeZ, 0.0085, 0.0095, 0.006]);
     const eyes = mesh(head, pupils, eyeMat);
 
     // arms: shoulder, sleeve, forearm, a hand with a thumb
@@ -607,10 +635,13 @@ export function createWorld(canvas) {
       mesh(elbow, lowp);
       if (L.shield && s === 1) {
         // carried on the left forearm, facing forward: a black board with the words on it
-        const sg = new THREE.Group(); sg.position.set(0.03, -0.13, fa + 0.05); elbow.add(sg);
-        mesh(sg, [[box, INK, 0, 0, 0, 0.46, 0.24, 0.022], [box, 0x26262c, 0, 0, -0.004, 0.48, 0.26, 0.016], [box, 0x26262c, 0, 0.02, -0.03, 0.05, 0.12, 0.04]]);
+        const sg = new THREE.Group(); sg.position.set(0.03, -0.1, fa + 0.055); elbow.add(sg);
+        // shield-shaped: a steel rim round a black face, rivets at the corners, a strap behind, the word across the top
+        const SW = 0.46, sp = [[PG.shield, 0x4a4b54, 0, 0, -0.004, SW + 0.04, SW + 0.04, 0.018], [PG.shield, INK, 0, 0.002, 0.004, SW, SW, 0.022], [box, 0x26262c, 0, 0.02, -0.03, 0.05, 0.14, 0.04]];
+        for (const [rx, ry] of [[-0.4, 0.4], [0.4, 0.4], [-0.38, 0.0], [0.38, 0.0], [0, -0.56]]) sp.push([lo, 0x8a8c90, rx * SW, ry * SW, 0.016, 0.011, 0.011, 0.006]);
+        mesh(sg, sp);
         const wm = new THREE.MeshLambertMaterial({ map: wordTexture(L.shield.toUpperCase()), color: 0xcfcfca, emissive: 0x1a1a1a, transparent: true, depthWrite: false }); extras.push(wm);
-        const wp = new THREE.Mesh(PG.bib, wm); wp.scale.set(3.1, 1.55, 1); wp.position.z = 0.013; sg.add(wp);
+        const wp = new THREE.Mesh(PG.bib, wm); wp.scale.set(2.7, 1.35, 1); wp.position.set(0, 0.085, 0.017); sg.add(wp);
       }
       const hold = new THREE.Group(); hold.position.y = -0.275; hold.rotation.x = Math.PI / 2; elbow.add(hold);
       arms.push({ p, elbow, hold });

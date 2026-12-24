@@ -1,6 +1,6 @@
 // Vampire tag: the Cast tab. Editing people, recording their lines, asking Claude to write lines
 // from a description, and moving a cast between copies of the game.
-import { SKIN, HAIRCOL, HAIRCOL_NAMES, HAIR, OUTFITS, LEGS, BEARDS, EMBLEMS, LINES, LINE, MAX_VARIANTS, MAX_LINE, GROUP_SIZE, MAX_GROUPS, TEAM_NAMES,
+import { SKIN, HAIRCOL, HAIRCOL_NAMES, HAIR, OUTFITS, LEGS, BEARDS, CREATURES, FUR, FUR_NAMES, EMBLEMS, LINES, LINE, MAX_VARIANTS, MAX_LINE, GROUP_SIZE, MAX_GROUPS, TEAM_NAMES,
   newCharacter, cleanCharacter, cleanCast, cleanLines, cleanLook, loadCast, saveCast, encodeCast, decodeCast, groupsOf, groupLabel, inGroup, restoreTeam,
   clipKey, putClip, delClip, allClips, feet, pounds, shrinkImage, variants, lookFor } from './cast.js';
 
@@ -103,6 +103,8 @@ export function initCast(ctx) {
     $('chHeight').value = L.height; $('chHeightN').textContent = `${feet(L.height)} · ${L.height} cm`;
     $('chWeight').value = L.weight; $('chWeightN').textContent = `${pounds(L.weight)} · ${L.weight} kg`;
     swatches($('chSkin'), SKIN, null, () => L.skin, i => { L.skin = i; });
+    swatches($('chFur'), FUR, FUR_NAMES, () => L.fur, i => { L.fur = i; });
+    const beast = L.creature !== 'none'; $('chCreature').value = L.creature; $('chFurRow').hidden = !beast; $('chSkinRow').hidden = beast; $('chCreatureNote').hidden = !beast;
     swatches($('chHairCol'), HAIRCOL, HAIRCOL_NAMES, () => L.hairColor, i => { L.hairColor = i; });
     $('chHair').value = L.hair; $('chBeard').value = L.beard; $('chGlasses').checked = L.glasses; $('chCape').checked = L.cape; $('chMask').checked = L.mask; $('chStreamers').checked = L.streamers; $('chShield').value = L.shield; $('chOutfit').value = L.outfit; $('chLegs').value = L.legs;
     $('chLogoKind').value = L.logo.kind; $('chEmblem').value = L.logo.emblem; $('chLogoText').value = L.logo.text;
@@ -123,7 +125,7 @@ export function initCast(ctx) {
         const key = clipKey(c.id, def.key, n), clip = S.clips.get(key), row = el('div', { cls: 'say' });
         if (def.fixed) row.append(el('span', { cls: 'fixed', text: `“${text}”` }));
         else {
-          const inp = el('input', { type: 'text', value: typed, maxlength: String(MAX_LINE), placeholder: n ? 'another way of saying it' : def.text[0], ariaLabel: `${def.when}, version ${n + 1}` });
+          const inp = el('input', { type: 'text', value: typed, maxlength: String(MAX_LINE), placeholder: n ? 'another way of saying it' : def.text[0] || 'nothing: they howl', ariaLabel: `${def.when}, version ${n + 1}` });
           inp.addEventListener('change', () => {
             const arr = (c.lines[def.key] || []).slice(); arr[n] = inp.value;
             const kept = cleanLines({ [def.key]: arr.filter(v => v && v.trim()) })[def.key];
@@ -151,10 +153,11 @@ export function initCast(ctx) {
 
   // ---- wiring ----------------------------------------------------------------------------
   const fill = (id, list) => { for (const [v, t] of list) $(id).append(el('option', { value: v, text: t })); };
-  fill('chHair', HAIR); fill('chOutfit', OUTFITS); fill('chLegs', LEGS); fill('chEmblem', EMBLEMS); fill('chBeard', BEARDS);
+  fill('chHair', HAIR); fill('chOutfit', OUTFITS); fill('chLegs', LEGS); fill('chEmblem', EMBLEMS); fill('chBeard', BEARDS); fill('chCreature', CREATURES);
   const on = (id, evn, fn) => $(id).addEventListener(evn, () => { const c = sel(); if (c) fn(c, $(id)); });
   on('chName', 'input', (c, e) => { c.name = cleanCharacter({ name: e.value }).name; changed(true); drawList(); });
   on('chMe', 'change', (c, e) => { for (const o of mine()) o.me = false; c.me = e.checked; changed(true); drawGroups(); drawList(); });
+  on('chCreature', 'change', (c, e) => { c.look.creature = e.value; if (e.value === 'bunny' && c.look.fur === 0) c.look.fur = 6; changed(); drawEditor(); });
   on('chSex', 'change', (c, e) => { c.look.sex = e.value; changed(); });
   on('chHeight', 'input', (c, e) => { c.look.height = +e.value; $('chHeightN').textContent = `${feet(c.look.height)} · ${c.look.height} cm`; changed(); });
   on('chWeight', 'input', (c, e) => { c.look.weight = +e.value; $('chWeightN').textContent = `${pounds(c.look.weight)} · ${c.look.weight} kg`; changed(); });
@@ -205,7 +208,7 @@ export function initCast(ctx) {
   wb.addEventListener('click', async () => {
     const c = sel(); if (!c || !sampler) return;
     if (c.prompt.trim().length < 8) { wm.textContent = 'Describe them first: a sentence or two is enough.'; return; }
-    const todo = LINES.filter(l => !l.fixed);
+    const todo = LINES.filter(l => !l.fixed && !l.optional);
     const ask = `You are writing short spoken lines for one player in "vampire tag": a night game of tag played by friends on a big wooden playground. One player starts as the vampire and turns the others by tagging them; humans can turn a vampire back with a wooden stake, or drive them off with a cross; touching the ground means standing still and counting to ten.
 
 The player's name: ${JSON.stringify(c.name)}

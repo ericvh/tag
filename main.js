@@ -510,7 +510,8 @@ const farOf = o => (o && S.me ? Math.hypot(o.x - S.me.x, o.z - S.me.z) : 0);
 // One of a player's lines, in one of their ways of saying it: their own recording if this device holds one,
 // else the computer voice. True if something will be heard, so the caller can skip its stand-in sound.
 function sayLine(key, a, range = 16, prio = 1, opt = {}) {
-  const def = LINE[key], ch = S.chars[a.id] || null, list = variants(ch, key), n = (Math.random() * list.length) | 0, text = list[n];
+  const def = LINE[key], ch = S.chars[a.id] || null, list = variants(ch, key), n = opt.n !== undefined ? opt.n : (Math.random() * list.length) | 0, text = list[n];
+  if (!text) return false;
   const dist = opt.all ? 0 : farOf(a);
   if (opt.bubble !== false && (!opt.near || dist <= range)) world.say(a.id, text, opt.color || '#e4e9f5', opt.secs || 2.4);
   if (S.opts.speech === false || dist > range) return false;
@@ -561,10 +562,15 @@ function handleEvents() {
         if (!e.hit) { sayLine('awkward', a, 16, 1, { secs: 2.6 }); world.say(b.id, '…', '#e4e9f5', 2); }
         break;
       case 'howl':
-        S.howls++; world.say(a.id, 'Awoooo!', '#ff8d84', 2.6); audio.howl(a.x, a.y + 1.5, a.z);
-        if (a === me) { banner('You have been turned. You are a vampire now.', 4); rebuildTouch(); }
-        else if (me.know[a.id] === 2) log(`${tag(a)} howls ${whereabouts(a)}: turned.`);
-        else log(`A howl ${whereabouts(a)}. Someone has been turned.`);
+        S.howls++;
+        { // most people howl; a few have something of their own to say instead, and say it just as loudly
+          const own = variants(S.chars[a.id] || null, 'turned'), n = (Math.random() * own.length) | 0, cry = own[n] || '';
+          if (!cry) { world.say(a.id, 'Awoooo!', '#ff8d84', 2.6); audio.howl(a.x, a.y + 1.5, a.z); }
+          else if (!sayLine('turned', a, 40, 2, { n, color: '#ff8d84', secs: 2.6 })) audio.howl(a.x, a.y + 1.5, a.z);     // nothing here can speak: the howl stands in
+          if (a === me) { banner('You have been turned. You are a vampire now.', 4); rebuildTouch(); }
+          else if (me.know[a.id] === 2) log(cry ? `${tag(a)} ${whereabouts(a)}: “${cry}” Turned.` : `${tag(a)} howls ${whereabouts(a)}: turned.`);
+          else log(cry ? `“${cry}” ${whereabouts(a)}. Someone has been turned.` : `A howl ${whereabouts(a)}. Someone has been turned.`);
+        }
         if (e.by >= 0 && A[e.by] !== me) later(1600, () => quip('tagged', A[e.by], 7, 0.8));     // said low, to the one just bitten
         break;
       case 'thanks':

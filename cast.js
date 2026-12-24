@@ -15,9 +15,13 @@ import { TEAMS } from './teams.js';
 export const SKIN = [0xc9a183, 0x8a6248, 0xe0b99a, 0x6b4a36, 0xb98a68, 0xd7ad8c, 0x7a5540, 0xeccdb4, 0x54382a];
 export const HAIRCOL = [0x0d0b0a, 0x1c130d, 0x2a1d14, 0x3d2817, 0x6b4a2a, 0xa98a55, 0xc8c4bc, 0x8a2a20, 0x5a1a1a, 0x1c2a5a, 0x4a1c5a, 0x2a5a3a];
 export const HAIRCOL_NAMES = ['Black', 'Near black', 'Dark brown', 'Brown', 'Light brown', 'Blond', 'White', 'Red', 'Dyed crimson', 'Dyed blue', 'Dyed purple', 'Dyed green'];
-export const HAIR = [['crop', 'Short crop'], ['buzz', 'Buzz cut'], ['shag', 'Shaggy'], ['curly', 'Curly'], ['long', 'Long and straight'], ['bob', 'Bob'], ['pony', 'Ponytail'], ['longpony', 'Long ponytail'], ['bun', 'Bun'], ['braids', 'Two braids'], ['mohawk', 'Mohawk'], ['bald', 'Bald'], ['beanie', 'Beanie'], ['hood', 'Hood up']];
+export const HAIR = [['crop', 'Short crop'], ['buzz', 'Buzz cut'], ['shag', 'Shaggy'], ['curly', 'Curly'], ['long', 'Long and straight'], ['bob', 'Bob'], ['pony', 'Ponytail'], ['longpony', 'Long ponytail'], ['bun', 'Bun'], ['braids', 'Two braids'], ['mohawk', 'Mohawk'], ['bald', 'Bald'], ['beanie', 'Beanie'], ['hood', 'Hood up'], ['widehat', 'Giant wide-brimmed hat']];
 export const OUTFITS = [['tee', 'T-shirt'], ['tank', 'Tank top'], ['long', 'Long sleeves'], ['hoodie', 'Hoodie'], ['jacket', 'Jacket'], ['trench', 'Trench coat'], ['robe', 'Long robe'], ['layers', 'Far too many layers'], ['none', 'Nothing (censored)']];
 export const LEGS = [['jeans', 'Jeans'], ['shorts', 'Shorts'], ['skirt', 'Skirt and tights'], ['checker', 'Checkered trousers'], ['glitter', 'Glitter trousers']];
+// Not everyone who plays is a person. A bear is a bear; a bunny is a stuffed one. They come in fur, not skin.
+export const CREATURES = [['none', 'A person'], ['bear', 'A bear'], ['bunny', 'A stuffed bunny']];
+export const FUR = [0x5a3a22, 0x3a2616, 0x17171a, 0xa87838, 0xdad6cc, 0x77787e, 0x6a2fa0, 0xd978a8, 0x2f5fa8, 0x3f8a52];
+export const FUR_NAMES = ['Brown', 'Dark brown', 'Black', 'Honey', 'White', 'Grey', 'Purple', 'Pink', 'Blue', 'Green'];
 export const BEARDS = [['none', 'None'], ['full', 'Full beard'], ['chin', 'Long thin chin beard']];
 // Shirt emblems: all drawn here, none of them anyone's trademark.
 export const EMBLEMS = [['moon', 'Crescent moon'], ['bat', 'Bat'], ['skull', 'Skull'], ['bolt', 'Lightning bolt'], ['star', 'Star'], ['web', 'Spider web'], ['coffin', 'Coffin'], ['eye', 'Eye'], ['stake', 'Crossed stakes'], ['flame', 'Flame']];
@@ -39,10 +43,10 @@ export function lookFor(num) {
     skin: (rnd() * SKIN.length) | 0, hairColor: pick([0, 0, 1, 2, 3, 4, 5, 8, 9, 10, 6, 7]),
     hair: f ? pick(['long', 'long', 'pony', 'pony', 'bun', 'bob', 'bob', 'braids', 'crop', 'curly', 'beanie', 'hood', 'mohawk']) : pick(['crop', 'crop', 'buzz', 'buzz', 'curly', 'long', 'pony', 'mohawk', 'bald', 'beanie', 'beanie', 'hood', 'shag']),
     outfit: pick(['tee', 'tee', 'long', 'hoodie', 'hoodie', 'jacket']), legs: f ? pick(['jeans', 'jeans', 'shorts', 'skirt', 'skirt']) : pick(['jeans', 'jeans', 'jeans', 'shorts']),
-    glasses: rnd() < 0.2, beard: !f && rnd() < 0.3 ? 'full' : 'none', cape: false, mask: false, streamers: false, shield: '', logo: { kind: 'none', emblem: 'moon', text: '', img: '' },
+    glasses: rnd() < 0.2, beard: !f && rnd() < 0.3 ? 'full' : 'none', cape: false, mask: false, streamers: false, shield: '', creature: 'none', fur: 0, logo: { kind: 'none', emblem: 'moon', text: '', img: '' },
   };
 }
-export const defaultLook = () => ({ sex: 'm', height: 175, weight: 70, skin: 0, hair: 'crop', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: false, beard: 'none', cape: false, mask: false, streamers: false, shield: '', logo: { kind: 'emblem', emblem: 'moon', text: '', img: '' } });
+export const defaultLook = () => ({ sex: 'm', height: 175, weight: 70, skin: 0, hair: 'crop', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: false, beard: 'none', cape: false, mask: false, streamers: false, shield: '', creature: 'none', fur: 0, logo: { kind: 'emblem', emblem: 'moon', text: '', img: '' } });
 
 // Whatever arrives from storage, a code, a file or another player is made safe here before anything uses it.
 export function cleanLook(l) {
@@ -56,6 +60,7 @@ export function cleanLook(l) {
     hair: pickOf(HAIR, l.hair, d.hair), outfit: pickOf(OUTFITS, l.outfit, d.outfit), legs: pickOf(LEGS, l.legs, d.legs),
     glasses: !!l.glasses, beard: l.beard === true || l.beard === 'full' ? 'full' : l.beard === 'chin' ? 'chin' : 'none',
     cape: !!l.cape, mask: !!l.mask, streamers: !!l.streamers, shield: String(l.shield || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 10),
+    creature: pickOf(CREATURES, l.creature, 'none'), fur: clamp(l.fur | 0, 0, FUR.length - 1),
     logo: { kind: ['none', 'emblem', 'text', 'image'].includes(lg.kind) ? (lg.kind === 'image' && !img ? 'none' : lg.kind) : 'none', emblem: pickOf(EMBLEMS, lg.emblem, 'moon'), text: String(lg.text || '').slice(0, 28), img },
   };
 }
@@ -75,6 +80,7 @@ export const LINES = [
   { key: 'throwIt', when: 'Vampire: mesmerizing someone', text: 'Throw it.', style: 'vamp', fixed: true },
   { key: 'bat', when: 'Vampire: turning into a bat', text: 'Bat!', style: 'vamp', fixed: true },
   { key: 'snatch', when: 'Vampire: the snatch', text: 'Snatch!', style: 'vamp', fixed: true },
+  { key: 'turned', when: 'Bitten and turned: said in place of the howl. Leave empty to howl', text: [], style: 'plain', optional: true },
   { key: 'gotWeapon', when: 'Picking up a stake or a cross', text: ['Got one!'], style: 'human' },
   { key: 'tagged', when: 'Vampire: just after biting someone', text: ['Welcome to the night.'], style: 'vamp' },
   { key: 'staked', when: 'Just after staking a vampire', text: ['Back among the living with you!'], style: 'human' },
@@ -147,19 +153,34 @@ export function restoreTeam(cast, name) {
   return cleanCast(cast.concat(add), true);
 }
 // The first time a built-in cast is seen it is added; after that it is the owner's to edit or remove.
-const SEEDED = 'vt-cast-teams';
+// A copy made before a correction to the team gets that correction, and nothing else is touched.
+const SEEDED = 'vt-cast-teams', REVS = 'vt-cast-team-rev';
+export function fixTeam(cast, t, from) {
+  for (const f of t.fixes || []) {
+    if (f.rev <= from) continue;
+    const c = cast.find(x => x.id === f.id);
+    if (c && f.apply) { if (c.group === t.name) f.apply(c); }
+    else if (!c && f.add) { const m = t.members.find(x => x.id === f.id); if (m) cast = cast.concat([Object.assign({}, m, { group: t.name })]); }   // someone who has joined since
+  }
+  return cleanCast(cast, true);
+}
 export function seedTeams(cast) {
-  let done = []; try { done = JSON.parse(localStorage.getItem(SEEDED) || '[]'); } catch { /* none yet */ }
-  if (!Array.isArray(done)) done = [];
-  for (const t of TEAMS) if (!done.includes(t.name)) { cast = restoreTeam(cast, t.name); done.push(t.name); }
-  try { localStorage.setItem(SEEDED, JSON.stringify(done)); } catch { /* it will be added again next visit, which does no harm */ }
+  let done = [], revs = {};
+  try { done = JSON.parse(localStorage.getItem(SEEDED) || '[]'); revs = JSON.parse(localStorage.getItem(REVS) || '{}'); } catch { /* none yet */ }
+  if (!Array.isArray(done)) done = []; if (!revs || typeof revs !== 'object') revs = {};
+  for (const t of TEAMS) {
+    if (!done.includes(t.name)) { cast = restoreTeam(cast, t.name); done.push(t.name); }
+    else if ((revs[t.name] || 1) < t.rev) cast = fixTeam(cast, t, revs[t.name] || 1);
+    revs[t.name] = t.rev;
+  }
+  try { localStorage.setItem(SEEDED, JSON.stringify(done)); localStorage.setItem(REVS, JSON.stringify(revs)); } catch { /* it will be done again next visit, which does no harm */ }
   return cast;
 }
 // What another screen needs to draw and voice a character: no id, no prompt, and a picture only if it is small.
 export const publicCharacter = c => (c ? { name: c.name, look: Object.assign({}, c.look, { logo: Object.assign({}, c.look.logo, { img: c.look.logo.img.length < 16000 ? c.look.logo.img : '' }) }), lines: c.lines } : null);
 
 const KEY = 'vt-cast-v1';
-export function loadCast() { let c = []; try { c = cleanCast(JSON.parse(localStorage.getItem(KEY) || '[]'), true); } catch { c = []; } return seedTeams(c); }
+export function loadCast() { let c = []; try { c = cleanCast(JSON.parse(localStorage.getItem(KEY) || '[]'), true); } catch { c = []; } const before = JSON.stringify(c); c = seedTeams(c); if (JSON.stringify(c) !== before) saveCast(c); return c; }   // what seeding added or corrected is kept straight away
 export function saveCast(cast) { try { localStorage.setItem(KEY, JSON.stringify(cast)); return true; } catch { return false; } }
 
 // A cast as a line of text to paste somewhere else (looks, names, prompts and lines; not the recordings).
