@@ -72,3 +72,18 @@ const v = g.agents[1]; Object.assign(v, { role: 'vampire', stun: 0, grace: 0, fl
 let t9 = 0; while (me.role === 'human' && t9 < 12) { stepGame(g, 1 / 60, { yaw: me.yaw }); g.events.length = 0; t9 += 1 / 60; }
 ok('a vampire on the deck above can reach down and tag you', me.role === 'vampire', `after ${t9.toFixed(1)} s, vampire at x cell ${((v.x - F.ox) / 1.5).toFixed(2)}`);
 console.log(fails ? `${fails} FAILED` : 'all passed');
+// hanging costs breath; when it is gone you drop
+{
+  const { HANG_DRAIN } = await import('../site/sim.js');
+  put(F.ox + 6 * 1.5 - 0.5, cz(7), 0, E, false); me.stam = 1; me.winded = false; me.role = 'human'; g.agents[1].stun = 9999; g.agents[1].x = cx(14);
+  run(0.8, i => ({ yaw: E, jump: i === 0 })); me.grace = 0; const s0 = me.stam;
+  run(3, () => ({ yaw: E })); const used = (s0 - me.stam) / 3;
+  const ok2 = (n, c, x = '') => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : '')); };
+  ok2('hanging uses breath, slower than running', me.cling && Math.abs(used - HANG_DRAIN) < 0.004, `${(used * 100).toFixed(1)}% a second`);
+  let t = 0; while (me.cling && t < 30) { stepGame(g, 1 / 60, { yaw: E }); g.events.length = 0; t += 1 / 60; }
+  ok2('out of breath, your grip goes and you drop', !me.cling && me.winded && t > 8 && t < 12, `after ${t.toFixed(1)} s more`);
+  run(1.5, () => ({ yaw: E })); me.stun = 0; me.grace = 99; me.grounded = true; me.stam = 0.1; me.winded = true;
+  run(0.8, i => ({ yaw: E, jump: i === 0 }));
+  ok2('winded, you cannot take hold again until some breath is back', !me.cling);
+  console.log(fails ? `${fails} FAILED` : 'all passed');
+}

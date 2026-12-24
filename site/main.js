@@ -4,7 +4,7 @@
 
 import { createWorld, THREE } from './world.js';
 import { PRESETS, PIECES, T, U, GW, GH, CELL, LVL, MAXL, blankField, cloneField, setCell, setUnder, canHaveCatacomb, encodeField, decodeField } from './fields.js';
-import { compileField, createGame, stepGame, movePlayer, handTouch, botCounts, fieldProblems, generatePlayable, functional, batLanding, nearestWood, cellAt, cellX, cellZ, PICKUP, POST_EYE } from './sim.js';
+import { compileField, createGame, stepGame, movePlayer, handTouch, botCounts, fieldProblems, generatePlayable, functional, batLanding, nearestWood, cellAt, cellX, cellZ, PICKUP, POST_EYE, CALL_T } from './sim.js';
 import { joinRoom, cleanRoom, randomRoom, encodeStart, encodeSnap, makeGuestGame, applySnap, guestTick } from './net.js';
 import { createVoice, DEFAULT_ICE } from './voice.js';
 
@@ -22,7 +22,7 @@ const S = {
   mode: 'preview', g: null, me: null, paused: false, tab: 'game',
   tool: { t: T.DECK, l: 1, r: 0, erase: false, under: 0 }, digging: true, woodT: null, undo: [], slots: [],
   orbit: { yaw: 0.5, pitch: 0.55, dist: 31, auto: true },
-  look: { yaw: 0, pitch: 0 }, keys: new Set(), pending: {}, hold: { shield: false, run: false },
+  look: { yaw: 0, pitch: 0 }, keys: new Set(), pending: {}, hold: { shield: false, run: false }, sneak: false,
   touchUI: false, stick: { id: -1, x0: 0, y0: 0, x: 0, y: 0 }, lookPtr: { id: -1, x: 0, y: 0, moved: 0 },
   net: null, voice: null, seatOf: {}, ear: { x: 0, y: 1.6, z: 0 }, needCard: false,
   howls: 0, logLines: [], bannerUntil: 0, acc: 0, last: 0, countLine: '', batAim: 0, batT: 0, stepT: new Map(), botT: 0,
@@ -505,6 +505,7 @@ function handleEvents() {
     switch (e.type) {
       case 'place': $('card').hidden = true; banner('Go and hide. Nobody touches a weapon until the game is afoot.', 6); rebuildTouch(); break;
       case 'ready': if (a === me) { log('You are ready.'); rebuildTouch(); } else log(`${tag(a)} is ready.`); break;
+      case 'live': rebuildTouch(); audio.blip(700, 0.15); if (me.role === 'human') log('Weapons are live.'); break;
       case 'gameon':
         banner(g.head === me.id ? 'The game is afoot. You are the vampire.' : 'The game is afoot.', 3.5); rebuildTouch();
         if (a && a !== me) world.say(a.id, 'THE GAME IS AFOOT!', '#d6ee58', 3);
@@ -622,9 +623,10 @@ function updateHud(now) {
   let prompt = '';
   const K = (k, t) => S.touchUI ? t : k;
   if (g.phase === 'place') {
-    const left = Math.max(0, g.playAt - g.t), clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+    const left = Math.max(0, g.playAt - CALL_T - g.t), clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
     let people = 0, ready = 0; for (const a of g.agents) if (a.isPlayer) { people++; if (a.ready) ready++; }
-    if (left < 2) prompt = 'Here it comes…';
+    if (left <= 0) prompt = 'Hands off: nothing is live until the call has been said.';
+    else if (left < 2) prompt = 'Here it comes…';
     else if (!me.ready) prompt = `Hide. ${xr.session ? 'Pull a trigger' : K('Press R', 'Tap Ready')} when you are set${people > 1 ? ` (${ready} of ${people} ready)` : ''}. The call comes in ${clock} regardless.`;
     else prompt = people > ready ? `Ready. Waiting for ${people - ready} more, or ${clock}.` : g.tower ? 'Ready. Waiting for the tower.' : 'Ready.';
   }
@@ -658,6 +660,7 @@ function updateHud(now) {
     else if (me.layer >= 0 && !prompt && g.phase === 'play') prompt = me.post === 2 ? 'On your belly in the catacombs.' : 'In the catacombs.';
   }
   setText($('prompt'), prompt);
+  { const gt = $('gait'), on = S.sneak && !me.ghost && g.phase !== 'over'; if (gt.hidden === on) gt.hidden = !on; }
   const sb = $('stam'), showS = g.phase !== 'deal' && g.phase !== 'over' && !me.ghost && (me.stam < 0.995 || me.running);
   if (sb.hidden === showS) sb.hidden = !showS;
   if (showS) { const pc = Math.round(me.stam * 100); if (sb._p !== pc) { sb._p = pc; $('stamFill').style.width = pc + '%'; sb.setAttribute('aria-valuenow', pc); } const w = me.winded ? 'winded' : ''; if (sb._w !== w) { sb._w = w; sb.className = 'stam ' + w; } }
@@ -692,7 +695,7 @@ function rebuildTouch() {
   };
   const P = S.pending;
   if (me.ghost) { mk('Jump', () => { P.jump = true; }); return; }
-  const moves = () => { mk('Run', () => { S.hold.run = true; }, () => { S.hold.run = false; }); mk('Duck', () => { P.lower = true; }); mk('Jump', () => { P.jump = true; }); };
+  const moves = () => { mk(S.sneak ? 'Walk' : 'Sneak', () => { S.sneak = !S.sneak; rebuildTouch(); }); mk('Run', () => { S.hold.run = true; }, () => { S.hold.run = false; }); mk('Duck', () => { P.lower = true; }); mk('Jump', () => { P.jump = true; }); };
   if (S.g.phase === 'deal' || S.g.phase === 'place') { if (!me.ready) mk('Ready', () => { P.ready = true; }, null, 'main'); moves(); return; }
   if (me.role === 'vampire') {
     mk('Bat', () => { P.bat = true; }, null, me.powers.bat ? '' : 'spent'); mk('Snatch', () => { P.snatch = true; }, null, me.powers.snatch ? '' : 'spent'); mk('Mesmerize', () => { P.mes = true; }, null, me.powers.mes ? '' : 'spent');
@@ -732,7 +735,7 @@ function startGame() {
 // Put this screen into a game: the host's real one, or a guest's copy of it.
 function enterPlay(g, myId, F) {
   world.setField(F); world.setFog(g.opts.dark || 'dark');
-  S.g = g; S.me = g.agents[myId]; S.mode = 'play'; S.paused = false; S.howls = 0; S.logLines = []; S.countLine = ''; S.acc = 0; S.pending = {}; S.stepT.clear(); S.woodT = null; S.under = false; xr.duck = 0; S.hold.run = false;
+  S.g = g; S.me = g.agents[myId]; S.mode = 'play'; S.paused = false; S.howls = 0; S.logLines = []; S.countLine = ''; S.acc = 0; S.pending = {}; S.stepT.clear(); S.woodT = null; S.under = false; xr.duck = 0; S.hold.run = false; S.sneak = false;
   S.look.yaw = S.me.yaw; S.look.pitch = 0;
   world.setGame(g);
   if (!xr.session) $('stage').classList.add('playing');
@@ -879,7 +882,7 @@ function hostInputs(mine, first) {
     if (!(p.seat > 0)) continue;
     const m = net.inputs.get(p.seat), inp = {};
     if (m && Array.isArray(m.p)) {
-      inp.pos = { x: +m.p[0], y: +m.p[1], z: +m.p[2] }; inp.tp = m.tp; inp.yaw = +m.yw || 0; inp.moving = !!m.m; inp.shield = !!m.s; inp.post = Math.max(0, Math.min(2, m.ps | 0)); inp.layer = m.ly === undefined ? undefined : (m.ly | 0); inp.onBars = !!m.ob; inp.running = !!m.rn; inp.clingLip = typeof m.cl === 'number' ? m.cl : null; inp.clingD = m.cd | 0;
+      inp.pos = { x: +m.p[0], y: +m.p[1], z: +m.p[2] }; inp.tp = m.tp; inp.yaw = +m.yw || 0; inp.moving = !!m.m; inp.shield = !!m.s; inp.post = Math.max(0, Math.min(2, m.ps | 0)); inp.layer = m.ly === undefined ? undefined : (m.ly | 0); inp.onBars = !!m.ob; inp.running = !!m.rn; inp.clingLip = typeof m.cl === 'number' ? m.cl : null; inp.clingD = m.cd | 0; inp.sneakNow = !!m.sn;
       if (Array.isArray(m.h)) inp.hands = m.h.map(v => ({ x: +v[0], y: +v[1], z: +v[2] }));
       if (Array.isArray(m.k)) inp.tips = m.k.map(v => ({ x: +v[0], y: +v[1], z: +v[2] }));
     }
@@ -901,7 +904,7 @@ function guestSend(inp, edges, now) {
   const net = S.net, me = S.me; if (!net) return;
   if (edges) net.pub('act', { cid: net.cid, e: edges });
   if (now - net.inT < 66) return; net.inT = now;
-  const m = { cid: net.cid, p: [q2(me.x), q2(me.y), q2(me.z)], yw: q2(me.yaw), m: me.moving ? 1 : 0, s: me.shield ? 1 : 0, tp: me.tp, ps: me.post | 0, ly: me.layer | 0, ob: me.onBars ? 1 : 0, rn: me.running ? 1 : 0, cl: me.cling ? Math.round(me.cling.lip * 100) / 100 : null, cd: me.cling ? me.cling.d : 0 };
+  const m = { cid: net.cid, p: [q2(me.x), q2(me.y), q2(me.z)], yw: q2(me.yaw), m: me.moving ? 1 : 0, s: me.shield ? 1 : 0, tp: me.tp, ps: me.post | 0, ly: me.layer | 0, ob: me.onBars ? 1 : 0, rn: me.running ? 1 : 0, cl: me.cling ? Math.round(me.cling.lip * 100) / 100 : null, cd: me.cling ? me.cling.d : 0, sn: me.sneak ? 1 : 0 };
   if (inp.hands && inp.hands.length) m.h = inp.hands.map(h => [q2(h.x), q2(h.y), q2(h.z)]);
   if (inp.tips && inp.tips.length) m.k = inp.tips.map(h => [q2(h.x), q2(h.y), q2(h.z)]);
   net.pub('in', m);
@@ -1053,6 +1056,7 @@ function flatInput(inp) {
   inp.wx = (sy * mz - cy * mx) * PLAYER_SPEED; inp.wz = (cy * mz + sy * mx) * PLAYER_SPEED;
   inp.shield = k.has('KeyQ') || S.hold.shield;
   inp.run = k.has('ShiftLeft') || k.has('ShiftRight') || S.hold.run;
+  inp.sneak = S.sneak && !inp.run;
   S.batAim = inp.yaw;
 }
 
@@ -1066,6 +1070,7 @@ function initInput() {
     const P = S.pending;
     if (e.code === 'Space') P.jump = true;
     if (e.code === 'KeyX') P.lower = true;
+    if (e.code === 'KeyZ' && !e.repeat) { S.sneak = !S.sneak; rebuildTouch(); }
     if (e.code === 'KeyE') P.grab = true;
     if (e.code === 'KeyR') P.ready = true;
     if (e.code === 'KeyV') P.invoke = true;
@@ -1178,7 +1183,7 @@ function frame(time) {
       for (const a of g.agents) {
         if (!a.moving || !a.grounded || a.ghost || a.post === 2) continue;
         const t0 = S.stepT.get(a.id) || 0;
-        if (g.t - t0 > (a.running ? 0.24 : a.post === 1 ? 0.5 : 0.34)) { S.stepT.set(a.id, g.t); const d = Math.hypot(a.x - me.x, a.z - me.z); if (d < 13) audio.step(a.x, a.y, a.z, a === me ? 0.35 : 0.9); }
+        if (g.t - t0 > (a.running ? 0.24 : a.sneak ? 0.62 : a.post === 1 ? 0.5 : 0.34)) { S.stepT.set(a.id, g.t); const d = Math.hypot(a.x - me.x, a.z - me.z), loud = a.sneak ? 0.1 : a.running ? 1.3 : a.post === 1 ? 0.5 : 1; if (d < 13) audio.step(a.x, a.y, a.z, (a === me ? 0.35 : 0.9) * loud); }
       }
     }
     // camera

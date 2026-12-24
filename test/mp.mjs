@@ -68,9 +68,12 @@ await guest.locator('#view').focus(); await guest.keyboard.down('KeyW'); await g
 const g1 = await host.evaluate(() => { const a = window.__vt.S.g.agents[1]; return [a.x, a.z]; }); const gm = await guest.evaluate(() => { const a = window.__vt.S.me; return [a.x, a.z]; });
 ok('guest walks and the host follows', Math.hypot(g1[0] - g0[0], g1[1] - g0[1]) > 0.5 && Math.hypot(g1[0] - gm[0], g1[1] - gm[1]) < 0.2, `moved ${Math.hypot(g1[0] - g0[0], g1[1] - g0[1]).toFixed(2)} m, host/guest differ by ${Math.hypot(g1[0] - gm[0], g1[1] - gm[1]).toFixed(2)} m`);
 // the guest ducks and goes down a hatch; the host sees the posture and the level, and the host's own crouch reaches the guest
+if (process.env.DBG) console.log('before hatch', JSON.stringify(await host.evaluate(() => { const a = window.__vt.S.g.agents[1], F = window.__vt.S.g.F; return { stun: a.stun, x: (a.x - F.ox) / 1.5, z: (a.z - F.oz) / 1.5, y: a.y, gr: a.grounded, wood: a.onWood, grace: a.grace, gf: a.groundFree }; })), JSON.stringify(await guest.evaluate(() => { const a = window.__vt.S.me; return { stun: a.stun, y: a.y, gr: a.grounded, wood: a.onWood, cling: !!a.cling, bars: a.onBars }; })));
 {
   const hc = await guest.evaluate(() => { const v = window.__vt, F = v.S.g.F, me = v.S.me; const hc = F.hatch.findIndex(h => h); me.x = F.ox + (hc % 22 + 0.5) * 1.5; me.z = F.oz + (((hc / 22) | 0) + 0.5) * 1.5; me.y = F.l[hc] * 0.5; me.layer = -1; me.grounded = true; me.onWood = true; me.vy = 0; return hc; });
-  await guest.waitForTimeout(250); await guest.keyboard.press('KeyX'); await guest.waitForTimeout(1400);
+  // (the blind walk above can take the guest off an edge on a slow run; that is not what this step is about)
+  await guest.waitForTimeout(250); await host.evaluate(() => { const a = window.__vt.S.g.agents[1]; a.stun = 0; a.groundFree = 0; a.toWood = null; }); await guest.evaluate(() => { window.__vt.S.me.stun = 0; }); await guest.waitForTimeout(250);
+  await guest.keyboard.press('KeyX'); await guest.waitForTimeout(1400);
   const gs = await guest.evaluate(() => { const me = window.__vt.S.me; return { layer: me.layer, post: me.post, y: me.y }; });
   const hs = await host.evaluate(() => { const a = window.__vt.S.g.agents[1]; return { layer: a.layer, post: a.post, y: a.y, stun: a.stun }; });
   ok('a guest down a hatch is in the catacombs on the host too', gs.layer >= 0 && gs.post > 0 && hs.layer === gs.layer && hs.post === gs.post && Math.abs(hs.y - gs.y) < 0.05 && !(hs.stun > 0), JSON.stringify({ gs, hs }));

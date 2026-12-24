@@ -46,3 +46,26 @@ put(gx, gz, 0, false); me.near = false; run(10.4, () => ({}));
 ev = run(3, () => ({ wx: -3.5, wz: 0 }));
 ok('head anywhere else and the count starts again', ev.some(e => e.type === 'stun' && e.again) && me.stun > 0, 'after ' + (Math.abs(me.x - gx)).toFixed(1) + ' m');
 console.log(fails ? `${fails} FAILED` : 'all passed');
+// ---- sneaking, and what the computer players can hear
+{
+  const { loudness, SNEAK, HANG_DRAIN, RUN_DRAIN } = await import('../site/sim.js');
+  const ok2 = (n, c, x = '') => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : '')); };
+  put(cx(best.x0), cz(best.z), 0.5); me.stam = 1; me.winded = false; me.cling = null;
+  let x0 = me.x; run(1, () => ({ wx: 3.5, wz: 0, sneak: true })); const crept = me.x - x0;
+  ok2('sneaking is well under half walking pace', Math.abs(crept / walk - SNEAK) < 0.03 && me.sneak, `${crept.toFixed(2)} m in a second`);
+  const lSneak = loudness(me);
+  run(0.3, () => ({ wx: -3.5, wz: 0 })); const lWalk = loudness(me);
+  run(0.3, () => ({ wx: 3.5, wz: 0, run: true })); const lRun = loudness(me);
+  run(0.3, () => ({})); const lStill = loudness(me);
+  ok2('footsteps carry by gait: running far, walking less, sneaking hardly at all, standing not at all', lRun === 10 && lWalk === 6 && lSneak === 1.5 && lStill === 0, `${lRun} / ${lWalk} / ${lSneak} / ${lStill} m`);
+  put(cx(best.x0), cz(best.z), 0.5); run(0.5, () => ({ wx: 1.6, wz: 0 }));
+  ok2('a stick pushed less than half way is a sneak too', me.sneak && loudness(me) === 1.5);
+  // a listener four metres away behind a hut-high wall of nothing: no line of sight needed. Use a bot placed out of sight range instead: shrink sight.
+  const b = g.agents[1]; b.stun = 0; const sight = g.sight; g.sight = 0.01;
+  const hear = inp => { put(cx(best.x0 + 1), cz(best.z), 0.5); b.x = me.x + 4; b.z = me.z; b.y = me.y; b.seenT[me.id] = -99; for (let i = 0; i < 40; i++) { b.x = me.x + 4; b.z = me.z; b.stun = 0; stepGame(g, 1 / 60, inp(i)); g.events.length = 0; } const heard = b.seenT[me.id] > g.t - 1; b.stun = 9999; return heard; };
+  const hWalk = hear(i => ({ wx: (i % 20 < 10 ? 1 : -1) * 3.5, wz: 0 })), hSneak = hear(i => ({ wx: (i % 20 < 10 ? 1 : -1) * 3.5, wz: 0, sneak: true })), hStill = hear(() => ({}));
+  g.sight = sight;
+  ok2('a computer player four metres off hears you walk without seeing you, but not sneak or stand', hWalk && !hSneak && !hStill, `walk ${hWalk} sneak ${hSneak} still ${hStill}`);
+  ok2('hanging costs breath at under half the rate of running', HANG_DRAIN < RUN_DRAIN / 2 && HANG_DRAIN > 0);
+  console.log(fails ? `${fails} FAILED` : 'all passed');
+}

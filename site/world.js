@@ -622,11 +622,12 @@ export function createWorld(canvas) {
       const cr = Math.min(1, v.pk), pr = Math.max(0, v.pk - 1);
       // gait: thighs swing, each knee folds as its leg comes forward, the body leans into a run
       const run = a.moving && a.stun <= 0 ? 1 : 0, fast = a.running ? 1 : 0;
-      if (run) v.phase += dt * (post === 2 ? 6 : post === 1 ? 8 : fast ? 15 : 11);
+      if (run) v.phase += dt * (post === 2 ? 6 : post === 1 ? 8 : fast ? 15 : a.sneak ? 5.5 : 11);
       const sw = run ? Math.sin(v.phase) * (fast ? 0.95 : 0.75) : 0, cph = Math.cos(v.phase), bars = a.onBars ? 1 : 0;
       let lT = sw, rT = -sw, lK = run ? 0.18 + Math.max(0, -cph) * (1.05 + fast * 0.4) : 0.04, rK = run ? 0.18 + Math.max(0, cph) * (1.05 + fast * 0.4) : 0.04;
       let lean = run ? 0.13 + fast * 0.16 : 0, hipY = 0.88, headX = 0;
       if (bars) { lT = Math.sin(v.phase) * 0.18; rT = -lT; lK = rK = 0.35; lean = 0; }
+      if (a.sneak && run && !post && !bars) { lT *= 0.6; rT *= 0.6; lK += 0.25; rK += 0.25; lean = 0.3; hipY = 0.8; }   // creeping: knees soft, weight forward, short steps
       const cling = a.cling || a.clinging ? 1 : 0;
       if (cling) { lT = -0.75 + (run ? Math.sin(v.phase) * 0.25 : 0); rT = -0.75 - (run ? Math.sin(v.phase) * 0.25 : 0); lK = rK = 1.25; lean = -0.06; }   // knees up, feet against the boards
       if (cr > 0.01) {                                                   // squat: thighs forward, shins folded under, chest down over the knees

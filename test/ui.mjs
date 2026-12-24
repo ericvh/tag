@@ -56,13 +56,24 @@ await page.screenshot({ path: 'test/out-d-random.png' });
 // game tab + options
 await page.click('#tabBtn-game'); await page.selectOption('#optField', 'ship'); await page.selectOption('#optStart', 'vampire'); await page.fill('#optPlayers', '12');
 ok('options stick', await page.evaluate(() => { const o = window.__vt.S.opts; return o.startAs === 'vampire' && o.players === 12 && window.__vt.S.field.name === 'Shipwreck cove'; }));
-await page.click('#btnPlay'); await page.evaluate(() => window.__vt.adv(4)); const hidePrompt = await page.textContent('#prompt'); await page.evaluate(() => window.__vt.adv(8)); ok('nothing starts until you say ready, with two minutes on the clock', await page.evaluate(() => window.__vt.S.g.phase === 'place') && /Press R/.test(hidePrompt) && /1:5\d/.test(hidePrompt), hidePrompt); await page.keyboard.press('KeyR'); await page.evaluate(() => window.__vt.adv(3));
+await page.click('#btnPlay'); await page.evaluate(() => window.__vt.adv(4)); const hidePrompt = await page.textContent('#prompt'); await page.evaluate(() => window.__vt.adv(8)); ok('nothing starts until you say ready, with two minutes on the clock', await page.evaluate(() => window.__vt.S.g.phase === 'place') && /Press R/.test(hidePrompt) && /1:5\d/.test(hidePrompt), hidePrompt); await page.keyboard.press('KeyR'); await page.evaluate(() => window.__vt.adv(1.5)); const callPrompt = await page.evaluate(() => ({ phase: window.__vt.S.g.phase, held: window.__vt.S.g.weapons.filter(w => w.holder).length, banner: document.getElementById('banner') ? document.getElementById('banner').textContent : '', prompt: document.getElementById('prompt').textContent })); ok('the call is made first: nothing is live while it is being said', callPrompt.phase === 'place' && callPrompt.held === 0 && /Hands off/.test(callPrompt.prompt), JSON.stringify(callPrompt)); await page.evaluate(() => window.__vt.adv(4));
 ok('game starts with 12 players, you as the vampire, 3 stakes 2 crosses', await page.evaluate(() => { const g = window.__vt.S.g; return g.N === 12 && g.agents[0].role === 'vampire' && g.weapons.length === 5 && g.phase === 'play'; }));
 // walk with the keyboard
 const p0 = await page.evaluate(() => [window.__vt.S.me.x, window.__vt.S.me.z]);
 await page.keyboard.down('KeyW'); await page.evaluate(() => window.__vt.adv(0.4)); await page.keyboard.up('KeyW');
 const p1 = await page.evaluate(() => [window.__vt.S.me.x, window.__vt.S.me.z]);
 ok('W walks', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.5, Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(2) + ' m');
+{ // somewhere with room to walk north, whatever field and spawn this run drew
+  await page.evaluate(() => { const v = window.__vt, me = v.S.me, F = v.S.g.F; let c = -1;
+    for (let i = 66; i < F.t.length && c < 0; i++) if ([i, i - 22, i - 44].every(k => F.t[k] === 1 && F.l[k] === F.l[i])) c = i;
+    Object.assign(me, { x: F.ox + (c % 22 + 0.5) * 1.5, z: F.oz + (((c / 22) | 0) + 0.5) * 1.5, y: F.l[c] * 0.5, grounded: true, onWood: true, layer: -1, post: 0, stun: 0, climb: null, cling: null, vy: 0, grace: 99 }); v.S.look.yaw = 0; });
+  await page.evaluate(() => window.__vt.adv(0.1));
+  await page.keyboard.press('KeyZ'); const q0 = await page.evaluate(() => [window.__vt.S.me.x, window.__vt.S.me.z]);
+  await page.keyboard.down('KeyS'); await page.evaluate(() => window.__vt.adv(0.5)); await page.keyboard.up('KeyS');
+  const q = await page.evaluate(() => ({ p: [window.__vt.S.me.x, window.__vt.S.me.z], chip: !document.getElementById('gait').hidden, sneak: window.__vt.S.me.sneak }));
+  await page.keyboard.press('KeyZ'); await page.evaluate(() => window.__vt.adv(0.1));
+  const d = Math.hypot(q.p[0] - q0[0], q.p[1] - q0[1]);
+  ok('Z sneaks: slow, marked on screen, and off again with another press', d > 0.5 && d < 0.8 && q.chip && await page.evaluate(() => document.getElementById('gait').hidden), d.toFixed(2) + ' m in half a second'); }
 await page.keyboard.press('KeyP'); ok('time out pauses', await page.evaluate(() => window.__vt.S.paused && !document.getElementById('pausedBox').hidden)); await page.keyboard.press('KeyP');
 await page.keyboard.press('Digit1'); await page.keyboard.press('KeyC'); await page.keyboard.press('Space'); await page.keyboard.press('KeyF'); await page.evaluate(() => window.__vt.adv(3));
 await page.screenshot({ path: 'test/out-d-vamp.png' });
@@ -121,10 +132,10 @@ await page.screenshot({ path: 'test/out-d-vamp.png' });
     }
   }
   // off the wood: count, then the marker
-  await page.evaluate(() => { const v = window.__vt, me = v.S.me, F = v.S.g.F; me.x = F.ox - 1; me.z = F.oz + 8; me.y = 0; me.grounded = true; me.onWood = false; me.grace = 0; me.layer = -1; });
+  await page.evaluate(() => { const v = window.__vt, me = v.S.me, F = v.S.g.F; me.x = F.ox - 1; me.z = F.oz + 8; me.y = 0; me.grounded = true; me.onWood = false; me.grace = 0; me.layer = -1; me.groundFree = 0; me.toWood = null; me.stun = 0; me.cling = null; me.climb = null; });
   await page.evaluate(() => window.__vt.adv(1)); const stunned = await page.evaluate(() => window.__vt.S.me.stun > 0 && window.__vt.world.woodMark.visible);
   await page.evaluate(() => window.__vt.adv(9.6));
-  ok('after the count the nearest wood is marked', stunned && await page.evaluate(() => window.__vt.S.me.stun <= 0 && window.__vt.world.woodMark.visible) && /nearest wood/.test(await page.textContent('#prompt')), await page.textContent('#prompt'));
+  ok('after the count the nearest wood is marked', stunned && await page.evaluate(() => window.__vt.S.me.stun <= 0 && window.__vt.world.woodMark.visible) && /nearest wood/.test(await page.textContent('#prompt')), await page.textContent('#prompt') + ' ' + JSON.stringify(await page.evaluate(() => { const me = window.__vt.S.me; return { stunned0: null, stun: me.stun, mark: window.__vt.world.woodMark.visible, onWood: me.onWood, y: me.y, grounded: me.grounded, grace: me.grace, phase: window.__vt.S.g.phase, role: me.role, ghost: me.ghost }; })) + ' first:' + stunned);
   await page.screenshot({ path: 'test/out-d-towood.png' });
 }
 await page.click('#btnLeave'); ok('leave returns to the preview', await page.evaluate(() => window.__vt.S.mode === 'preview' && !document.getElementById('stageBar').hidden && window.__vt.S.g === null));
