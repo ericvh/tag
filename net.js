@@ -45,7 +45,7 @@ export const randomRoom = () => Array.from(crypto.getRandomValues(new Uint8Array
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Player';
 
 // on: { roster(), start(msg), snap(msg), events(list), lost(reason), rtc(from, msg), peerGone(cid) }
-export async function joinRoom({ url, token, room, name, host, on }) {
+export async function joinRoom({ url, token, room, name, host, on, who }) {
   const relay = await openRelay(url, token);
   const cid = newId(), pre = `vtag.${room}.`;
   const net = {
@@ -53,7 +53,7 @@ export async function joinRoom({ url, token, room, name, host, on }) {
     roster: new Map(),            // cid -> { cid, name, voice, last, seat }
     voice: false, lastHost: performance.now(), closed: false,
     inputs: new Map(), pend: new Map(),      // host: latest input and unspent presses, by seat
-    snapT: 0, inT: 0, lobbyT: 0, helloT: 0,
+    snapT: 0, inT: 0, lobbyT: 0, helloT: 0, helloN: 0,
     pub: (kind, obj) => relay.publish(pre + kind, obj),
   };
   const seen = [];
@@ -67,6 +67,7 @@ export async function joinRoom({ url, token, room, name, host, on }) {
         if (!p) { if (net.roster.size >= 13) return; p = { cid: m.cid, seat: -1 }; net.roster.set(m.cid, p); net.lobbyT = 0; }
         const changed = p.name !== cleanName(m.name) || p.voice !== !!m.voice;
         p.name = cleanName(m.name); p.voice = !!m.voice; p.last = now;
+        if (m.ch !== undefined) p.ch = m.ch && typeof m.ch === 'object' ? m.ch : null;   // the character they play; checked before it is used
         if (changed) { net.lobbyT = 0; on.roster(); }
       } else if (kind === 'bye' && net.roster.has(m.cid)) { drop(m.cid); }
       else if (kind === 'in') { const p = net.roster.get(m.cid); if (p && p.seat > 0) { net.inputs.set(p.seat, m); p.last = now; } }
@@ -103,7 +104,12 @@ export async function joinRoom({ url, token, room, name, host, on }) {
         net.pub('lobby', { host: cid, name: net.name, state: net.state, field: net.fieldName || '', players: [{ cid, name: net.name, voice: net.voice, seat: 0 }, ...[...net.roster.values()].map(p => ({ cid: p.cid, name: p.name, voice: p.voice, seat: p.seat }))] });
       }
     } else {
-      if (now - net.helloT > 2000) { net.helloT = now; net.pub('hello', { cid, name: net.name, voice: net.voice }); }
+      if (now - net.helloT > 2000) {
+        // the character rides along on the first hello and every fifth after, in case the host missed it
+        net.helloT = now; const h = { cid, name: net.name, voice: net.voice };
+        if (net.helloN++ % 5 === 0) { const ch = who ? who() : null; h.ch = ch && JSON.stringify(ch).length < 60000 ? ch : null; }
+        net.pub('hello', h);
+      }
       if (now - net.lastHost > 9000) on.lost('Lost touch with the host.');
     }
   };
@@ -125,10 +131,11 @@ export async function joinRoom({ url, token, room, name, host, on }) {
 const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.max(0, Math.round(v * 10) / 10);
 
 // host -> everyone, when the cards are dealt
-export function encodeStart(g, fieldCode, seats) {
+export function encodeStart(g, fieldCode, seats, cast) {
   return {
     field: fieldCode, opts: { conceal: g.opts.conceal, sunrise: g.opts.sunrise, dark: g.opts.dark, ground: g.opts.ground, hightower: g.opts.hightower, skill: g.opts.skill },
     n: g.N, seats, agents: g.agents.map(a => [a.num, a.name || '', a.isPlayer ? 1 : 0]), weapons: g.weapons.map(w => w.kind),
+    cast: cast || null,      // who each seat is: { look, lines } or 0 for a stranger
   };
 }
 

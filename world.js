@@ -4,6 +4,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { T, DX, DZ, CELL, LVL } from './fields.js';
 import { surfH, cellX, cellZ } from './sim.js';
+import { SKIN, HAIRCOL, lookFor, drawLogo } from './cast.js';
 
 export { THREE };
 
@@ -403,8 +404,6 @@ export function createWorld(canvas) {
     lathe([[0.001, -0.1], [0.11, -0.09], [0.158, -0.02], [0.16, 0.06], [0.142, 0.13], [0.001, 0.13]]),
     lathe([[0.001, -0.1], [0.12, -0.09], [0.172, -0.02], [0.174, 0.05], [0.128, 0.13], [0.001, 0.13]]),
   ];
-  const SKIN = [0xc9a183, 0x8a6248, 0xe0b99a, 0x6b4a36, 0xb98a68, 0xd7ad8c, 0x7a5540, 0xeccdb4, 0x54382a];
-  const HAIRCOL = [0x0d0b0a, 0x0d0b0a, 0x1c130d, 0x2a1d14, 0x3d2817, 0x6b4a2a, 0xa98a55, 0x5a1a1a, 0x1c2a5a, 0x4a1c5a, 0xc8c4bc, 0x8a2a20];
   const BLACKS = [0x0c0c0f, 0x111114, 0x0e0f13, 0x141316, 0x0b0d10, 0x17181c];
   const RUBBER = 0xd9d6cc, CANVAS = 0x101013;
   const flatGeo = new Map();
@@ -448,19 +447,20 @@ export function createWorld(canvas) {
   }
 
   function makeAgent(a) {
-    const h0 = (a.num * 2654435761) >>> 0; let hs = h0 || 1;
+    // how they look: designed in the cast, or else decided by their number
+    const L = a.look || lookFor(a.num);
+    let hs = ((a.num * 2654435761) >>> 0) || 1;
     const rnd = () => { hs ^= hs << 13; hs >>>= 0; hs ^= hs >>> 17; hs ^= hs << 5; hs >>>= 0; return hs / 4294967296; };
     const pick = arr => arr[(rnd() * arr.length) | 0];
-    const f = a.num % 2 === 0 ? (rnd() < 0.82 ? 1 : 0) : (rnd() < 0.18 ? 1 : 0);        // about half and half, and not in number order
-    const skin = pick(SKIN), hairC = pick(HAIRCOL), top = pick(BLACKS), bottom = pick(BLACKS), lip = pick([0x6a3a36, 0x7a4038, 0x241014, 0x4a1c22]);
-    const build = 0.92 + rnd() * 0.2;                                  // slight to stocky
-    const sw = (f ? 0.168 : 0.192) * (0.96 + rnd() * 0.1);              // half shoulder width
-    const tzs = (f ? 0.6 : 0.64) * build;                              // how deep the chest is
-    const style = f ? pick(['long', 'long', 'pony', 'pony', 'bun', 'bob', 'bob', 'braids', 'crop', 'curly', 'beanie', 'hood', 'mohawk'])
-      : pick(['crop', 'crop', 'buzz', 'buzz', 'curly', 'long', 'pony', 'mohawk', 'bald', 'beanie', 'beanie', 'hood', 'shag']);
-    const outfit = pick(['tee', 'tee', 'long', 'hoodie', 'hoodie', 'jacket']);
-    const legwear = f ? pick(['jeans', 'jeans', 'shorts', 'skirt', 'skirt']) : pick(['jeans', 'jeans', 'jeans', 'shorts']);
-    const sleeves = outfit === 'tee' ? 0 : 1, glasses = rnd() < 0.2, beard = !f && rnd() < 0.3 && style !== 'hood', mood = (rnd() - 0.5) * 0.5;
+    const f = L.sex === 'f' ? 1 : 0;
+    const skin = SKIN[L.skin % SKIN.length], hairC = HAIRCOL[L.hairColor % HAIRCOL.length], top = pick(BLACKS), bottom = pick(BLACKS), lip = pick([0x6a3a36, 0x7a4038, 0x241014, 0x4a1c22]);
+    // weight against height sets the build: 1 is medium, 0.8 slight, 1.5 very heavy. Limbs thicken less than the trunk does.
+    const bmi = L.weight / (L.height / 100) ** 2;
+    const build = Math.max(0.8, Math.min(1.55, 1 + (bmi - 22) * 0.032)), lb = 1 + (build - 1) * 0.6;
+    const sw = (f ? 0.168 : 0.192) * (1 + (lb - 1) * 0.25);              // half shoulder width
+    const tzs = (f ? 0.6 : 0.64) * build * (bmi > 26 ? 1 + (bmi - 26) * 0.012 : 1);   // how deep the chest is
+    const style = L.hair, outfit = L.outfit, legwear = L.legs;
+    const sleeves = outfit === 'tee' ? 0 : 1, glasses = !!L.glasses, beard = !!L.beard && style !== 'hood', mood = (rnd() - 0.5) * 0.5;
     const dark = (c, k) => { const C = new THREE.Color(c).multiplyScalar(k); return C.getHex(); };
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0c0c10 });
@@ -478,7 +478,8 @@ export function createWorld(canvas) {
 
     // torso
     const chestZ = (f ? 0.168 : 0.188) * tzs + 0.004, tor = [[TORSO[f], top, 0, 0, 0, build, 1, tzs], [cyl, skin, 0, 0.535, 0, 0.05, 0.1, 0.05]];
-    if (f) for (const s of [-1, 1]) tor.push([sph, top, s * 0.06, 0.3, chestZ - 0.062, 0.064, 0.058, 0.05]);
+    if (f) for (const s of [-1, 1]) tor.push([sph, top, s * 0.06, 0.3, chestZ - 0.062, 0.064 * lb, 0.058, 0.05 * lb]);
+    if (bmi > 26.5) tor.push([sph, top, 0, 0.11, chestZ - 0.1, 0.15 * build, 0.15, 0.085 + (bmi - 26.5) * 0.011]);
     if (outfit === 'hoodie') {
       tor.push([box, dark(top, 1.25), 0, 0.09, chestZ - 0.045, 0.2, 0.1, 0.02], [box, 0x8a8c90, -0.03, 0.36, chestZ - 0.008, 0.006, 0.12, 0.006], [box, 0x8a8c90, 0.03, 0.36, chestZ - 0.008, 0.006, 0.12, 0.006]);
       if (style !== 'hood') tor.push([sph, top, 0, 0.46, -0.085, 0.13, 0.085, 0.07]);
@@ -488,6 +489,14 @@ export function createWorld(canvas) {
     } else if (outfit === 'tee') tor.push([PG.ring, skin, 0, 0.5, 0, 0.062, 0.062, 0.05, Math.PI / 2, 0, 0]);
     mesh(body, tor);
     const bib = new THREE.Mesh(PG.bib, bibMat); bib.position.set(0, 0.27, chestZ + 0.004); body.add(bib);
+    let logoMat = null;
+    if (L.logo && L.logo.kind !== 'none' && outfit !== 'jacket') {
+      // whatever is on the shirt goes on the chest; the number drops to the hem
+      const lt = new THREE.CanvasTexture(drawLogo(L.logo, () => { lt.needsUpdate = true; })); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 4;
+      logoMat = new THREE.MeshLambertMaterial({ map: lt, color: 0xb9b9b4, emissive: 0x161616, transparent: true, depthWrite: false });
+      const lm = new THREE.Mesh(PG.bib, logoMat); lm.scale.setScalar(1.45); lm.position.set(0, 0.31, chestZ + (f ? 0.014 : 0.006)); body.add(lm);
+      bib.scale.setScalar(0.55); bib.position.set(-0.075 * build, 0.1, chestZ - 0.012 + (bmi > 26.5 ? 0.03 : 0));
+    }
     const bibBack = new THREE.Mesh(PG.bib, bibMat); bibBack.position.set(0, 0.3, -(f ? 0.172 : 0.19) * tzs - 0.004); bibBack.rotation.y = Math.PI; body.add(bibBack);
 
     // head: skull, jaw, ears, nose, eyes, brows, mouth, then hair
@@ -519,8 +528,8 @@ export function createWorld(canvas) {
     const eyes = mesh(head, pupils, eyeMat);
 
     // arms: shoulder, sleeve, forearm, a hand with a thumb
-    const ua = (f ? 0.041 : 0.048) * build, fa = (f ? 0.034 : 0.04) * build, arms = [], legs = [];
-    const th = (f ? 0.074 : 0.072) * build, sh = (f ? 0.048 : 0.052) * build;
+    const ua = (f ? 0.041 : 0.048) * lb, fa = (f ? 0.034 : 0.04) * lb, arms = [], legs = [];
+    const th = (f ? 0.074 : 0.072) * lb, sh = (f ? 0.048 : 0.052) * (1 + (lb - 1) * 0.7);
     for (const s of [-1, 1]) {
       const p = new THREE.Group(); p.position.set(s * (sw + 0.012) * build, 0.405, 0); body.add(p);
       const up = [[sph, top, 0, 0, 0, ua + 0.007, ua + 0.006, ua + 0.007], [cap, sleeves ? top : skin, 0, -0.14, 0, ua, ua * 1.02, ua]];
@@ -555,10 +564,10 @@ export function createWorld(canvas) {
       legs.push({ p: lp, knee });
     }
     const bubble = makeBubble(); g.add(bubble);
-    const tall = (f ? 0.9 : 0.955) + rnd() * 0.11;                      // about 1.58 m to 1.86 m
+    const tall = L.height / 175.5;                                      // the figure as modelled stands 1.755 m
     g.scale.setScalar(tall);
     scene.add(g);
-    return { g, fig, hip, body, head, eyes, mats: [mat], geos, eyeMat, bibMat, arms, legs, bubble, tall, op: 1, phase: Math.random() * 6, lastRole: '', pk: 0, female: !!f, style, outfit };
+    return { logoMat, g, fig, hip, body, head, eyes, mats: [mat], geos, eyeMat, bibMat, arms, legs, bubble, tall, op: 1, phase: Math.random() * 6, lastRole: '', pk: 0, female: !!f, style, outfit };
   }
 
   let views = [], wviews = [], gameRef = null;
@@ -588,8 +597,25 @@ export function createWorld(canvas) {
       return { grp, mesh, glint, parent: null };
     });
   }
+  function dropView(v) { scene.remove(v.g); for (const m of v.mats) m.dispose(); for (const gg of v.geos) gg.dispose(); v.eyeMat.dispose(); v.bibMat.dispose(); if (v.logoMat) { v.logoMat.map.dispose(); v.logoMat.dispose(); } v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
+  // One figure on its own, for the cast page: stands on the mulch beside the field and turns slowly.
+  let model = null;
+  const MODEL_AT = { x: 0, y: 0, z: 0 };
+  // a torch held up to them, so that someone dressed in black at night can be seen while they are being made
+  const torch = new THREE.PointLight(0xffe6c4, 0, 9, 1.6), torchFill = new THREE.PointLight(0xaec4ff, 0, 9, 1.6); scene.add(torch, torchFill);
+  function setModel(look, num, at) {
+    if (model) { dropView(model); model = null; }
+    torch.intensity = look ? 26 : 0; torchFill.intensity = look ? 9 : 0;
+    if (!look) return;
+    if (at) Object.assign(MODEL_AT, at);
+    torch.position.set(MODEL_AT.x + 1.6, MODEL_AT.y + 2.3, MODEL_AT.z + 2.2); torchFill.position.set(MODEL_AT.x - 2.2, MODEL_AT.y + 1.4, MODEL_AT.z - 1.2);
+    model = makeAgent({ num: num || 7, look }); model.bubble.visible = false;
+    model.g.position.set(MODEL_AT.x, MODEL_AT.y, MODEL_AT.z);
+    for (const s of [0, 1]) { model.arms[s].elbow.rotation.x = -0.22; model.arms[s].p.rotation.z = s ? -0.06 : 0.06; }
+  }
+  function tickModel(time) { if (model) { model.g.rotation.y = time * 0.0006; model.body.rotation.y = Math.sin(time * 0.0011) * 0.05; model.head.rotation.y = Math.sin(time * 0.0007) * 0.25; } }
   function clearGame() {
-    for (const v of views) { scene.remove(v.g); for (const m of v.mats) m.dispose(); for (const gg of v.geos) gg.dispose(); v.eyeMat.dispose(); v.bibMat.dispose(); v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
+    for (const v of views) dropView(v);
     for (const w of wviews) { if (w.grp.parent) w.grp.parent.remove(w.grp); }
     views = []; wviews = []; gameRef = null; batRing.visible = false; woodMark.visible = false;
     firstPerson.stake.visible = firstPerson.cross.visible = false;
@@ -736,5 +762,5 @@ export function createWorld(canvas) {
     }
   }
 
-  return { woodMark, THREE, renderer, scene, camera, rig, setGround, setFog, tickGround, setField, setGame, clearGame, sync, say, drawHud, hud, batRing, resize, weaponMesh, lamp };
+  return { setModel, tickModel, MODEL_AT, woodMark, THREE, renderer, scene, camera, rig, setGround, setFog, tickGround, setField, setGame, clearGame, sync, say, drawHud, hud, batRing, resize, weaponMesh, lamp };
 }
