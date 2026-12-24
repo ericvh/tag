@@ -1,0 +1,37 @@
+# Keeps the playable copy up to date: whenever site/ changes on main, its contents are copied
+# onto the gh-pages branch, which GitHub Pages serves at https://ericvh.github.io/tag/
+name: Publish to Pages
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rules tests
+        run: npm test
+      - name: Copy site/ onto gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          touch site/.nojekyll
+          git add -f site/.nojekyll
+          git diff --cached --quiet || git commit -q -m "nojekyll"
+          git subtree split --prefix site -b _pages
+          git push -f origin _pages:gh-pages
+      - name: Ask Pages to rebuild
+        # a push made with the workflow's own token does not start a Pages build by itself
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
