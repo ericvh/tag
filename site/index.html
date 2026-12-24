@@ -197,6 +197,7 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
   <div class="tabs" role="tablist">
     <button role="tab" id="tabBtn-game" aria-controls="tab-game" aria-selected="true" type="button">Game</button>
     <button role="tab" id="tabBtn-design" aria-controls="tab-design" aria-selected="false" type="button">Field designer</button>
+    <button role="tab" id="tabBtn-cast" aria-controls="tab-cast" aria-selected="false" type="button">Cast</button>
     <button role="tab" id="tabBtn-rules" aria-controls="tab-rules" aria-selected="false" type="button">Rules</button>
   </div>
 
@@ -312,6 +313,72 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
   .rules .fine{color:var(--dim);font-size:.9rem}
   .rules ul{margin:0;padding-left:1.2em;color:var(--dim);font-size:.9rem;display:flex;flex-direction:column;gap:4px}
   </style>
+  <style>
+  .cast-list{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .cast-list button[aria-selected="true"]{border-color:var(--tape);box-shadow:inset 0 0 0 1px var(--tape)}
+  .cast-list button small{color:var(--dim);margin-left:4px}
+  .cast-ed{display:grid;gap:10px}
+  .cast-ed h4{margin:10px 0 0;font-size:1rem;color:var(--wood)}
+  .cast-ed input[type=text],.cast-ed textarea{width:100%;background:rgba(7,12,28,.6);color:var(--moon);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
+  .cast-ed textarea{min-height:92px;resize:vertical}
+  .cast-ed input[type=range]{width:150px;vertical-align:middle}
+  .swatches{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+  .swatches button{width:26px;height:26px;border-radius:50%;padding:0;min-height:0}
+  .swatches button[aria-pressed="true"]{outline:2px solid var(--tape);outline-offset:2px}
+  .lines{display:grid;gap:8px}
+  .line{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px}
+  .line .when{font-size:.8rem;color:var(--dim)}
+  .line .say{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+  .line .say .fixed{font-weight:700}
+  .line .btns{display:flex;gap:4px;flex-wrap:wrap}
+  .line .btns button{padding:4px 9px;font-size:.8rem;min-height:30px}
+  .line .btns button.rec[aria-pressed="true"]{background:#d2504a;border-color:#d2504a;color:#fff}
+  .line .btns button.has{border-color:var(--tape)}
+  .cast-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  #castMsg{min-height:1.3em}
+  </style>
+  <section class="tab" id="tab-cast" role="tabpanel" aria-labelledby="tabBtn-cast" hidden>
+    <h3>The cast</h3>
+    <p class="fine">Make the people who play. Tick one as you. The rest take the computer players' places, in the order shown; any places left over get strangers. How someone is built changes how they look, not how they play.</p>
+    <div class="cast-list" id="castList" role="tablist" aria-label="Characters"></div>
+    <div class="cast-tools"><button id="castAdd" type="button" class="primary">Add someone</button></div>
+    <div class="cast-ed" id="castEd" hidden>
+      <div class="field-row"><label for="chName">Name</label><input type="text" id="chName" maxlength="18" style="width:180px"></div>
+      <div class="field-row"><label for="chMe">This one is me</label><input type="checkbox" id="chMe"></div>
+      <h4>Build</h4>
+      <div class="field-row"><label for="chSex">Gender</label><select id="chSex"><option value="f">Woman</option><option value="m">Man</option></select></div>
+      <div class="field-row"><label for="chHeight">Height</label><span><input type="range" id="chHeight" min="140" max="205" step="1"> <b id="chHeightN"></b></span></div>
+      <div class="field-row"><label for="chWeight">Weight</label><span><input type="range" id="chWeight" min="38" max="140" step="1"> <b id="chWeightN"></b></span></div>
+      <div class="field-row"><span id="chSkinL">Skin</span><div class="swatches" id="chSkin" role="group" aria-labelledby="chSkinL"></div></div>
+      <h4>Hair</h4>
+      <div class="field-row"><label for="chHair">Style</label><select id="chHair"></select></div>
+      <div class="field-row"><span id="chHairColL">Colour</span><div class="swatches" id="chHairCol" role="group" aria-labelledby="chHairColL"></div></div>
+      <div class="field-row"><label for="chBeard">Beard</label><input type="checkbox" id="chBeard"></div>
+      <div class="field-row"><label for="chGlasses">Glasses</label><input type="checkbox" id="chGlasses"></div>
+      <h4>Clothes, all black</h4>
+      <div class="field-row"><label for="chOutfit">Top</label><select id="chOutfit"></select></div>
+      <div class="field-row"><label for="chLegs">Legs</label><select id="chLegs"></select></div>
+      <div class="field-row"><label for="chLogoKind">On the shirt</label><select id="chLogoKind"><option value="none">Nothing</option><option value="emblem">An emblem</option><option value="text">Words</option><option value="image">My own picture</option></select><small id="chLogoNote"></small></div>
+      <div class="field-row" id="chEmblemRow"><label for="chEmblem">Emblem</label><select id="chEmblem"></select></div>
+      <div class="field-row" id="chLogoTextRow"><label for="chLogoText">Words</label><input type="text" id="chLogoText" maxlength="28" style="width:180px" placeholder="a band, a slogan"></div>
+      <div class="field-row" id="chLogoImgRow"><label for="chLogoImg">Picture</label><input type="file" id="chLogoImg" accept="image/png,image/jpeg,image/webp"><small>Use artwork that is yours. Pale designs on a clear background show best on a black shirt. It is shrunk to 96 pixels.</small></div>
+      <h4>What they say</h4>
+      <label for="chPrompt">Who they are and how they talk</label>
+      <textarea id="chPrompt" maxlength="1200" placeholder="Tall kid from two streets over. Dry, never raises his voice, quotes horror films nobody else has seen. Calls everyone 'chief'."></textarea>
+      <div class="cast-tools"><button id="chWrite" type="button">Write their lines from this</button><span class="fine" id="chWriteMsg" role="status"></span></div>
+      <p class="fine">The calls the rules require keep their words. Everything else is theirs: up to three ways of saying each, written here by hand or by Claude from the description. Record any line and the recording is played instead of the computer voice.</p>
+      <div class="lines" id="chLines"></div>
+      <div class="cast-tools"><button id="chDup" type="button">Copy this person</button><button id="chDel" type="button">Remove this person</button></div>
+    </div>
+    <details>
+      <summary>Move a cast between copies of the game</summary>
+      <p class="fine">A cast code carries looks, names, descriptions and lines. A cast file carries the recordings as well.</p>
+      <div class="cast-tools"><button id="castCopy" type="button">Copy cast code</button><button id="castPaste" type="button">Load a cast code</button><button id="castSave" type="button">Save cast file</button><label class="filebtn"><span>Load cast file</span> <input type="file" id="castLoad" accept="application/json,.json"></label></div>
+      <textarea id="castCode" aria-label="Cast code" style="width:100%;min-height:70px;margin-top:8px" placeholder="VTC1~…"></textarea>
+    </details>
+    <p id="castMsg" class="fine" role="status"></p>
+  </section>
+
   <section class="tab rules" id="tab-rules" role="tabpanel" aria-labelledby="tabBtn-rules" hidden>
     <h3>How it is played</h3>
     <ol>
@@ -322,6 +389,7 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
       <li><b>You can run,</b> but not for long. Breath comes back slowly on the move and quickly if you stand, or crouch, still. Hanging by your hands costs breath as well, at under half the rate; run out and you lose your grip.</li>
       <li><b>You can sneak:</b> well under half walking pace and next to silent. Footsteps carry. The computer players hear running from about ten metres, walking from six, and sneaking only from a step or two away, round corners and through the boards.</li>
       <li><b>Nothing is live until the call has been said.</b> No weapon may be picked up, and nobody tagged, until "The game is afoot" is finished.</li>
+      <li><b>Who is who.</b> The Cast tab makes the players: you, and the people the computer plays. Their size and clothes are for looks only. What they say in the heat of it is theirs; the calls the rules require are the same for everyone.</li>
       <li><b>Vampires tag</b> with a light hand on the shoulder. The new vampire has to howl.</li>
       <li><b>Humans have the weapons</b>, padded and taped so they glint: two stakes and a cross, more in a big game. Vampires may never touch them.</li>
       <li><b>The stake</b> turns a vampire human again when it touches chest or back, and they say <i>thank you, blessed mortal</i>. The sides do not count. It has one use, then it is thrown over the shoulder and comes down on wood somewhere. A vampire cannot reach round a stake that is pointed at them, so they come from behind.</li>

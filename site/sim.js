@@ -595,7 +595,7 @@ export function createGame(F, opts, seed) {
   for (let i = 0; i < N; i++) {
     const nd = spots[i];
     g.agents.push({
-      id: i, num: nums[i], isPlayer: i < humans, name: (opts.names && opts.names[i]) || '', tp: 0, role: 'human', ghost: false,
+      id: i, num: nums[i], isPlayer: i < humans, name: (opts.names && opts.names[i]) || '', look: (opts.looks && opts.looks[i]) || null, tp: 0, role: 'human', ghost: false,
       x: nd.x, y: nd.y, z: nd.z, vx: 0, vy: 0, vz: 0, yaw: rng() * 6.283, grounded: true, onWood: true, jumped: false,
       stun: 0, groundFree: 0, grace: 0, held: [], powers: { bat: false, snatch: false, mes: false },
       flee: 0, fleeX: 0, fleeZ: 0, bat: null, shield: false, windup: 0, windTarget: -1, reachT: 0, ward: null,

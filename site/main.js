@@ -7,6 +7,8 @@ import { PRESETS, PIECES, T, U, GW, GH, CELL, LVL, MAXL, blankField, cloneField,
 import { compileField, createGame, stepGame, movePlayer, handTouch, botCounts, fieldProblems, generatePlayable, functional, batLanding, nearestWood, cellAt, cellX, cellZ, PICKUP, POST_EYE, CALL_T } from './sim.js';
 import { joinRoom, cleanRoom, randomRoom, encodeStart, encodeSnap, makeGuestGame, applySnap, guestTick } from './net.js';
 import { createVoice, DEFAULT_ICE } from './voice.js';
+import { LINE, variants, clipKey, publicCharacter, cleanCharacter } from './cast.js';
+import { initCast } from './castui.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -25,9 +27,10 @@ const S = {
   look: { yaw: 0, pitch: 0 }, keys: new Set(), pending: {}, hold: { shield: false, run: false }, sneak: false,
   touchUI: false, stick: { id: -1, x0: 0, y0: 0, x: 0, y: 0 }, lookPtr: { id: -1, x: 0, y: 0, moved: 0 },
   net: null, voice: null, seatOf: {}, ear: { x: 0, y: 1.6, z: 0 }, needCard: false,
+  cast: [], clips: new Map(), castSel: null, chars: [], lineT: new Map(), castOrbit: { yaw: 0.45, pitch: 0.08, dist: 2.5 },
   howls: 0, logLines: [], bannerUntil: 0, acc: 0, last: 0, countLine: '', batAim: 0, batT: 0, stepT: new Map(), botT: 0,
 };
-let world = null;
+let world = null, castUI = null;
 
 // =============================== sound ===============================
 
@@ -472,12 +475,14 @@ function initOptions() {
     if (v.startsWith('slot')) { try { setField(decodeField(S.slots[+v.slice(4)].code), 'custom'); } catch { fillFieldSelect(); } return; }
     setField(PRESETS.find(p => p.id === v).make(), v);
   });
-  for (const k of ['game', 'design', 'rules']) $('tabBtn-' + k).addEventListener('click', () => showTab(k));
+  for (const k of ['game', 'design', 'cast', 'rules']) $('tabBtn-' + k).addEventListener('click', () => showTab(k));
 }
+const castView = () => S.tab === 'cast' && S.mode === 'preview' && !!S.cast.length && !xr.session;
 function showTab(k) {
   S.tab = k;
-  for (const q of ['game', 'design', 'rules']) { $('tab-' + q).hidden = q !== k; $('tabBtn-' + q).setAttribute('aria-selected', String(q === k)); }
+  for (const q of ['game', 'design', 'cast', 'rules']) { $('tab-' + q).hidden = q !== k; $('tabBtn-' + q).setAttribute('aria-selected', String(q === k)); }
   if (k === 'design') drawMap();
+  if (castUI) { if (k === 'cast') castUI.show(); else castUI.hide(); }
 }
 
 // =============================== HUD ===============================
@@ -497,6 +502,40 @@ function whereabouts(a) {
   return (d < 7 ? 'close ' : d > 18 ? 'far off ' : '') + dir;
 }
 
+// ---- what people say -------------------------------------------------------------------------
+const SAID = { 'Stake up!': 'stakeUp', 'Cross up!': 'crossUp', 'Touch this.': 'touch' };
+const farOf = o => (o && S.me ? Math.hypot(o.x - S.me.x, o.z - S.me.z) : 0);
+// One of a player's lines, in one of their ways of saying it: their own recording if this device holds one,
+// else the computer voice. True if something will be heard, so the caller can skip its stand-in sound.
+function sayLine(key, a, range = 16, prio = 1, opt = {}) {
+  const def = LINE[key], ch = S.chars[a.id] || null, list = variants(ch, key), n = (Math.random() * list.length) | 0, text = list[n];
+  const dist = opt.all ? 0 : farOf(a);
+  if (opt.bubble !== false && (!opt.near || dist <= range)) world.say(a.id, text, opt.color || '#e4e9f5', opt.secs || 2.4);
+  if (S.opts.speech === false || dist > range) return false;
+  const clip = ch && ch.id ? S.clips.get(clipKey(ch.id, key, n)) : null;
+  if (clip && clip.buf && audio.ctx && castUI) {
+    const here = opt.all || a === S.me;
+    castUI.playBuffer(clip, here ? audio.out : audio.at(a.x, a.y + 1.5, a.z), opt.all ? 1 : Math.min(1.6, 0.5 + (1 - dist / range)));
+    return true;
+  }
+  return speech.say(key === 'call' ? 'The game, is afoot!' : text, def.style, a.id, dist, opt.all ? 99 : range, prio);
+}
+// Something said in character, unprompted by the rules. Only people from the cast do this, and not all the time.
+function quip(key, a, range, chance = 1) {
+  if (!a || !S.chars[a.id] || a.ghost) return;
+  const now = performance.now();
+  if (now - (S.lineT.get(a.id) || 0) < 6000 || Math.random() > chance) return;
+  S.lineT.set(a.id, now); sayLine(key, a, range, 1, { near: true });
+}
+function later(ms, fn) { const g = S.g; setTimeout(() => { if (S.g === g && g.phase !== 'over') fn(); }, ms); }
+// At the end, the nearest cast member on each side gets a word in.
+function lastWords(o) {
+  const g = S.g, won = a => (o.result === 'sunrise' ? a.id === o.agent : true);
+  const near = g.agents.filter(a => S.chars[a.id] && !a.ghost && a !== S.me).sort((p, q) => farOf(p) - farOf(q));
+  const w = near.find(won), l = near.find(a => !won(a));
+  setTimeout(() => { if (S.g !== g) return; if (w) sayLine('win', w, 40, 1, {}); if (l) setTimeout(() => { if (S.g === g) sayLine('lose', l, 40, 1, {}); }, 2200); }, 1800);
+}
+
 function handleEvents() {
   const g = S.g, me = S.me, A = g.agents;
   const far = o => (o ? Math.hypot(o.x - me.x, o.z - me.z) : 0);
@@ -510,57 +549,60 @@ function handleEvents() {
         banner(g.head === me.id ? 'The game is afoot. You are the vampire.' : 'The game is afoot.', 3.5); rebuildTouch();
         if (a && a !== me) world.say(a.id, 'THE GAME IS AFOOT!', '#d6ee58', 3);
         // the call, slow and low and relishing it; the old tones only if nothing here can speak
-        if (!speech.say('The game, is afoot!', 'price', a ? a.id : 0, 0, 99, 3)) { audio.gameOn(); if (a && a !== me) audio.shout(a.x, a.y + 1.5, a.z, 0); }
+        if (!sayLine('call', a || me, 99, 3, { all: true, bubble: false })) { audio.gameOn(); if (a && a !== me) audio.shout(a.x, a.y + 1.5, a.z, 0); }
         break;
-      case 'towercall': world.say(a.id, 'WHO WANTS TO FORM A TOWER?', '#d6ee58', 3.4); if (!speech.say('Who wants to form a tower?', 'scream', a.id, 0, 99, 3)) audio.shout(a.x, a.y + 1.5, a.z, 0); log(`${tag(a)} screams ${whereabouts(a)}: who wants to form a tower?`); break;
-      case 'toweryes': world.say(a.id, 'I DO!', '#d6ee58', 2.2); if (!speech.say('I do!', 'scream', a.id, 0, 99, 3)) audio.shout(a.x, a.y + 1.5, a.z, 1); break;
+      case 'towercall': world.say(a.id, 'WHO WANTS TO FORM A TOWER?', '#d6ee58', 3.4); if (!sayLine('tower', a, 99, 3, { all: true, bubble: false })) audio.shout(a.x, a.y + 1.5, a.z, 0); log(`${tag(a)} screams ${whereabouts(a)}: who wants to form a tower?`); break;
+      case 'toweryes': world.say(a.id, 'I DO!', '#d6ee58', 2.2); if (!sayLine('towerYes', a, 99, 3, { all: true, bubble: false })) audio.shout(a.x, a.y + 1.5, a.z, 1); break;
       case 'hightower':
         if (a === me || b === me) log(e.hit ? 'Hightower: one of you drew the vampire card. Now you both have it.' : 'Hightower: neither of you drew the vampire card.');
         else if (me.know[a.id] && me.know[b.id]) log(e.hit ? `Hightower: ${tag(a)} and ${tag(b)} are both vampires.` : `The tower was for nothing: ${tag(a)} and ${tag(b)} are both human.`);
-        if (!e.hit) { world.say(a.id, 'Well. That was awkward.', '#e4e9f5', 2.6); world.say(b.id, '…', '#e4e9f5', 2); speech.say('Well. That was awkward.', 'plain', a.id, far(a), 16, 1); }
+        if (!e.hit) { sayLine('awkward', a, 16, 1, { secs: 2.6 }); world.say(b.id, '…', '#e4e9f5', 2); }
         break;
       case 'howl':
         S.howls++; world.say(a.id, 'Awoooo!', '#ff8d84', 2.6); audio.howl(a.x, a.y + 1.5, a.z);
         if (a === me) { banner('You have been turned. You are a vampire now.', 4); rebuildTouch(); }
         else if (me.know[a.id] === 2) log(`${tag(a)} howls ${whereabouts(a)}: turned.`);
         else log(`A howl ${whereabouts(a)}. Someone has been turned.`);
+        if (e.by >= 0 && A[e.by] !== me) later(1600, () => quip('tagged', A[e.by], 7, 0.8));     // said low, to the one just bitten
         break;
       case 'thanks':
-        world.say(a.id, 'Thank you, blessed mortal.', '#bfe0ff', 3.2); audio.thunk(a.x, a.y + 1.2, a.z); speech.say('Thank you, blessed mortal.', 'hero', a.id, far(a), 20, 2);
+        world.say(a.id, 'Thank you, blessed mortal.', '#bfe0ff', 3.2); audio.thunk(a.x, a.y + 1.2, a.z); sayLine('thanks', a, 20, 2, { bubble: false });
+        if (e.by >= 0) later(2600, () => quip('staked', A[e.by], 14, 0.9));
         if (a === me) { banner('Staked. “Thank you, blessed mortal.” You are human again.', 4.5); rebuildTouch(); }
         else if (e.by === me.id) log(`${tag(a)}: “Thank you, blessed mortal.” Human again. Stake up: you threw it over your shoulder, and it will land on wood somewhere.`);
         else if (me.know[a.id] === 1) log(`${tag(a)} was staked ${whereabouts(a)} and is human again.`);
         break;
-      case 'stun': if (a === me) { audio.stun(); if (e.again) log('That was not the way to the nearest wood. Count again.'); } break;
+      case 'stun': if (a === me) { audio.stun(); if (e.again) log('That was not the way to the nearest wood. Count again.'); } if (!e.again && g.phase === 'play') quip('stunned', a, 12, 0.6); break;
       case 'blocked':
         if (a === me) log('You cannot reach round the stake. Come from behind.');
         if (b === me) log(`${tag(a)} reached for you and met the stake: vampire.`);
         break;
       case 'side': if (a === me) log('The sides do not count. Front or back of the torso.'); break;
       case 'ghosted':
-        world.say(a.id, 'I was human!', '#ffffff', 3); speech.say('I was human!', 'ghost', a.id, far(a), 20, 2);
+        sayLine('ghost', a, 20, 2, { color: '#ffffff', secs: 3 });
         if (e.by === me.id) banner(`${tag(a)} was human. They are a ghost now, and they will follow you.`, 5);
         break;
       case 'invoke':
-        world.say(a.id, 'Flee, evil hellspawn!', '#d6ee58', 2.6); if (!speech.say('Flee, evil hellspawn!', 'human', a.id, far(a), 30, 2)) audio.chime(a.x, a.y + 1.4, a.z);
+        world.say(a.id, 'Flee, evil hellspawn!', '#d6ee58', 2.6); if (!sayLine('flee', a, 30, 2, { bubble: false })) audio.chime(a.x, a.y + 1.4, a.z);
         if (me.role === 'vampire' && me.flee > 0) banner('The cross drives you off. Ten seconds.', 3);
         else if (a === me) log(e.n ? `${e.n} vampire${e.n > 1 ? 's' : ''} sent running. Cross up: you threw it away.` : 'No vampire in sight. The cross is gone all the same.');
         break;
-      case 'say': world.say(a.id, e.text, '#e4e9f5', 1.8); speech.say(e.text, 'human', a.id, far(a), 14, 1); break;
+      case 'say': world.say(a.id, e.text, '#e4e9f5', 1.8); if (SAID[e.text]) sayLine(SAID[e.text], a, 14, 1, { bubble: false }); else speech.say(e.text, 'human', a.id, far(a), 14, 1); break;
       case 'toss': if (a && Math.hypot(a.x - me.x, a.z - me.z) < 14) audio.whoosh(a.x, a.y + 1.6, a.z); break;
-      case 'pickup': if (a === me) { log(e.two ? 'Two weapons in your hands: neither works until you drop one.' : `You have the ${e.kind}.`); audio.blip(520, 0.2); rebuildTouch(); } break;
+      case 'pickup': if (g.phase === 'play' && !e.two) quip('gotWeapon', a, 11, 0.7);
+        if (a === me) { log(e.two ? 'Two weapons in your hands: neither works until you drop one.' : `You have the ${e.kind}.`); audio.blip(520, 0.2); rebuildTouch(); } break;
       case 'drop': if (a === me) rebuildTouch(); break;
       case 'meswarn':
         if (b === me) banner('A voice in your head. Cover your eyes!', 1.6);
         if (a === me) log(`You fix ${tag(b)} with a stare…`);
-        world.say(a.id, 'Throw it.', '#ff8d84', 1.6); speech.say('Throw it.', 'vamp', a.id, far(a), 16, 2);
+        world.say(a.id, 'Throw it.', '#ff8d84', 1.6); sayLine('throwIt', a, 16, 2, { bubble: false });
         break;
       case 'mes':
         if (e.ok) { world.say(b.id, '…', '#e4e9f5', 1.2); if (b === me) { log('Mesmerized. You threw your weapons away.'); rebuildTouch(); } if (a === me) log(`${tag(b)} throws it away.`); }
         else { if (a === me) log(`${tag(b)} looked away in time. Mesmerize is not used up.`); if (b === me) log('You broke the stare.'); }
         break;
-      case 'bat': world.say(a.id, 'Bat!', '#ff8d84', 1.4); audio.whoosh(a.x, a.y + 1, a.z); speech.say('Bat!', 'vamp', a.id, far(a), 16, 1); break;
-      case 'snatch': world.say(a.id, 'Snatch!', '#ff8d84', 1.6); speech.say('Snatch!', 'vamp', a.id, far(a), 16, 2); if (b === me) log(`${tag(a)} snatched your arm.`); break;
+      case 'bat': world.say(a.id, 'Bat!', '#ff8d84', 1.4); audio.whoosh(a.x, a.y + 1, a.z); sayLine('bat', a, 16, 1, { bubble: false }); break;
+      case 'snatch': world.say(a.id, 'Snatch!', '#ff8d84', 1.6); sayLine('snatch', a, 16, 2, { bubble: false }); if (b === me) log(`${tag(a)} snatched your arm.`); break;
       case 'vshake': if (a === me || b === me) log(`Vampire handshake with ${tag(a === me ? b : a)}.`); break;
       case 'hshake':
         if (a === me) log(e.ok ? `${tag(b)} touches your ${functional(me) ? functional(me).kind : 'weapon'}: human.` : `${tag(b)} will not touch it: vampire!`);
@@ -571,7 +613,7 @@ function handleEvents() {
       case 'countsay': S.countLine += ' ' + e.n; world.say(a.id, String(e.n) + '!', '#d6ee58', 0.9); if (!speech.say(String(e.n) + '!', S.countKind === 'vampire' ? 'vamp' : 'human', a.id, 0, 99, 0, true)) audio.blip(300 + e.n * 35); break;
       case 'countstop': banner(`The count stops at ${e.n}. Someone is still out there.`, 3.5); log(S.countLine + ' … silence.'); S.countLine = ''; break;
       case 'hint': if (a === me) log(e.text); break;
-      case 'over': showOver(e); break;
+      case 'over': showOver(e); lastWords(e); break;
     }
   }
   g.events.length = 0;
@@ -723,10 +765,20 @@ function startGame() {
     people.forEach((p, i) => { p.seat = i; seats[p.cid] = i; });
     o.humans = people.length; o.names = people.map(p => p.name); o.players = Math.max(o.players, people.length, 5); o.startAs = 'deal';
   }
+  // who is who: me, the others in the room as they made themselves, then the rest of my cast as the computer players
+  const mine = S.cast.find(c => c.me) || null, others = S.cast.filter(c => !c.me), chars = [];
+  const seated = net ? o.humans : 1;
+  for (let i = 0; i < o.players; i++) {
+    if (i === 0) chars[i] = mine;
+    else if (i < seated) { const p = net.everyone()[i]; chars[i] = p && p.ch ? cleanCharacter(p.ch) : null; if (chars[i]) chars[i].id = ''; }
+    else chars[i] = others[i - seated] || null;
+  }
+  o.names = chars.map((c, i) => (i < seated && net ? o.names[i] : c ? c.name : '')); o.looks = chars.map(c => (c ? c.look : null));
+  S.chars = chars; S.lineT.clear(); if (castUI) castUI.decodeAll();
   const g = createGame(S.F, o, (Math.random() * 2 ** 31) | 0);
   if (net) {
     S.seatOf = seats; net.state = 'play'; net.fieldName = S.field.name; net.inputs.clear(); net.pend.clear(); net.lobbyT = 0;
-    net.pub('start', encodeStart(g, encodeField(S.field), seats)); net.pub('snap', encodeSnap(g));
+    net.pub('start', encodeStart(g, encodeField(S.field), seats, chars.map(c => (c ? { look: publicCharacter(c).look, lines: c.lines } : 0)))); net.pub('snap', encodeSnap(g));
   }
   enterPlay(g, 0, S.F);
   showCard();
@@ -734,6 +786,7 @@ function startGame() {
 
 // Put this screen into a game: the host's real one, or a guest's copy of it.
 function enterPlay(g, myId, F) {
+  world.setModel(null);
   world.setField(F); world.setFog(g.opts.dark || 'dark');
   S.g = g; S.me = g.agents[myId]; S.mode = 'play'; S.paused = false; S.howls = 0; S.logLines = []; S.countLine = ''; S.acc = 0; S.pending = {}; S.stepT.clear(); S.woodT = null; S.under = false; xr.duck = 0; S.hold.run = false; S.sneak = false;
   S.look.yaw = S.me.yaw; S.look.pitch = 0;
@@ -767,6 +820,7 @@ function endGame() {
   if (wasGuest) world.setField(S.F);
   if (S.net && S.net.role === 'host') { S.net.state = 'lobby'; S.net.lobbyT = 0; }
   if (xr.session && !S.net) xr.session.end().catch(() => {});
+  S.chars = []; if (castUI && S.tab === 'cast') castUI.show();
   drawRoom();
   setTimeout(() => world.resize(), 0);
 }
@@ -808,7 +862,7 @@ async function openRoom(host) {
   $('btnHost').disabled = $('btnJoin').disabled = true;
   mpStatus('Reaching the relay…');
   try {
-    S.net = await joinRoom({ url, token: $('mpToken').value, room, name, host, on: {
+    S.net = await joinRoom({ url, token: $('mpToken').value, room, name, host, who: () => publicCharacter(S.cast.find(c => c.me)), on: {
       roster() { drawRoom(); if (S.voice) for (const p of S.net ? S.net.everyone() : []) if (p.voice) S.voice.meet(p.cid); if (S.net && S.net.role === 'guest' && S.net.state === 'lobby' && S.g && S.g.guest && S.g.phase !== 'over') endGame(); },
       start(m) { guestStart(m); },
       snap(m) { const g = S.g; if (g && g.guest) { const first = g.fresh; applySnap(g, m, performance.now()); if (first) { S.look.yaw = g.spawnYaw || 0; showCard(); } } },
@@ -846,7 +900,11 @@ function guestStart(m) {
   try { F = compileField(decodeField(m.field)); } catch { mpStatus('The host sent a field this copy cannot read.', true); return; }
   S.seatOf = m.seats;
   world.setGround(m.opts.ground);
-  enterPlay(makeGuestGame(F, m, seat), seat, F);
+  const g = makeGuestGame(F, m, seat), mine = S.cast.find(c => c.me) || null;
+  // the host's word on who everyone is, checked before use; my own character from here, so my recordings are found
+  S.chars = g.agents.map((a, i) => { const c = Array.isArray(m.cast) && m.cast[i] ? cleanCharacter({ name: a.name, look: m.cast[i].look, lines: m.cast[i].lines }) : null; if (c) { c.id = ''; a.look = c.look; } return i === seat && mine && c ? Object.assign({}, mine, { look: c.look }) : c; });
+  S.lineT.clear(); if (castUI) castUI.decodeAll();
+  enterPlay(g, seat, F);
 }
 
 async function voiceOn() {
@@ -1107,8 +1165,9 @@ function initInput() {
     const p = ptrs.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (S.mode === 'preview') {
-      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) S.orbit.dist = Math.max(14, Math.min(70, S.orbit.dist * pinch / d)); pinch = d; }
-      else { S.orbit.yaw -= dx * 0.006; S.orbit.pitch = Math.max(0.12, Math.min(1.45, S.orbit.pitch + dy * 0.005)); }
+      const cv2 = castView(), ob = cv2 ? S.castOrbit : S.orbit, lim = cv2 ? [1.3, 7, -0.1, 1.2] : [14, 70, 0.12, 1.45];
+      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) ob.dist = Math.max(lim[0], Math.min(lim[1], ob.dist * pinch / d)); pinch = d; }
+      else { ob.yaw -= dx * 0.006; ob.pitch = Math.max(lim[2], Math.min(lim[3], ob.pitch + dy * 0.005)); }
       return;
     }
     if (e.pointerId === S.stick.id) { const sx = (e.clientX - S.stick.x0) / 48, sy = (e.clientY - S.stick.y0) / 48, m = Math.hypot(sx, sy); S.stick.x = m > 1 ? sx / m : sx; S.stick.y = m > 1 ? sy / m : sy; $('stickDot').style.transform = `translate(${S.stick.x * 30}px,${S.stick.y * 30}px)`; }
@@ -1120,7 +1179,7 @@ function initInput() {
     if (e.pointerId === S.lookPtr.id) { S.lookPtr.id = -1; if (S.mode === 'play' && e.pointerType === 'mouse' && S.lookPtr.moved < 5 && e.type === 'pointerup' && document.pointerLockElement !== cv) S.pending.use = true; }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { if (S.mode === 'preview' && (e.ctrlKey || e.shiftKey)) { e.preventDefault(); S.orbit.dist = Math.max(14, Math.min(70, S.orbit.dist * (1 + Math.sign(e.deltaY) * 0.08))); } }, { passive: false });
+  cv.addEventListener('wheel', e => { if (S.mode === 'preview' && (e.ctrlKey || e.shiftKey)) { e.preventDefault(); const k = 1 + Math.sign(e.deltaY) * 0.08; if (castView()) S.castOrbit.dist = Math.max(1.3, Math.min(7, S.castOrbit.dist * k)); else S.orbit.dist = Math.max(14, Math.min(70, S.orbit.dist * k)); } }, { passive: false });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   $('btnPlay').addEventListener('click', () => { startGame(); if (matchMedia('(pointer: coarse)').matches) { S.touchUI = true; $('touch').hidden = false; rebuildTouch(); } });
   $('btnLeave').addEventListener('click', () => { if (S.net && S.net.role === 'guest') leaveRoom(); else endGame(); });
@@ -1224,8 +1283,15 @@ function frame(time) {
       rig.position.set(0, xr.eye, 23);
       world.drawHud([{ text: S.net ? `Room ${S.net.room}` : 'Vampire tag', size: 34, color: '#c9ae7a' }, { text: 'Waiting for the host to deal.', size: 26 }]);
     } else {
-      cam.position.set(Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist, Math.sin(o.pitch) * o.dist + 1, Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist);
-      cam.lookAt(0, 1.2, 0);
+      if (castView()) {
+        // the cast page: stand close to the one being made, who turns on the spot
+        const c = S.castOrbit, M = world.MODEL_AT;
+        cam.position.set(M.x + Math.sin(c.yaw) * Math.cos(c.pitch) * c.dist, M.y + 0.9 + Math.sin(c.pitch) * c.dist, M.z + Math.cos(c.yaw) * Math.cos(c.pitch) * c.dist);
+        cam.lookAt(M.x, M.y + 0.72, M.z); world.tickModel(time);
+      } else {
+        cam.position.set(Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist, Math.sin(o.pitch) * o.dist + 1, Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist);
+        cam.lookAt(0, 1.2, 0);
+      }
     }
   }
   if (S.net) S.net.tick(time);
@@ -1251,6 +1317,7 @@ function start(saved) {
   world.setGround(S.opts.ground);
   speech.init();
   initOptions(); initDesigner(); initInput(); initXR(); initRoom();
+  castUI = initCast({ S, world, audio, speech, modelAt: () => ({ x: 0, y: 0, z: 21 }) });
   let field = null, source = 'castle';
   const code = saved.field || store.get('vt.work');
   if (code) { try { field = decodeField(code); source = saved.source || store.get('vt.source') || 'custom'; } catch { field = null; } }
@@ -1259,6 +1326,6 @@ function start(saved) {
   if (saved.tab) showTab(saved.tab);
   world.renderer.setAnimationLoop(frame);
   window.claude?.hot?.snapshot?.(() => ({ field: encodeField(S.field), source: S.source, opts: S.opts, tab: S.tab }));
-  window.__vt = { S, world, xr, frame, audio, speech };   // handy in the console
+  window.__vt = { S, world, xr, frame, audio, speech, sayLine, cast: castUI };   // handy in the console
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

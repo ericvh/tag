@@ -5,9 +5,10 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const ok = (n, c, x = '') => console.log((c ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : ''));
 const errs = [];
-async function open(label) {
+async function open(label, cast) {
   const ctx = await browser.newContext({ viewport: { width: 900, height: 620 }, deviceScaleFactor: 1, permissions: ['microphone'] });
   const page = await ctx.newPage();
+  if (cast) await page.addInitScript(c => { try { if (!localStorage.getItem('vt-cast-v1')) localStorage.setItem('vt-cast-v1', c); } catch { /* no storage */ } }, JSON.stringify(cast));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|GL Driver/.test(m.text())) errs.push(label + ': ' + m.text().slice(0, 300)); });
   page.on('pageerror', e => errs.push(label + ' PAGEERROR: ' + e.message + '\n' + (e.stack || '').slice(0, 500)));
   await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: 'node_modules/three/build/three.module.js', contentType: 'text/javascript' }));
@@ -21,7 +22,9 @@ async function open(label) {
   return page;
 }
 const shot = async (page, file) => { await page.evaluate(() => { const v = window.__vt; v.S.skipRender = false; }); await page.waitForTimeout(400); await page.screenshot({ path: file }); await page.evaluate(() => { window.__vt.S.skipRender = true; }); };
-const host = await open('Hana'), guest = await open('Gus');
+const LK = (o) => Object.assign({ sex: 'f', height: 170, weight: 60, skin: 1, hair: 'bob', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: false, beard: false, logo: { kind: 'emblem', emblem: 'skull', text: '', img: '' } }, o);
+const host = await open('Hana', [{ id: 'chana1', name: 'Hana C', me: true, look: LK({ height: 190 }), lines: {} }, { id: 'cbo001', name: 'Bo', look: LK({ sex: 'm', hair: 'mohawk' }), lines: { tagged: ['Gotcha, chief.'] } }]);
+const guest = await open('Gus', [{ id: 'cgus01', name: 'Gus C', me: true, look: LK({ height: 150, hair: 'braids' }), lines: { stunned: ['Rats.'] } }]);
 await host.fill('#mpRoom', 'test1'); await host.click('#btnHost');
 await host.waitForFunction(() => window.__vt.S.net, null, { timeout: 15000 });
 ok('host opens a room on the relay', await host.evaluate(() => window.__vt.S.net.role === 'host' && window.__vt.S.net.room === 'TEST1'), await host.textContent('#mpStatus'));
@@ -39,6 +42,7 @@ await host.waitForFunction(() => window.__vt.S.net.roster.size === 1);
 ok('guest joins and both see two in the room', await host.evaluate(() => document.querySelectorAll('#mpRoster li').length === 2) && await guest.evaluate(() => document.querySelectorAll('#mpRoster li').length === 2), await guest.textContent('#mpStatus'));
 ok('guest cannot deal', await guest.evaluate(() => document.getElementById('btnPlay').disabled));
 // voice
+await host.waitForFunction(() => { const p = [...window.__vt.S.net.roster.values()][0]; return p && p.ch; }, null, { timeout: 8000 }).catch(() => {});
 await host.click('#btnVoice'); await guest.click('#btnVoice');
 const linked = await Promise.all([host, guest].map(p => p.waitForFunction(() => window.__vt.S.voice && window.__vt.S.voice.connected() === 1, null, { timeout: 20000 }).then(() => true).catch(() => false)));
 ok('voice links peer to peer', linked[0] && linked[1], JSON.stringify(await guest.evaluate(() => [...window.__vt.S.voice.peers.values()].map(p => p.state))));
@@ -50,6 +54,8 @@ await host.selectOption('#optDark', 'pitch'); await host.selectOption('#optGroun
 await host.click('#btnPlay');
 await guest.waitForFunction(() => window.__vt.S.g && window.__vt.S.g.guest && !window.__vt.S.g.fresh, null, { timeout: 15000 });
 ok('guest is dealt in, in seat 1, with the host\'s settings', await guest.evaluate(() => { const v = window.__vt; return v.S.me.id === 1 && v.S.g.N === 8 && v.S.g.opts.dark === 'pitch' && v.S.g.opts.ground === 'lava' && v.S.g.F.stats.wood === 211; }));
+ok('the host seats the cast: herself, the guest as he made himself, then her other character', await host.evaluate(() => { const v = window.__vt, A = v.S.g.agents; return A[0].look.height === 190 && A[1].look.height === 150 && A[1].look.hair === 'braids' && A[1].name === 'Gus' && A[2].name === 'Bo' && A[2].look.hair === 'mohawk' && A[3].look === null && v.S.chars[1].lines.stunned[0] === 'Rats.'; }));
+ok('the guest sees the same people, with their lines, and keeps his own recordings to hand', await guest.evaluate(() => { const v = window.__vt, A = v.S.g.agents; return A[0].look.height === 190 && A[1].look.height === 150 && A[2].name === 'Bo' && A[2].look.hair === 'mohawk' && !A[3].look && v.S.chars[2].lines.tagged[0] === 'Gotcha, chief.' && v.S.chars[2].id === '' && v.S.chars[1].id === 'cgus01' && v.S.chars[3] === null; }));
 ok('names travel', await guest.evaluate(() => window.__vt.S.g.agents[0].name === 'Hana' && window.__vt.S.g.agents[1].name === 'Gus'));
 await shot(guest, 'test/out-mp-guest-card.png');
 await guest.waitForFunction(() => window.__vt.S.g.phase === 'place', null, { timeout: 15000 }); await guest.locator('#view').focus(); await guest.keyboard.press('KeyR'); await host.waitForFunction(() => window.__vt.S.g.agents[1].ready, null, { timeout: 5000 }); await host.waitForTimeout(2500);

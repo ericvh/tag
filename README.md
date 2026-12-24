@@ -43,6 +43,32 @@ JSON, for example
 
     [{"urls":"stun:stun.l.google.com:19302"},{"urls":"turn:turn.example.com:3478","username":"u","credential":"p"}]
 
+## The cast
+
+The Cast tab is where players are made: a name, gender, height and weight, skin, hair, top and
+legs (always black), and something on the shirt: one of the built-in emblems, words of your
+own, or a picture of your own. One person is marked as you. The others take the computer
+players' places in the order listed, and any places left get strangers. Build is for looks
+only: everyone runs, climbs and reaches the same.
+
+Each person has lines. The calls the rules require ("The game is afoot!", "Stake up!",
+"Thank you, blessed mortal.") keep their words. The rest are theirs, up to three ways of saying
+each: picking up a weapon, biting someone, staking someone, touching the ground, winning,
+losing. Type them in, or describe the person and let Claude write them (that button works in
+the copy of the game that runs inside Claude; elsewhere it is switched off).
+
+Any line can be recorded with the microphone, or loaded from a sound clip, and the recording
+is then played in place of the computer voice. This is playback of what was recorded, line by
+line. It is not a trained or cloned voice: a line that was never recorded is spoken by the
+computer.
+
+- The cast is kept in the browser (`localStorage`), recordings in IndexedDB. Nothing is uploaded.
+- A cast code (`VTC1~…`) carries looks, names, descriptions and lines between copies of the game.
+- A cast file (`vampire-tag-cast.json`) carries the recordings as well.
+- In a room, each player's own character and the host's computer players are sent to everyone
+  with the deal: looks and lines, not recordings and not descriptions. A recording is heard
+  only on a device that holds it.
+
 ## Fields
 
 Field codes start `VT2~` and carry everything: pieces, levels, catacombs, hatches. Older `VT1~`
@@ -72,4 +98,6 @@ To do the same by hand: `npm run deploy`.
 - `fields.js`   pieces, presets, the random generator, field codes
 - `world.js`    the three.js scene
 - `net.js`      rooms over the relay, snapshots
+- `cast.js`     the cast: looks, lines, codes, stored recordings; the data side runs under Node
+- `castui.js`   the Cast tab
 - `voice.js`    WebRTC voice
