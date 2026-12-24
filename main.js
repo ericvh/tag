@@ -27,7 +27,7 @@ const S = {
   look: { yaw: 0, pitch: 0 }, keys: new Set(), pending: {}, hold: { shield: false, run: false }, sneak: false,
   touchUI: false, stick: { id: -1, x0: 0, y0: 0, x: 0, y: 0 }, lookPtr: { id: -1, x: 0, y: 0, moved: 0 },
   net: null, voice: null, seatOf: {}, ear: { x: 0, y: 1.6, z: 0 }, needCard: false,
-  cast: [], clips: new Map(), castSel: null, chars: [], lineT: new Map(), castOrbit: { yaw: 0.45, pitch: 0.08, dist: 2.5 },
+  cast: [], clips: new Map(), castSel: null, castGroup: '', castPlay: '', chars: [], lineT: new Map(), castOrbit: { yaw: 0.45, pitch: 0.08, dist: 2.5 },
   howls: 0, logLines: [], bannerUntil: 0, acc: 0, last: 0, countLine: '', batAim: 0, batT: 0, stepT: new Map(), botT: 0,
 };
 let world = null, castUI = null;
@@ -477,7 +477,9 @@ function initOptions() {
   });
   for (const k of ['game', 'design', 'cast', 'rules']) $('tabBtn-' + k).addEventListener('click', () => showTab(k));
 }
-const castView = () => S.tab === 'cast' && S.mode === 'preview' && !!S.cast.length && !xr.session;
+const castView = () => S.tab === 'cast' && S.mode === 'preview' && S.cast.some(c => c.id === S.castSel && c.group === S.castGroup) && !xr.session;
+// The group chosen to play tonight: nobody, if it is Strangers.
+const playing = () => (S.castPlay === '~' ? [] : S.cast.filter(c => c.group === S.castPlay));
 function showTab(k) {
   S.tab = k;
   for (const q of ['game', 'design', 'cast', 'rules']) { $('tab-' + q).hidden = q !== k; $('tabBtn-' + q).setAttribute('aria-selected', String(q === k)); }
@@ -766,8 +768,11 @@ function startGame() {
     o.humans = people.length; o.names = people.map(p => p.name); o.players = Math.max(o.players, people.length, 5); o.startAs = 'deal';
   }
   // who is who: me, the others in the room as they made themselves, then the rest of my cast as the computer players
-  const mine = S.cast.find(c => c.me) || null, others = S.cast.filter(c => !c.me), chars = [];
+  const troupe = playing(), mine = troupe.find(c => c.me) || null, chars = [];
   const seated = net ? o.humans : 1;
+  // with more people than places, a different few turn up each time, still in the order listed
+  let others = troupe.filter(c => !c.me); const room = o.players - seated;
+  while (others.length > room && room >= 0) others.splice((Math.random() * others.length) | 0, 1);
   for (let i = 0; i < o.players; i++) {
     if (i === 0) chars[i] = mine;
     else if (i < seated) { const p = net.everyone()[i]; chars[i] = p && p.ch ? cleanCharacter(p.ch) : null; if (chars[i]) chars[i].id = ''; }
@@ -862,7 +867,7 @@ async function openRoom(host) {
   $('btnHost').disabled = $('btnJoin').disabled = true;
   mpStatus('Reaching the relay…');
   try {
-    S.net = await joinRoom({ url, token: $('mpToken').value, room, name, host, who: () => publicCharacter(S.cast.find(c => c.me)), on: {
+    S.net = await joinRoom({ url, token: $('mpToken').value, room, name, host, who: () => publicCharacter(playing().find(c => c.me)), on: {
       roster() { drawRoom(); if (S.voice) for (const p of S.net ? S.net.everyone() : []) if (p.voice) S.voice.meet(p.cid); if (S.net && S.net.role === 'guest' && S.net.state === 'lobby' && S.g && S.g.guest && S.g.phase !== 'over') endGame(); },
       start(m) { guestStart(m); },
       snap(m) { const g = S.g; if (g && g.guest) { const first = g.fresh; applySnap(g, m, performance.now()); if (first) { S.look.yaw = g.spawnYaw || 0; showCard(); } } },
@@ -900,7 +905,7 @@ function guestStart(m) {
   try { F = compileField(decodeField(m.field)); } catch { mpStatus('The host sent a field this copy cannot read.', true); return; }
   S.seatOf = m.seats;
   world.setGround(m.opts.ground);
-  const g = makeGuestGame(F, m, seat), mine = S.cast.find(c => c.me) || null;
+  const g = makeGuestGame(F, m, seat), mine = playing().find(c => c.me) || null;
   // the host's word on who everyone is, checked before use; my own character from here, so my recordings are found
   S.chars = g.agents.map((a, i) => { const c = Array.isArray(m.cast) && m.cast[i] ? cleanCharacter({ name: a.name, look: m.cast[i].look, lines: m.cast[i].lines }) : null; if (c) { c.id = ''; a.look = c.look; } return i === seat && mine && c ? Object.assign({}, mine, { look: c.look }) : c; });
   S.lineT.clear(); if (castUI) castUI.decodeAll();
