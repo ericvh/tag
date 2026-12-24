@@ -28,11 +28,17 @@ async function open(kind) {
   await page.click('#btnPlay'); await page.evaluate(() => window.__vt.adv(5)); await page.keyboard.press('KeyR'); await page.evaluate(() => window.__vt.adv(14));
   // stake a vampire standing in front of us, so the thank-you is heard
   await page.evaluate(async () => { const v = window.__vt, g = v.S.g, me = v.S.me; if (g.phase !== 'play') await v.adv(6); for (const w of g.weapons) { if (w.holder) w.holder.held = []; w.holder = null; w.fly = null; } const st = g.weapons.find(w => w.kind === 'stake'); st.holder = me; me.held = [st]; me.role = 'human'; me.grace = 0; me.stun = 0;
-    const b = g.agents.find(a => a !== me); b.role = 'vampire'; b.grace = 0; b.stun = 50; b.x = me.x + Math.sin(v.S.look.yaw) * 1.0; b.z = me.z + Math.cos(v.S.look.yaw) * 1.0; b.y = me.y; b.yaw = v.S.look.yaw + Math.PI; });
+    const b = g.agents.find(a => a !== me); b.role = 'vampire'; b.grace = 0; b.stun = 50;
+    // nobody else gets a say in this: a bot staring you down or snatching your arm at the wrong moment spoils the staking
+    for (const a of g.agents) if (a !== me && a !== b) { a.stun = 50; a.x += 40; }
+    me.flee = 0; me.ward = null; me.reachT = 0; me.tossLock.clear(); g.mes = null;
+    // face a way that has wood a step ahead at this height, so the one about to be staked does not drop off an edge
+    { const { surfH } = await import('/sim.js'); for (let i = 0; i < 16; i++) { const y = v.S.look.yaw + i * Math.PI / 8; if (Math.abs(surfH(g.F, me.x + Math.sin(y), me.z + Math.cos(y), me.y) - me.y) < 0.05) { v.S.look.yaw = me.yaw = y; break; } } }
+    b.x = me.x + Math.sin(v.S.look.yaw) * 1.0; b.z = me.z + Math.cos(v.S.look.yaw) * 1.0; b.y = me.y; b.yaw = v.S.look.yaw + Math.PI; });
   // the clock in here runs faster than the voices do: let whatever is being said finish before the staking
   await page.waitForFunction(() => !window.__vt.speech.busy && !window.__vt.speech.q.length, null, { timeout: 15000 }).catch(() => {});
   await page.keyboard.press('KeyF'); await page.evaluate(() => window.__vt.adv(2)); await page.waitForTimeout(2500);
-  console.log('  DBG', kind, JSON.stringify(await page.evaluate(() => { const v = window.__vt, g = v.S.g, me = v.S.me; const b = g.agents.find(a => a !== me && a.stun > 30) || {}; return { phase: g.phase, t: +g.t.toFixed(1), playAt: g.playAt, meRole: me.role, meHeld: me.held.map(w => w.kind), bRole: b.role, d: b.x !== undefined ? +Math.hypot(b.x - me.x, b.z - me.z).toFixed(2) : -1, dy: b.y !== undefined ? +(b.y - me.y).toFixed(2) : 0, mePost: me.post, cling: !!me.cling, bars: me.onBars, said: (window.__said || []).map(l => l.text) }; })));
+  console.log('  DBG', kind, JSON.stringify(await page.evaluate(() => { const v = window.__vt, g = v.S.g, me = v.S.me; const b = g.agents.find(a => a !== me && a.stun > 30) || {}; return { phase: g.phase, t: +g.t.toFixed(1), playAt: g.playAt, meRole: me.role, meHeld: me.held.map(w => w.kind), bRole: b.role, d: b.x !== undefined ? +Math.hypot(b.x - me.x, b.z - me.z).toFixed(2) : -1, dy: b.y !== undefined ? +(b.y - me.y).toFixed(2) : 0, log: document.getElementById('log').textContent.slice(-160), stun: +me.stun.toFixed(1), grace: +me.grace.toFixed(1), reach: +me.reachT.toFixed(2), yawOff: +(v.S.look.yaw - me.yaw).toFixed(2), paused: v.S.paused, focus: document.activeElement && document.activeElement.id, mePost: me.post, cling: !!me.cling, bars: me.onBars, said: (window.__said || []).map(l => l.text) }; })));
   return { page, said: await page.evaluate(() => window.__said) };
 }
 for (const kind of ['browser', 'claude', 'denied', 'none']) {

@@ -50,7 +50,8 @@ top and legs, and something on the shirt: one of the built-in emblems, words of 
 picture of your own. Clothes are black, with a few loud exceptions for the legs (checkered,
 glitter). There are extras for those who need them: a cape, a mask, streamers on the wrists, a
 shield with a word on it, a trench coat, a long robe, far too many layers, or nothing at all
-behind a black bar. None of it changes how anyone plays, though glitter is easier to spot in
+behind a black bar. Not everyone has to be a person: there is a bear, and a stuffed bunny, in
+a choice of fur. None of it changes how anyone plays, though glitter is easier to spot in
 the dark.
 
 People are kept in groups, and the group chosen (on the Cast tab, or under "Who is playing" on
@@ -65,7 +66,8 @@ Team Fiasco comes with the game (`teams.js`). It is added once and is then yours
 Each person has lines. The calls the rules require ("The game is afoot!", "Stake up!",
 "Thank you, blessed mortal.") keep their words. The rest are theirs, up to three ways of saying
 each: picking up a weapon, biting someone, staking someone, touching the ground, winning,
-losing. Type them in, or describe the person and let Claude write them (that button works in
+losing. One more is optional: something to say on being bitten, in place of the howl.
+Left empty, they howl like everyone else. Type them in, or describe the person and let Claude write them (that button works in
 the copy of the game that runs inside Claude; elsewhere it is switched off).
 
 Any line can be recorded with the microphone, or loaded from a sound clip, and the recording

@@ -1,12 +1,24 @@
 // Vampire tag: casts that come with the game. Plain data; cast.js cleans it like anything else.
 // Ids are fixed so that recordings made for these people stay attached to them.
-const L = (o) => Object.assign({ sex: 'm', height: 178, weight: 74, skin: 0, hair: 'crop', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: false, beard: 'none', cape: false, mask: false, streamers: false, shield: '', logo: { kind: 'none', emblem: 'moon', text: '', img: '' } }, o);
+const L = (o) => Object.assign({ sex: 'm', height: 178, weight: 74, skin: 0, hair: 'crop', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: false, beard: 'none', cape: false, mask: false, streamers: false, shield: '', creature: 'none', fur: 0, logo: { kind: 'none', emblem: 'moon', text: '', img: '' } }, o);
 
 export const TEAMS = [{
   name: 'Team Fiasco',
+  // rev goes up when someone here is corrected. A copy of the team made from an earlier rev gets just the
+  // corrections below, so whatever else its owner changed is left as it is.
+  rev: 2,
+  fixes: [
+    { rev: 2, id: 'tfheroicnude', apply: c => { c.look.cape = false; if (c.lines.lose && c.lines.lose[0] === 'A hero knows when to put his cape back on. Just the cape.') c.lines.lose = ['A hero knows when to get dressed. This is not that day.']; } },
+    { rev: 2, id: 'tfbucknaked', apply: c => { if (!c.lines.turned) c.lines.turned = ['Bite me.']; } },
+    { rev: 2, id: 'tfstupidprick', apply: c => { if (c.look.hairColor === 3) c.look.hairColor = 5; } },
+    { rev: 2, id: 'tfoverdresser', apply: c => { if (c.look.hairColor === 0) c.look.hairColor = 5; } },
+    { rev: 2, id: 'tfglitterpants', apply: c => { if (c.look.hair === 'curly') c.look.hair = 'long'; } },
+    { rev: 2, id: 'tffettegalante', apply: c => { if (c.look.hair === 'shag') c.look.hair = 'widehat'; } },
+    { rev: 2, id: 'tfbear', add: true }, { rev: 2, id: 'tfthrashbunny', add: true },
+  ],
   members: [
     { id: 'tfheroicnude', name: 'Heroic Nude',
-      look: L({ height: 186, weight: 88, skin: 2, hair: 'crop', hairColor: 3, outfit: 'none', cape: true }),
+      look: L({ height: 186, weight: 88, skin: 2, hair: 'crop', hairColor: 3, outfit: 'none' }),
       prompt: 'A nudist superhero. Booming, noble, entirely unashamed. Announces everything he does. Believes clothing is the true villain.',
       lines: {
         gotWeapon: ['Behold! Justice, and nowhere to holster it!', 'A weapon! I shall carry it proudly, as I carry everything.'],
@@ -14,11 +26,12 @@ export const TEAMS = [{
         staked: ['Rise, citizen! You are free, as I am free!', 'Another soul liberated!'],
         stunned: ['The ground! My one weakness, besides trousers.', 'Curses! Mulch, where mulch should never be!'],
         ghost: ['I had nothing to hide! Nothing!'], awkward: ['I have stood in more awkward breezes.'],
-        win: ['Justice prevails, unclothed and unbowed!'], lose: ['A hero knows when to put his cape back on. Just the cape.'] } },
+        win: ['Justice prevails, unclothed and unbowed!'], lose: ['A hero knows when to get dressed. This is not that day.'] } },
     { id: 'tfbucknaked', name: 'Buck Naked',
       look: L({ height: 174, weight: 68, skin: 0, hair: 'long', hairColor: 5, outfit: 'long', mask: true, shield: 'CENSORED' }),
       prompt: "Heroic Nude's loyal sidekick. Dressed head to toe in black, slightly embarrassed, forever moving the CENSORED shield to where it is needed. Calls him boss.",
       lines: {
+        turned: ['Bite me.'],                       // he does not howl
         gotWeapon: ['Got one, boss! No, you cannot hold it there.', 'Weapon secured. Shield still up.'],
         tagged: ['Sorry. Boss says everyone joins eventually.', 'Nothing personal. It is a night job.'],
         staked: ['You are welcome. Now somebody cover him, please.', 'Back to human. Shield up, eyes front.'],
@@ -26,7 +39,7 @@ export const TEAMS = [{
         ghost: ['I was human! I was the dressed one!'], awkward: ['I have seen worse. I work for worse.'],
         win: ['We did it, boss. Please put something on.'], lose: ['Next time, boss. With trousers. Just a thought.'] } },
     { id: 'tfstupidprick', name: 'Stupid Prick',
-      look: L({ height: 181, weight: 72, skin: 5, hair: 'longpony', hairColor: 3, outfit: 'tank', legs: 'checker' }),
+      look: L({ height: 181, weight: 72, skin: 5, hair: 'longpony', hairColor: 5, outfit: 'tank', legs: 'checker' }),
       prompt: 'Loud and cocky. Sure that every plan of his is brilliant, right up until it is not, and then it was the mulch that moved.',
       lines: {
         gotWeapon: ['Ha! Told you it was over here.', 'Mine. Finders keepers, losers get bitten.'],
@@ -46,7 +59,7 @@ export const TEAMS = [{
         ghost: ['A hasty stake teaches only the one who holds it.'], awkward: ['Two humans, one tower. There is wisdom here somewhere.'],
         win: ['Well played, all. Now, tea.'], lose: ['To lose well is also a skill. I am very skilled.'] } },
     { id: 'tfoverdresser', name: 'Overdresser',
-      look: L({ height: 178, weight: 86, skin: 7, hair: 'beanie', hairColor: 0, outfit: 'layers', glasses: true }),
+      look: L({ height: 178, weight: 86, skin: 7, hair: 'beanie', hairColor: 5, outfit: 'layers', glasses: true }),
       prompt: 'The villain. Wears far too many clothes and is always too warm. Sworn enemy of Heroic Nude. Monologues about layers.',
       lines: {
         gotWeapon: ['A stake! Into the third coat pocket with you.', 'Excellent. I have a pocket for this. I have nine.'],
@@ -56,8 +69,8 @@ export const TEAMS = [{
         ghost: ['I was human under all this! You never looked!'], awkward: ['This is why I wear gloves.'],
         win: ['Victory! And I never even unzipped.'], lose: ['You have not seen the last of my wardrobe!'] } },
     { id: 'tffettegalante', name: 'Fette Galante',
-      look: L({ height: 183, weight: 78, skin: 2, hair: 'shag', hairColor: 1, outfit: 'trench' }),
-      prompt: "The world's most dramatic French vampire hunter, in a trench coat. Grand pronouncements. Has hunted vampires in finer cities than this and will tell you about each.",
+      look: L({ height: 183, weight: 78, skin: 2, hair: 'widehat', hairColor: 1, outfit: 'trench' }),
+      prompt: "The world's most dramatic French vampire hunter, in a trench coat and a giant wide-brimmed hat. Grand pronouncements. Has hunted vampires in finer cities than this and will tell you about each.",
       lines: {
         gotWeapon: ['Voilà! The stake. Tonight, mes amis, we hunt.', 'Ah, the cross. In Paris we call this, also, the cross.'],
         tagged: ['Quelle tragédie. The hunter becomes the hunted.', 'Pardon. It is the curse. Bienvenue.'],
@@ -96,7 +109,7 @@ export const TEAMS = [{
         ghost: ['I was a human potato!'], awkward: ['Well, that was two potatoes holding hands.'],
         win: ['Good game, potatoes!'], lose: ['You got me, potatoes. This time.'] } },
     { id: 'tfglitterpants', name: 'Glitter Pants',
-      look: L({ sex: 'f', height: 168, weight: 60, skin: 1, hair: 'curly', hairColor: 0, outfit: 'tee', legs: 'glitter', logo: { kind: 'emblem', emblem: 'star', text: '', img: '' } }),
+      look: L({ sex: 'f', height: 168, weight: 60, skin: 1, hair: 'long', hairColor: 0, outfit: 'tee', legs: 'glitter', logo: { kind: 'emblem', emblem: 'star', text: '', img: '' } }),
       prompt: 'Her trousers are very, very shiny and she would not have it any other way. Bright, quick, delighted with everything. Cannot hide to save her life and has made her peace with it.',
       lines: {
         gotWeapon: ['Ooh, pointy! Mine!', 'Got one! It does not sparkle, but it will do.'],
@@ -105,5 +118,25 @@ export const TEAMS = [{
         stunned: ['Mulch! On the sequins!', 'Down I go. Still fabulous. Count it out.'],
         ghost: ['I was human! Who stakes someone this shiny?'], awkward: ['Well, at least one of us looked good.'],
         win: ['We won, and I dazzled. A perfect night.'], lose: ['You only found me because of the trousers.'] } },
+    { id: 'tfbear', name: 'Bear',
+      look: L({ height: 198, weight: 140, creature: 'bear', fur: 0, outfit: 'none' }),
+      prompt: 'A bear. An actual bear. Plays fair, says little, refers to himself as Bear. Surprisingly good at hiding for his size. Fond of honey and of naps.',
+      lines: {
+        gotWeapon: ['Rrr. Bear has the pointy stick.', 'Bear found it. Bear keeps it.'],
+        tagged: ['Bear hug. Sorry.', 'Grr. You are a night bear now.'],
+        staked: ['There. Good as honey.', 'Bear fixed you. You are you again.'],
+        stunned: ['Bear down. Bear counting.', 'Rrr. Mulch in the fur.'],
+        ghost: ['Bear was human! Well. Bear was Bear.'], awkward: ['Rrr. Awkward.'],
+        win: ['Good game. Now: honey.'], lose: ['Bear will remember this. After a nap.'] } },
+    { id: 'tfthrashbunny', name: 'Thrash Bunny',
+      look: L({ height: 205, weight: 122, creature: 'bunny', fur: 6, outfit: 'jacket' }),
+      prompt: 'A giant purple stuffed bunny in a leather jacket. Loud, fast, lives for the mosh pit. Equal parts stuffing and attitude.',
+      lines: {
+        gotWeapon: ['Stake! Let us thrash!', 'Got it! Turn it up!'],
+        tagged: ['Welcome to the pit!', 'Bitten by a bunny. Tell your friends.'],
+        staked: ['Back from the dead! Encore!', 'You are human! Now mosh!'],
+        stunned: ['Stage dive. Bad landing.', 'Mulch in my stuffing!'],
+        ghost: ['I was human! Well. I was stuffed. Same thing!'], awkward: ['That was not very metal.'],
+        win: ['Best gig ever!'], lose: ['Bad set. We go again.'] } },
   ],
 }];

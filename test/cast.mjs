@@ -52,7 +52,13 @@ const ok = (c, m) => { if (c) { pass++; console.log('PASS', m); } else { fail++;
   const t = TEAMS[0], cast = restoreTeam([], t.name);
   ok(t.name === 'Team Fiasco' && cast.length === t.members.length && cast.every(c => c.group === 'Team Fiasco' && !c.me), 'Team Fiasco comes as a group, nobody in it marked as me');
   ok(cast.every((c, i) => c.id === t.members[i].id && c.name === t.members[i].name && JSON.stringify(c.look) === JSON.stringify(cleanLook(t.members[i].look)) && JSON.stringify(c.lines) === JSON.stringify(t.members[i].lines) && c.prompt === t.members[i].prompt), 'its people survive cleaning unchanged: ids, names, looks, descriptions and every line');
-  ok(cast.every(c => LN.filter(l => !l.fixed).every(l => (c.lines[l.key] || []).length >= 1)), 'each of them has a line for every in-character moment');
+  ok(cast.every(c => LN.filter(l => !l.fixed && !l.optional).every(l => (c.lines[l.key] || []).length >= 1)), 'each of them has a line for every in-character moment');
+  const by = Object.fromEntries(cast.map(c => [c.name, c]));
+  ok(!by['Heroic Nude'].look.cape && by['Heroic Nude'].look.outfit === 'none' && by['Buck Naked'].lines.turned[0] === 'Bite me.' && cast.filter(c => c.lines.turned).length === 1 && variants(by['Earthquake'], 'turned').length === 0, 'Heroic Nude has no cape; Buck Naked alone has something to say in place of the howl');
+  { const { fixTeam } = await import('../site/cast.js'); const old = restoreTeam([], t.name); const h = old.find(c => c.id === 'tfheroicnude'), b = old.find(c => c.id === 'tfbucknaked'), e = old.find(c => c.id === 'tfearthquake'); h.look.cape = true; h.look.height = 150; delete b.lines.turned; b.me = true; e.name = 'Quake';
+    const sp = old.find(c => c.id === 'tfstupidprick'), od = old.find(c => c.id === 'tfoverdresser'); sp.look.hairColor = 3; od.look.hairColor = 9;
+    const fixed = fixTeam(old.filter(c => c.id !== 'tfbear' && c.id !== 'tfmasterbo'), t, 1), g = id => fixed.find(c => c.id === id);
+    ok(!g('tfheroicnude').look.cape && g('tfheroicnude').look.height === 150 && g('tfbucknaked').lines.turned[0] === 'Bite me.' && g('tfbucknaked').me && g('tfearthquake').name === 'Quake' && g('tfstupidprick').look.hairColor === 5 && g('tfoverdresser').look.hairColor === 9 && g('tfbear') && !g('tfmasterbo') && fixTeam(old, t, 2).length === old.length, 'a copy made before these corrections gets them, and keeps its own changes'); }
   const less = cast.filter(c => c.name !== 'Cardinal Fang'); less[0].name = 'Renamed'; const back = restoreTeam(less, t.name);
   ok(back.length === cast.length && back.some(c => c.name === 'Cardinal Fang') && back[0].name === 'Renamed', 'restoring brings back only the missing and leaves edits alone');
   const many = []; for (let g = 0; g < 10; g++) for (let i = 0; i < 16; i++) many.push({ name: 'P' + i, group: 'G' + g, me: true });

@@ -349,10 +349,12 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
       <div class="field-row"><label for="chName">Name</label><input type="text" id="chName" maxlength="18" style="width:180px"></div>
       <div class="field-row"><label for="chMe">This one is me</label><input type="checkbox" id="chMe"></div>
       <h4>Build</h4>
+      <div class="field-row"><label for="chCreature">They are</label><select id="chCreature"></select><small id="chCreatureNote" hidden>Fur instead of skin, and no hair, beard, glasses, mask or trousers. A top still goes on, if you pick one.</small></div>
       <div class="field-row"><label for="chSex">Gender</label><select id="chSex"><option value="f">Woman</option><option value="m">Man</option></select></div>
       <div class="field-row"><label for="chHeight">Height</label><span><input type="range" id="chHeight" min="140" max="205" step="1"> <b id="chHeightN"></b></span></div>
       <div class="field-row"><label for="chWeight">Weight</label><span><input type="range" id="chWeight" min="38" max="140" step="1"> <b id="chWeightN"></b></span></div>
-      <div class="field-row"><span id="chSkinL">Skin</span><div class="swatches" id="chSkin" role="group" aria-labelledby="chSkinL"></div></div>
+      <div class="field-row" id="chFurRow" hidden><span id="chFurL">Fur</span><div class="swatches" id="chFur" role="group" aria-labelledby="chFurL"></div></div>
+      <div class="field-row" id="chSkinRow"><span id="chSkinL">Skin</span><div class="swatches" id="chSkin" role="group" aria-labelledby="chSkinL"></div></div>
       <h4>Hair</h4>
       <div class="field-row"><label for="chHair">Style</label><select id="chHair"></select></div>
       <div class="field-row"><span id="chHairColL">Colour</span><div class="swatches" id="chHairCol" role="group" aria-labelledby="chHairColL"></div></div>

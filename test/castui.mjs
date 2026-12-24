@@ -24,7 +24,7 @@ async function open(claude) {
 }
 const page = await open(false);
 await page.click('#tabBtn-cast');
-ok('my cast is empty at first, the editor hidden, and Team Fiasco is there to choose', await page.evaluate(() => my().length === 0 && document.getElementById('castEd').hidden && team().length === 10 && [...document.querySelectorAll('#castGroup option')].map(o => o.textContent).join('|') === 'My cast (0)|Team Fiasco (10)'));
+ok('my cast is empty at first, the editor hidden, and Team Fiasco is there to choose', await page.evaluate(() => my().length === 0 && document.getElementById('castEd').hidden && team().length === 12 && [...document.querySelectorAll('#castGroup option')].map(o => o.textContent).join('|') === 'My cast (0)|Team Fiasco (12)'));
 ok('outside Claude the write button is off and says why', await page.evaluate(() => new Promise(r => setTimeout(() => r(document.getElementById('chWrite').disabled && /inside Claude/.test(document.getElementById('chWriteMsg').textContent)), 300))));
 await page.click('#castAdd');
 ok('the first person added is me', await page.evaluate(() => { const c = my(); return c.length === 1 && c[0].me && !document.getElementById('castEd').hidden; }));
@@ -76,24 +76,32 @@ const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#cast
 const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
 ok('the cast file holds this group and its recording', saved.vampireTagCast === 1 && saved.cast.length === 3 && saved.cast.every(c => c.group === '') && Object.keys(saved.clips).length === 1 && /^data:audio\//.test(Object.values(saved.clips)[0]) && dl.suggestedFilename() === 'vampire-tag-my-cast.json');
 for (let i = 0; i < 3; i++) { await page.locator('#castList button').first().click(); await page.click('#chDel'); }
-ok('removing people removes their recordings, and leaves the other group alone', await page.evaluate(() => my().length === 0 && window.__vt.S.clips.size === 0 && team().length === 10));
+ok('removing people removes their recordings, and leaves the other group alone', await page.evaluate(() => my().length === 0 && window.__vt.S.clips.size === 0 && team().length === 12));
 await page.setInputFiles('#castLoad', file);
 await page.waitForFunction(() => my().length === 3 && window.__vt.S.clips.size === 1);
 ok('the file brings back people and recording under new ids', await page.evaluate(() => { const v = window.__vt; return v.S.clips.size === 1 && [...v.S.clips.keys()][0].startsWith(my()[1].id + ':call:0') && my()[0].me && my()[0].name === 'Eric'; }), await page.evaluate(() => JSON.stringify([[...window.__vt.S.clips.keys()], my().map(c => [c.id, c.name, c.me])])));
 fs.writeFileSync('test/out-bad.json', JSON.stringify({ vampireTagCast: 1, cast: [{ id: 'cabcd', name: '<b>x', group: '<i>~G', look: { height: 'NaN', shield: '<script>alert(1)</script>', beard: 'goatee', outfit: 'tuxedo', logo: { kind: 'image', img: 'javascript:1' } } }], clips: { 'cabcd:call:0': 'data:text/html;base64,PHNjcmlwdD4=', 'cabcd:nope:0': 'data:audio/webm;base64,AAAA', 'other:call:0': 'data:audio/webm;base64,AAAA' } }));
-await page.setInputFiles('#castLoad', 'test/out-bad.json'); await page.waitForFunction(() => window.__vt.S.cast.length === 14);
-ok('a doctored file is cleaned and its odd clips ignored', await page.evaluate(() => { const v = window.__vt, c = v.S.cast[13]; return !/[<>~]/.test(c.name + c.group + c.look.shield) && c.look.shield.length <= 10 && c.look.beard === 'none' && c.look.outfit === 'tee' && c.look.height === 175 && c.look.logo.kind === 'none' && v.S.clips.size === 1; }));
+await page.setInputFiles('#castLoad', 'test/out-bad.json'); await page.waitForFunction(() => window.__vt.S.cast.length === 16);
+ok('a doctored file is cleaned and its odd clips ignored', await page.evaluate(() => { const v = window.__vt, c = v.S.cast[15]; return !/[<>~]/.test(c.name + c.group + c.look.shield) && c.look.shield.length <= 10 && c.look.beard === 'none' && c.look.outfit === 'tee' && c.look.height === 175 && c.look.logo.kind === 'none' && v.S.clips.size === 1; }));
 
 // groups: the built-in one, one of my own, and who plays
 await page.selectOption('#castGroup', 'Team Fiasco');
-ok('choosing a group shows its people and makes it the one that plays', await page.evaluate(() => [...document.querySelectorAll('#castList button')].map(b => b.textContent).join(',') === 'Heroic Nude,Buck Naked,Stupid Prick,Master Bo,Overdresser,Fette Galante,Cardinal Fang,Dark Overlord,Earthquake,Glitter Pants' && window.__vt.S.castPlay === 'Team Fiasco' && document.getElementById('optCast').value === 'Team Fiasco'));
+ok('choosing a group shows its people and makes it the one that plays', await page.evaluate(() => [...document.querySelectorAll('#castList button')].map(b => b.textContent).join(',') === 'Heroic Nude,Buck Naked,Stupid Prick,Master Bo,Overdresser,Fette Galante,Cardinal Fang,Dark Overlord,Earthquake,Glitter Pants,Bear,Thrash Bunny' && window.__vt.S.castPlay === 'Team Fiasco' && document.getElementById('optCast').value === 'Team Fiasco'));
 await page.evaluate(() => { window.__vt.S.castOrbit.yaw = 0.35; window.__vt.S.castOrbit.dist = 2.7; });
-for (let i = 0; i < 10; i++) { await page.locator('#castList button').nth(i).click(); await page.waitForTimeout(120); await page.evaluate(() => { const v = window.__vt; v.T = 0; v.frame(0); }); await page.locator('#stage').screenshot({ path: `test/out-team-${i}.png` }); }
+for (let i = 0; i < 12; i++) { await page.locator('#castList button').nth(i).click(); await page.waitForTimeout(120); await page.evaluate(() => { const v = window.__vt; v.T = 0; v.frame(0); }); await page.locator('#stage').screenshot({ path: `test/out-team-${i}.png` }); }
 await page.evaluate(() => { const v = window.__vt; v.T = 5236; v.frame(5236); }); await page.locator('#stage').screenshot({ path: 'test/out-team-back.png' });
-ok('their looks are as described', await page.evaluate(() => { const t = Object.fromEntries(team().map(c => [c.name, c.look])); return t['Heroic Nude'].outfit === 'none' && t['Heroic Nude'].cape && t['Buck Naked'].shield === 'CENSORED' && t['Buck Naked'].mask && t['Buck Naked'].hair === 'long' && t['Buck Naked'].hairColor === 5 && t['Stupid Prick'].legs === 'checker' && t['Stupid Prick'].outfit === 'tank' && t['Stupid Prick'].hair === 'longpony' && t['Master Bo'].beard === 'chin' && t['Overdresser'].outfit === 'layers' && t['Fette Galante'].outfit === 'trench' && t['Cardinal Fang'].streamers && t['Cardinal Fang'].hair === 'long' && t['Dark Overlord'].cape && t['Dark Overlord'].hair === 'longpony' && t['Dark Overlord'].hairColor === 0 && t['Glitter Pants'].sex === 'f' && t['Glitter Pants'].legs === 'glitter'; }));
+ok('their looks are as described', await page.evaluate(() => { const t = Object.fromEntries(team().map(c => [c.name, c.look])); return t['Heroic Nude'].outfit === 'none' && !t['Heroic Nude'].cape && t['Buck Naked'].shield === 'CENSORED' && t['Buck Naked'].mask && t['Buck Naked'].hair === 'long' && t['Buck Naked'].hairColor === 5 && t['Stupid Prick'].legs === 'checker' && t['Stupid Prick'].outfit === 'tank' && t['Stupid Prick'].hair === 'longpony' && t['Master Bo'].beard === 'chin' && t['Overdresser'].outfit === 'layers' && t['Fette Galante'].outfit === 'trench' && t['Cardinal Fang'].streamers && t['Cardinal Fang'].hair === 'long' && t['Dark Overlord'].cape && t['Dark Overlord'].hair === 'longpony' && t['Dark Overlord'].hairColor === 0 && t['Glitter Pants'].sex === 'f' && t['Glitter Pants'].legs === 'glitter' && t['Glitter Pants'].hair === 'long' && t['Stupid Prick'].hairColor === 5 && t['Overdresser'].hairColor === 5 && t['Fette Galante'].hair === 'widehat' && t['Bear'].creature === 'bear' && t['Thrash Bunny'].creature === 'bunny' && t['Thrash Bunny'].fur === 6 && t['Thrash Bunny'].outfit === 'jacket' && t['Thrash Bunny'].height === 205; }));
 ok('Earthquake calls everyone potatoes', await page.evaluate(() => { const e = team().find(c => c.name === 'Earthquake'); return Object.values(e.lines).flat().every(l => /potato|spud/i.test(l)); }));
-await page.click('#tabBtn-game'); await page.fill('#optPlayers', '12'); await page.click('#btnPlay');
-ok('with room for all, the whole team plays, in order, and you are a stranger until you pick one', await page.evaluate(() => { const g = window.__vt.S.g; return g.N === 12 && g.agents[0].look === null && g.agents.slice(1, 11).map(a => a.name).join(',') === team().map(c => c.name).join(',') && g.agents[11].name === '' && g.agents[3].look.legs === 'checker'; }));
+await page.click('#tabBtn-game'); await page.fill('#optPlayers', '14'); await page.click('#btnPlay');
+ok('with room for all, the whole team plays, in order, and you are a stranger until you pick one', await page.evaluate(() => { const g = window.__vt.S.g; return g.N === 14 && g.agents[0].look === null && g.agents.slice(1, 13).map(a => a.name).join(',') === team().map(c => c.name).join(',') && g.agents[13].name === '' && g.agents[3].look.legs === 'checker'; }));
+{ const r = await page.evaluate(() => { const v = window.__vt, g = v.S.g, said = [], howls = []; const say0 = v.speech.say, howl0 = v.audio.howl; v.speech.say = (text, style, who) => { said.push([text, who]); return true; }; v.audio.howl = (...p) => howls.push(p);
+    const buck = g.agents.find(a => a.name === 'Buck Naked'), quake = g.agents.find(a => a.name === 'Earthquake');
+    g.events.push({ type: 'howl', a: buck.id, by: -1 }); v.adv(0.1); const one = { said: said.slice(), howls: howls.length, log: document.getElementById('log').textContent };
+    g.events.push({ type: 'howl', a: quake.id, by: -1 }); v.adv(0.1); const two = { said: said.length, howls: howls.length };
+    v.speech.say = () => false; g.events.push({ type: 'howl', a: buck.id, by: -1 }); v.adv(0.1); const three = howls.length;
+    v.speech.say = say0; v.audio.howl = howl0; return { one, two, three, buck: buck.id }; });
+  ok('turned, Buck Naked says “Bite me.” and does not howl', r.one.said.length === 1 && r.one.said[0][0] === 'Bite me.' && r.one.said[0][1] === r.buck && r.one.howls === 0 && /Bite me\./.test(r.one.log), JSON.stringify(r.one));
+  ok('everyone else still howls, and so does he where nothing can speak', r.two.said === 1 && r.two.howls === 1 && r.three === 2, JSON.stringify(r)); }
 await page.evaluate(() => window.__vt.adv(1)); await page.screenshot({ path: 'test/out-team-game.png' });
 await page.evaluate(() => document.getElementById('btnLeave').click());
 await page.fill('#optPlayers', '6'); const picks = new Set();
@@ -107,15 +115,26 @@ await page.selectOption('#optCast', '~'); await page.click('#btnPlay');
 ok('Strangers puts nobody from any cast in the game', await page.evaluate(() => window.__vt.S.g.agents.every(a => !a.look && !a.name)));
 await page.evaluate(() => document.getElementById('btnLeave').click());
 await page.click('#tabBtn-cast'); await page.selectOption('#castGroup', 'Team Fiasco'); await page.locator('#castList button').nth(3).click(); await page.click('#chDel');
-ok('someone removed from the team can be brought back', await page.evaluate(() => team().length === 9 && !document.getElementById('castRestore').hidden));
-await page.click('#castRestore'); ok('and is', await page.evaluate(() => team().length === 10 && team().some(c => c.name === 'Master Bo') && document.getElementById('castRestore').hidden));
+ok('someone removed from the team can be brought back', await page.evaluate(() => team().length === 11 && !document.getElementById('castRestore').hidden));
+await page.click('#castRestore'); ok('and is', await page.evaluate(() => team().length === 12 && team().some(c => c.name === 'Master Bo') && document.getElementById('castRestore').hidden));
 await page.fill('#castGroupName', 'Thursday lot'); await page.click('#castGroupAdd'); await page.click('#castAdd'); await page.fill('#chName', 'Thu One');
 ok('a new group can be started and filled', await page.evaluate(() => { const v = window.__vt; return v.S.castGroup === 'Thursday lot' && v.S.cast.filter(c => c.group === 'Thursday lot').length === 1 && !v.S.cast.find(c => c.name === 'Thu One').me && [...document.querySelectorAll('#optCast option')].some(o => o.value === 'Thursday lot'); }));
 await page.selectOption('#castGroup', '');
 // it is all still there after a reload
 await page.reload(); await page.waitForFunction(() => window.__vt && window.__vt.cast); await page.waitForTimeout(400); await page.evaluate(() => { const v = window.__vt; window.my = () => v.S.cast.filter(c => c.group === ''); window.team = () => v.S.cast.filter(c => c.group === 'Team Fiasco'); });
-ok('casts, groups and recordings survive a reload, and the team is not added twice', await page.evaluate(() => { const v = window.__vt; return my().length === 3 && my()[0].look.logo.text === 'NIGHT SHIFT' && v.S.clips.size === 1 && team().length === 10 && team().find(c => c.me).name === 'Dark Overlord' && v.S.cast.length === 15 && v.S.castGroup === '' && v.S.castPlay === ''; }));
+ok('casts, groups and recordings survive a reload, and the team is not added twice', await page.evaluate(() => { const v = window.__vt; return my().length === 3 && my()[0].look.logo.text === 'NIGHT SHIFT' && v.S.clips.size === 1 && team().length === 12 && team().find(c => c.me).name === 'Dark Overlord' && v.S.cast.length === 17 && v.S.castGroup === '' && v.S.castPlay === ''; }));
 await page.close();
+
+// a browser that got the team before the corrections
+{ const c3 = await browser.newContext({ viewport: { width: 1000, height: 800 } }); const p3 = await c3.newPage();
+  await p3.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: 'node_modules/three/build/three.module.js', contentType: 'text/javascript' }));
+  await p3.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  await p3.addInitScript(() => { if (localStorage.getItem('vt-cast-teams')) return; localStorage.setItem('vt-cast-teams', '["Team Fiasco"]'); localStorage.setItem('vt-cast-v1', JSON.stringify([{ id: 'tfheroicnude', name: 'Heroic Nude', group: 'Team Fiasco', me: true, look: { outfit: 'none', cape: true, height: 201 }, lines: {} }, { id: 'tfbucknaked', name: 'Bucky', group: 'Team Fiasco', look: { mask: true }, lines: { win: ['Mine.'] } }])); });
+  await p3.goto('http://localhost:8127/'); await p3.waitForFunction(() => window.__vt && window.__vt.cast);
+  ok('an earlier copy of the team gets the corrections and keeps its own changes', await p3.evaluate(() => { const c = window.__vt.S.cast, h = c.find(x => x.id === 'tfheroicnude'), b = c.find(x => x.id === 'tfbucknaked'); return c.length === 4 && c[2].id === 'tfbear' && c[3].name === 'Thrash Bunny' && !h.look.cape && h.look.height === 201 && h.me && b.name === 'Bucky' && b.lines.turned[0] === 'Bite me.' && b.lines.win[0] === 'Mine.' && localStorage.getItem('vt-cast-team-rev') === '{"Team Fiasco":2}'; }));
+  await p3.reload(); await p3.waitForFunction(() => window.__vt && window.__vt.cast);
+  ok('and they stay put after a reload', await p3.evaluate(() => { const c = window.__vt.S.cast; return c.length === 4 && !c.find(x => x.id === 'tfheroicnude').look.cape && c.find(x => x.id === 'tfbucknaked').lines.turned[0] === 'Bite me.'; }));
+  await c3.close(); }
 
 // inside Claude: lines written from the description
 const p2 = await open(true);
