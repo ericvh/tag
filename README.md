@@ -1,0 +1,75 @@
+# Vampire tag
+
+**Play it: https://ericvh.github.io/tag/**  (a headset browser, a desktop or a phone; rooms, voice
+and VR all work from that address)
+
+Seven files, no build step. Put them on any https site (or `python3 -m http.server` on localhost)
+and open `index.html`. Single-player works anywhere; rooms and voice need the page opened
+directly like this, not inside another site's frame.
+
+## Playing together
+
+One player hosts a room and runs the game in their browser. Guests join with the room code.
+Everything travels as JSON through a NATS server's WebSocket listener, on subjects under
+`vtag.<ROOM>.` (the list is at the top of `net.js`).
+
+The page defaults to the public demo relay, `wss://demo.nats.io:8443`. That is fine for a
+try-out, but it is shared and anyone can subscribe. For real games run your own:
+
+    # nats.conf
+    port: 4222
+    websocket {
+      port: 8443
+      tls {
+        cert_file: "/path/to/fullchain.pem"
+        key_file:  "/path/to/privkey.pem"
+      }
+      # or, behind a proxy that already terminates TLS:
+      # no_tls: true
+    }
+    # optional shared secret; players type it under "Relay and voice settings"
+    # authorization { token: "something-long" }
+
+    nats-server -c nats.conf
+
+A page served over https can only reach a `wss://` relay. `ws://` works from `http://localhost`.
+
+## Voice
+
+Voice is WebRTC, peer to peer, with the relay carrying only the handshakes. In a game each
+voice comes from where its speaker is standing. The default ICE list is one public STUN
+server. Players behind strict NATs will need a TURN server: add it to the ICE servers box as
+JSON, for example
+
+    [{"urls":"stun:stun.l.google.com:19302"},{"urls":"turn:turn.example.com:3478","username":"u","credential":"p"}]
+
+## Fields
+
+Field codes start `VT2~` and carry everything: pieces, levels, catacombs, hatches. Older `VT1~`
+codes still load. Everyone in a room should be on the same copy of these files, since the host
+sends the field as a code and the picture of the game in a format that changes between builds.
+
+## In the git repository
+
+The seven files of the game are in `site/`; serve that folder (`npm run serve`, then
+http://localhost:8080). `test/` holds the checks. `npm test` runs the rules tests under plain Node
+with nothing installed. The browser tests (`ui`, `mp`, `speech`, `beds`, `shot`, `shot2`) drive
+headless Chrome through Playwright and have the paths of the machine they were written on near
+the top of each file; `mp` also wants a `nats-server` started with `test/nats.conf`.
+
+## Publishing
+
+The playable copy is the `gh-pages` branch, which holds nothing but the contents of `site/`.
+GitHub Pages serves that branch. A push to `main` that changes `site/` runs
+`.github/workflows/pages.yml`, which copies `site/` onto `gh-pages` and asks Pages to rebuild.
+To do the same by hand: `npm run deploy`.
+
+## Files
+
+- `index.html`  the page
+- `main.js`     options, designer, input (keyboard, touch, WebXR), HUD, frame loop
+- `sim.js`      the rules, physics and computer players; runs under Node as well
+- `fields.js`   pieces, presets, the random generator, field codes
+- `world.js`    the three.js scene
+- `net.js`      rooms over the relay, snapshots
+- `voice.js`    WebRTC voice

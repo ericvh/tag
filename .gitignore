@@ -1,0 +1,5 @@
+node_modules/
+*.zip
+test/out-*.png
+test/dbg*.mjs
+.DS_Store

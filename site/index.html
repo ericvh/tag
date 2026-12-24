@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vampire tag</title>
+<meta name="claude:search" content="Vampire tag is a first-person WebXR game of night tag on a wooden playground, played against computer players in a headset, on a desktop or on a phone. You stay on the wood, hunt for stakes and a cross, and try not to be turned. A field designer lets you paint your own playground of decks, towers, tunnels, bridges and slides. Friends can join a room through a NATS relay with voice chat when the page is self-hosted. Dark moonlit 3D scene with a side panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Grenze+Gotisch:wght@500;700&display=swap">
+<style>
+/* One visual world: a moonlit lot. Stage left, tools right; one column on a phone. */
+:root{--night:#080d1c;--panel:#111930;--raise:#1a2442;--line:#2a3558;--moon:#e4e9f5;--dim:#9aa5c2;--wood:#c9ae7a;--blood:#d2504a;--tape:#d6ee58;
+  --display:"Grenze Gotisch","Palatino Linotype",Georgia,serif;--body:"Atkinson Hyperlegible","Segoe UI",Verdana,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--night);color:var(--moon);font:16px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:40px}
+button:hover{border-color:var(--wood)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--tape);outline-offset:2px}
+button.primary{background:var(--wood);border-color:var(--wood);color:#1b1408;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+a{color:var(--wood)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{max-width:1500px;margin:0 auto;padding:18px 20px 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;--claude-color:#e4e9f5;--claude-background:#1a2442;--claude-font-family:"Atkinson Hyperlegible","Segoe UI",Verdana,sans-serif}
+.top p{flex:1 1 320px}
+.top h1{font-size:2.5rem;letter-spacing:.01em}
+.top p{margin:0;color:var(--dim);max-width:60ch}
+.layout{max-width:1500px;margin:0 auto;padding:0 20px 28px;display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:20px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr);padding:0 16px 24px}.top{padding:14px 16px 10px}.top h1{font-size:2rem}}
+</style>
+<claude-header class="top">
+  <h1>Vampire tag</h1>
+  <p>Night tag on a wooden playground. Stay on the wood, find the stakes, and be careful who you let stand behind you.</p>
+</claude-header>
+
+<main class="layout">
+
+<style>
+.stage{position:sticky;top:12px;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:#070c1c;border:1px solid var(--line);min-width:0}
+@media (max-width:980px){.stage{position:relative;top:0;aspect-ratio:1/1}.stage-bar h2{font-size:1.4rem}}
+.stage.playing{position:fixed;inset:0;z-index:50;border-radius:0;border:0;aspect-ratio:auto}
+#view{width:100%;height:100%;display:block;touch-action:none;outline:none}
+.stage-bar{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;justify-content:space-between;background:linear-gradient(transparent,rgba(5,8,18,.88) 55%);pointer-events:none}
+.stage-bar>*{pointer-events:auto}
+.stage-bar h2{font-size:1.7rem}
+.stage-bar .sub{color:var(--dim);font-size:.9rem;margin:2px 0 0}
+.stage-bar .go{display:flex;gap:8px;flex-wrap:wrap}
+.stage-bar .note{flex-basis:100%;margin:0;font-size:.85rem;color:var(--dim)}
+.drag-hint{position:absolute;top:10px;right:12px;font-size:.8rem;color:var(--dim);background:rgba(7,12,28,.6);padding:3px 9px;border-radius:99px;pointer-events:none}
+</style>
+<section class="stage" id="stage" aria-label="The playground">
+  <canvas id="view" tabindex="0" aria-label="3D view of the playground"></canvas>
+  <div class="drag-hint" id="dragHint">Drag to look round</div>
+  <div class="stage-bar" id="stageBar">
+    <div>
+      <h2 id="fieldTitle">Castle keep</h2>
+      <p class="sub" id="fieldSub"></p>
+    </div>
+    <div class="go">
+      <button class="primary" id="btnPlay" type="button">Play on this screen</button>
+      <button id="btnVR" type="button">Enter VR</button>
+    </div>
+    <p class="note" id="xrNote"></p>
+  </div>
+
+  <style>
+  .hud{position:absolute;inset:0;pointer-events:none;font-size:.95rem}
+  .hud-top{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:10px;align-items:flex-start}
+  .chip{font-family:var(--display);font-size:1.35rem;font-weight:700;padding:2px 14px 4px;border-radius:99px;background:rgba(7,12,28,.72);border:1px solid var(--line);white-space:nowrap}
+  .chip.human{color:#bfe0ff;border-color:#4f6f9a}.chip.vampire{color:#ff8d84;border-color:var(--blood)}.chip.ghost{color:#fff;border-color:#fff}.chip.nothing{color:var(--tape);border-color:var(--tape)}
+  .hud-status{flex:1;min-width:0;color:var(--moon);background:rgba(7,12,28,.6);border-radius:10px;padding:5px 10px;font-size:.88rem}
+  .hud-status s{color:var(--dim)}
+  .hud-btns{display:flex;gap:6px;pointer-events:auto;margin-left:auto}
+  @media (max-width:640px){.hud-top{flex-wrap:wrap}.hud-status{order:3;flex-basis:100%}.banner{font-size:1.4rem;top:24%}.log{bottom:150px;font-size:.85rem}.prompt{top:104px;bottom:auto;font-size:.85rem;width:max-content}}
+  .hud-btns button{min-height:36px;padding:4px 10px;background:rgba(17,25,48,.85);font-size:.85rem}
+  .banner{position:absolute;top:19%;left:50%;transform:translateX(-50%);max-width:min(92%,640px);text-align:center;font-family:var(--display);font-size:1.9rem;font-weight:700;text-shadow:0 2px 12px #000;opacity:0;transition:opacity .35s}
+  .banner.on{opacity:1}
+  .stun{position:absolute;top:36%;left:50%;transform:translateX(-50%);text-align:center;background:rgba(7,12,28,.74);border:1px solid var(--tape);border-radius:14px;padding:8px 22px 12px;color:var(--tape)}
+  .stun b{font-family:var(--display);font-size:3.4rem;line-height:1;display:block}
+  .stun small{display:block;color:var(--moon);margin-top:4px}
+  .log{position:absolute;left:12px;bottom:112px;max-width:min(70%,440px);display:flex;flex-direction:column;gap:3px}
+  .log div{background:rgba(7,12,28,.66);border-radius:8px;padding:2px 9px;width:fit-content;max-width:100%}
+  .prompt{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(7,12,28,.74);border-radius:10px;padding:4px 12px;max-width:92%;text-align:center}
+  .prompt:empty{display:none}
+  .stam{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--moon);background:rgba(7,12,28,.6);border-radius:999px;padding:3px 10px}
+  .stam i{display:block;width:150px;height:7px;border-radius:4px;background:rgba(228,233,245,.18);overflow:hidden}
+  .stam b{display:block;height:100%;width:100%;background:var(--tape);border-radius:4px}
+  .stam.winded b{background:#d2504a}
+  .stam.winded span::after{content:" · winded"}
+  .reticle{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(228,233,245,.55)}
+  .veil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,rgba(4,6,12,.97) 35%,rgba(4,6,12,.55) 75%);opacity:0;transition:opacity .15s}
+  .veil.on{opacity:1}
+  .paused{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,8,18,.7);font-family:var(--display);font-size:2.4rem;pointer-events:auto;text-align:center}
+  .paused small{display:block;font:1rem var(--body);color:var(--dim)}
+  </style>
+  <div class="hud" id="hud" hidden>
+    <div class="veil" id="veil"></div>
+    <div class="reticle"></div>
+    <div class="hud-top">
+      <div class="chip human" id="chipRole">Human</div>
+      <div class="hud-status" id="hudStatus"></div>
+      <div class="hud-btns">
+        <button id="btnHudMic" type="button" hidden>Mic on</button>
+        <button id="btnPause" type="button">Time out</button>
+        <button id="btnLeave" type="button">Leave</button>
+      </div>
+    </div>
+    <div class="banner" id="banner" role="status"></div>
+    <div class="stun" id="stunBox" hidden><b id="stunNum">1</b>one-thousand<small>You touched the ground. Rooted until ten.</small></div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="prompt" id="prompt"></div>
+    <div class="stam" id="stam" role="progressbar" aria-label="Breath" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" hidden><span>Breath</span><i><b id="stamFill"></b></i></div>
+    <div class="paused" id="pausedBox" hidden><div>Time out<small>Everyone stays where they are. Press Time out again to carry on.</small></div></div>
+  </div>
+
+  <style>
+  .touch{position:absolute;inset:0;pointer-events:none}
+  .stick{position:absolute;left:14px;bottom:18px;width:100px;height:100px;border-radius:50%;border:2px solid rgba(228,233,245,.3);background:rgba(7,12,28,.3)}
+  .stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(228,233,245,.4)}
+  .tbtns{position:absolute;right:12px;bottom:14px;display:grid;grid-template-columns:repeat(3,auto);gap:8px;justify-items:end;pointer-events:auto}
+  .tbtns button{min-width:66px;min-height:50px;font-size:.86rem;border-radius:14px;background:rgba(17,25,48,.82);font-weight:700;padding:4px 8px;touch-action:none;user-select:none;-webkit-user-select:none}
+  .tbtns button.spent{opacity:.35;text-decoration:line-through}
+  .tbtns button.main{background:rgba(201,174,122,.92);color:#1b1408;border-color:var(--wood)}
+  </style>
+  <div class="touch" id="touch" hidden>
+    <div class="stick" id="stick"><i id="stickDot"></i></div>
+    <div class="tbtns" id="tbtns"></div>
+  </div>
+
+  <style>
+  .card{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,8,18,.78);text-align:center;padding:16px}
+  .card .face{width:150px;height:210px;border-radius:14px;background:#f3ecdc;color:#16130f;margin:0 auto 14px;display:grid;place-items:center;font-family:var(--display);font-size:5rem;line-height:.9;box-shadow:0 12px 40px #000;transform:rotate(-3deg)}
+  .card .face.red{color:#b3261e}
+  .card h2{font-size:2rem}.card p{margin:6px auto 0;color:var(--dim);max-width:44ch}
+  .over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,8,18,.82);text-align:center;padding:16px;overflow:auto}
+  .over h2{font-size:2.6rem}.over p{margin:8px auto;max-width:52ch;color:var(--dim)}
+  .over dl{display:grid;grid-template-columns:repeat(4,auto);gap:4px 22px;justify-content:center;margin:14px 0;font-variant-numeric:tabular-nums}
+  .over dt{color:var(--dim);font-size:.85rem;grid-row:2}.over dd{margin:0;font-family:var(--display);font-size:1.9rem;grid-row:1}
+  .over .go{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  </style>
+  <div class="card" id="card" hidden>
+    <div><div class="face" id="cardFace">A<br>&spades;</div><h2 id="cardTitle"></h2><p id="cardText"></p></div>
+  </div>
+  <div class="over" id="over" hidden>
+    <div>
+      <h2 id="overTitle"></h2><p id="overText"></p>
+      <dl><dd id="stTime">0:00</dd><dt>game length</dt><dd id="stTags">0</dd><dt>humans you turned</dt><dd id="stStakes">0</dd><dt>vampires you staked</dt><dd id="stHowls">0</dd><dt>howls in all</dt></dl>
+      <div class="go"><button class="primary" id="btnAgain" type="button">Deal again</button><button id="btnBack" type="button">Back to the field</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:none;padding:12px 6px;color:var(--dim);border-bottom:3px solid transparent;font-weight:700}
+.tabs button:first-child{border-top-left-radius:14px}.tabs button:last-child{border-top-right-radius:14px}
+.tabs button[aria-selected="true"]{color:var(--moon);border-bottom-color:var(--wood)}
+.tab{padding:16px;display:flex;flex-direction:column;gap:14px}
+.tab h3{font-size:1.35rem}
+.tab p{margin:0}
+.field-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
+.field-row label{min-width:0}
+.field-row>select{max-width:100%}
+#optField{width:210px}
+.field-row small{grid-column:1/-1;color:var(--dim);margin-top:-4px}
+select,input[type=text],textarea{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:40px;max-width:100%}
+input[type=range]{width:150px;accent-color:var(--wood)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--wood)}
+.mp-note{color:var(--dim);font-size:.9rem}
+.mp-status{min-height:1.5em;color:var(--tape)}
+.mp-status.bad{color:#ff9a92}
+#mpAdv>div label{font-size:.85rem;color:var(--dim)}
+#mpAdv input,#mpAdv textarea{width:100%;font:.85rem ui-monospace,Menlo,Consolas,monospace}
+#tab-game input[type=text]{width:170px}
+#mpAdv input[type=text],#mpAdv input[type=password]{width:100%}
+.roster{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.roster li{display:flex;gap:8px;align-items:center;background:var(--raise);border-radius:8px;padding:5px 10px}
+.roster li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.roster li em{font-style:normal;color:var(--dim);font-size:.85rem}
+.keys{width:100%;border-collapse:collapse;font-size:.9rem}
+.keys th,.keys td{text-align:left;padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
+.keys th{color:var(--dim);font-weight:400}
+kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+</style>
+<aside class="panel">
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabBtn-game" aria-controls="tab-game" aria-selected="true" type="button">Game</button>
+    <button role="tab" id="tabBtn-design" aria-controls="tab-design" aria-selected="false" type="button">Field designer</button>
+    <button role="tab" id="tabBtn-rules" aria-controls="tab-rules" aria-selected="false" type="button">Rules</button>
+  </div>
+
+  <section class="tab" id="tab-game" role="tabpanel" aria-labelledby="tabBtn-game">
+    <h3>Tonight's game</h3>
+    <div class="field-row"><label for="optField">Playground</label><select id="optField"></select><small id="optFieldNote"></small></div>
+    <div class="field-row"><label for="optPlayers">Players, you included</label><span><input type="range" id="optPlayers" min="5" max="14" step="1" value="8"> <b id="optPlayersN">8</b></span><small id="weaponNote">Two stakes and one cross are thrown onto the field.</small></div>
+    <div class="field-row"><label for="optStart">Your card</label><select id="optStart"><option value="deal">Deal me one</option><option value="human">Start human</option><option value="vampire">Start as the vampire</option></select></div>
+    <div class="field-row"><label for="optSkill">Computer players</label><select id="optSkill"><option value="easy">Easy going</option><option value="normal" selected>Evenly matched</option><option value="hard">Sharp</option></select></div>
+    <div class="field-row"><label for="optConceal">Hidden identities</label><input type="checkbox" id="optConceal" checked><small>On: vampires look exactly like everyone else, and you find out when one reaches for you. Off is the easy game: everyone's eyes glow, red for vampires and blue for humans.</small></div>
+    <div class="field-row"><label for="optSunrise">Sunrise</label><select id="optSunrise"><option value="60">after 1 minute unseen</option><option value="120" selected>after 2 minutes unseen</option><option value="180">after 3 minutes unseen</option><option value="300">after 5 minutes unseen</option></select><small>The last human or last vampire wins alone by staying out of sight this long.</small></div>
+    <div class="field-row"><label for="optDark">Darkness</label><select id="optDark"><option value="moonlit">Moonlit: see most of the field</option><option value="dark" selected>Dark: about 11 m</option><option value="pitch">Pitch dark: about 8 m</option></select><small>A black fog closes in once the game starts, and the computer players see no further than you do. Stand still in a tunnel and they will walk past.</small></div>
+    <div class="field-row"><label for="optSpeech">Spoken lines</label><input type="checkbox" id="optSpeech" checked><small>The things players call out are spoken aloud: the call to start, the thanks of a staked vampire, the counts. Vampires using their powers speak low and slow over a growl; humans blurt and stammer over a racing heart. Anything a vampire could say while passing for human is said in the human voice. The words always show on screen as well. Off brings back the plain tones.</small></div>
+    <div class="field-row"><label for="optGround">Ground</label><select id="optGround"><option value="mulch">Wood-chip mulch</option><option value="lava">Lava</option></select><small>Lava is for looks: cracked, slow-moving, and it gives off no light. The rules for touching the ground are the same.</small></div>
+    <div class="field-row"><label for="optHightower">Hightower</label><select id="optHightower"><option value="off">Off</option><option value="npc">Two computer players</option><option value="you">You and one other</option></select><small>Before the call, a pair raise an arch of clasped hands. If either drew the vampire card, both start as vampires. With computer players, one picked at random screams the question, another answers, and they climb somewhere high to do it.</small></div>
+
+    <h3>Play together</h3>
+    <p class="mp-note">One of you hosts a room and the rest join with its code. The host's field and settings are used, and computer players fill the empty places. This needs the page opened from your own site: inside Claude's viewer, outside connections and voice are blocked.</p>
+    <div class="field-row"><label for="mpName">Your name</label><input type="text" id="mpName" maxlength="16" autocomplete="off"></div>
+    <div class="field-row"><label for="mpRoom">Room code</label><input type="text" id="mpRoom" maxlength="8" autocomplete="off" autocapitalize="characters"></div>
+    <details id="mpAdv">
+      <summary>Relay and voice settings</summary>
+      <div>
+        <label for="mpUrl">NATS relay, WebSocket address</label><input type="text" id="mpUrl" autocomplete="off" spellcheck="false">
+        <label for="mpToken">Relay token, if it needs one</label><input type="password" id="mpToken" autocomplete="off">
+        <label for="mpIce">ICE servers for voice, as JSON</label><textarea id="mpIce" spellcheck="false" rows="2"></textarea>
+        <p class="tip" style="min-height:0">The default relay is the public NATS demo server: fine for trying it out, but anyone can listen in. Point this at your own server for real games.</p>
+      </div>
+    </details>
+    <div class="toolrow"><button id="btnHost" type="button">Host a room</button><button id="btnJoin" type="button">Join a room</button><button id="btnLeaveRoom" type="button" hidden>Leave the room</button></div>
+    <p class="mp-status" id="mpStatus" role="status"></p>
+    <ul class="roster" id="mpRoster"></ul>
+    <div class="toolrow"><button id="btnVoice" type="button" hidden>Turn voice on</button><button id="btnMic" type="button" hidden>Mute my mic</button></div>
+
+    <h3>Controls</h3>
+    <table class="keys">
+      <tr><th></th><th>Headset</th><th>Keyboard</th></tr>
+      <tr><td>Move, look</td><td>Left stick, turn your head. Right stick snap-turns.</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, mouse</td></tr>
+      <tr><td>Hidden and ready</td><td>Pull a trigger</td><td><kbd>R</kbd></td></tr>
+      <tr><td>Run</td><td>Hold the left stick in</td><td>Hold <kbd>Shift</kbd></td></tr>
+      <tr><td>Jump</td><td><kbd>A</kbd></td><td><kbd>Space</kbd></td></tr>
+      <tr><td>Crouch, then belly</td><td>Really crouch or lie down, or push the right stick down. Up again: stand, or right stick up.</td><td><kbd>X</kbd> to go lower, <kbd>Space</kbd> to rise</td></tr>
+      <tr><td>Hatches</td><td>Stand on one: right stick down. Below one: right stick up.</td><td><kbd>X</kbd> down, <kbd>Space</kbd> up</td></tr>
+      <tr><td>Monkey bars, swings</td><td>Grip a rung and go hand over hand. Grip a swing's beam or tire to haul yourself over.</td><td>Walk onto the bars and you hang; <kbd>X</kbd> lets go. Jump a swing, or land on the tire.</td></tr>
+      <tr><td>Climb</td><td>Grip a deck, wall or railing with an empty hand and pull. Let go mid-swing to fling yourself.</td><td><kbd>Space</kbd> facing a ledge or railing within reach</td></tr>
+      <tr><td>Pick up, drop</td><td>Grip, with either hand</td><td><kbd>E</kbd></td></tr>
+      <tr><td>Stab with the stake, wave the cross, tag</td><td>Do it with your hand: stab, wave, or touch a shoulder</td><td>Click or <kbd>F</kbd></td></tr>
+      <tr><td>Invoke the cross</td><td>Pull a trigger</td><td><kbd>V</kbd></td></tr>
+      <tr><td>Cover your eyes</td><td>Hold a hand in front of your face</td><td>Hold <kbd>Q</kbd></td></tr>
+      <tr><td>Bat, Snatch, Mesmerize</td><td><kbd>B</kbd> aims with the right hand, <kbd>X</kbd>, <kbd>Y</kbd></td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td></tr>
+      <tr><td>Call a count</td><td>Click the right stick</td><td><kbd>C</kbd></td></tr>
+      <tr><td>Mute your mic</td><td>Mic button on the page before you put the headset on</td><td><kbd>M</kbd></td></tr>
+    </table>
+    <p style="color:var(--dim);font-size:.9rem">On a phone: left thumb moves, right thumb looks, and the buttons appear bottom right. With hand tracking and no controllers: pinch left to walk where you look, pinch right to act, both to jump.</p>
+  </section>
+
+  <style>
+  .map-wrap{position:relative}
+  #map{width:100%;aspect-ratio:1;display:block;border-radius:10px;border:1px solid var(--line);touch-action:none;cursor:crosshair;background:#231b14}
+  .palette{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .palette button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 4px;font-size:.72rem;line-height:1.15;min-height:64px}
+  .palette button canvas{width:30px;height:30px;border-radius:4px}
+  .palette button[aria-pressed="true"]{border-color:var(--tape);box-shadow:inset 0 0 0 1px var(--tape)}
+  .toolrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .stepper button{border:0;border-radius:0;min-width:40px;padding:0}
+  .stepper output{min-width:112px;text-align:center;font-variant-numeric:tabular-nums}
+  .tip{color:var(--dim);font-size:.9rem;min-height:2.7em}
+  .checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+  .checks li{padding:5px 9px;border-radius:8px;background:var(--raise);border-left:4px solid var(--wood)}
+  .checks li.fatal{border-left-color:var(--blood)}.checks li.ok{border-left-color:#6fbf8a}
+  .slots{display:flex;flex-direction:column;gap:6px}
+  .slots div{display:flex;gap:6px;align-items:center}.slots span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #codeBox{width:100%;min-height:74px;font:.78rem/1.3 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+  details summary{cursor:pointer;font-weight:700}
+  details>div{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  </style>
+  <section class="tab" id="tab-design" role="tabpanel" aria-labelledby="tabBtn-design" hidden>
+    <h3>Build a playground</h3>
+    <div class="toolrow">
+      <label for="fieldName" style="flex:1;min-width:0"><span class="sr" style="display:block;font-size:.85rem;color:var(--dim)">Name</span><input type="text" id="fieldName" maxlength="40" style="width:100%"></label>
+    </div>
+    <div class="palette" id="palette" role="group" aria-label="Pieces"></div>
+    <div class="toolrow">
+      <span class="stepper" aria-label="Height"><button id="lvDown" type="button" aria-label="Lower">&minus;</button><output id="lvOut">Level 1 &middot; 0.5 m</output><button id="lvUp" type="button" aria-label="Higher">+</button></span>
+      <button id="btnRotate" type="button">Turn &#8593;</button>
+      <button id="btnUndo" type="button">Undo</button>
+    </div>
+    <p class="tip" id="toolTip"></p>
+    <div class="map-wrap"><canvas id="map" aria-label="Field map. Click or drag to place the chosen piece."></canvas></div>
+    <ul class="checks" id="checks"></ul>
+    <div class="toolrow">
+      <button id="btnRandom" type="button">Draw up a new one</button>
+      <button id="btnClear" type="button">Clear the lot</button>
+      <button id="btnSave" type="button">Save</button>
+    </div>
+    <div class="slots" id="slots"></div>
+    <details>
+      <summary>Share or load a field code</summary>
+      <div>
+        <textarea id="codeBox" spellcheck="false" aria-label="Field code"></textarea>
+        <div class="toolrow"><button id="btnCopy" type="button">Copy this field's code</button><button id="btnLoadCode" type="button">Load the code in the box</button></div>
+        <p class="tip" id="codeMsg" role="status"></p>
+      </div>
+    </details>
+  </section>
+
+  <style>
+  .rules ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:7px}
+  .rules ol b{color:var(--wood)}
+  .rules .fine{color:var(--dim);font-size:.9rem}
+  .rules ul{margin:0;padding-left:1.2em;color:var(--dim);font-size:.9rem;display:flex;flex-direction:column;gap:4px}
+  </style>
+  <section class="tab rules" id="tab-rules" role="tabpanel" aria-labelledby="tabBtn-rules" hidden>
+    <h3>How it is played</h3>
+    <ol>
+      <li><b>Night, wood, five or more.</b> Everyone draws a card. One card is the odd one out, and whoever holds it starts as the vampire. Nobody else knows who. Then everyone has up to two minutes to go and hide. The call, <i>the game is afoot</i>, comes as soon as every person has said they are ready, and nobody may pick up a weapon before it.</li>
+      <li><b>Stay on the wood.</b> Touch the ground and you are stunned for ten seconds: rooted, counting out loud, and fair game. When you reach ten you go straight to the nearest wood, and nowhere else, or you count again.</li>
+      <li><b>Under the decks are the catacombs.</b> You crouch to get through them, and under the low decks you go on your belly. Nobody can see in except through a doorway, and nobody can reach you through a floor. Hatches join the levels.</li>
+      <li><b>Netting is a preacher trap.</b> It holds you up and slows you to a wade, vampire or not.</li>
+      <li><b>You can run,</b> but not for long. Breath comes back slowly on the move and quickly if you stand, or crouch, still.</li>
+      <li><b>Vampires tag</b> with a light hand on the shoulder. The new vampire has to howl.</li>
+      <li><b>Humans have the weapons</b>, padded and taped so they glint: two stakes and a cross, more in a big game. Vampires may never touch them.</li>
+      <li><b>The stake</b> turns a vampire human again when it touches chest or back, and they say <i>thank you, blessed mortal</i>. The sides do not count. It has one use, then it is thrown over the shoulder and comes down on wood somewhere. A vampire cannot reach round a stake that is pointed at them, so they come from behind.</li>
+      <li><b>Stake a human and you make a ghost</b>, pale and see-through, out of the game and free to haunt you. That is the only way anyone ever looks like a ghost. So offer the handshake first: hold the weapon out. A human will touch it. A vampire cannot.</li>
+      <li><b>The cross</b> keeps back every vampire in front of you and in sight, more of them if you wave it about. Invoke it and they must run for ten seconds, then it is thrown away too.</li>
+      <li><b>Two weapons at once</b> and neither works.</li>
+      <li><b>Just turned, either way,</b> you are nothing for ten seconds. Nobody can touch you and the ground is safe. You look no different to anyone.</li>
+      <li><b>Three powers</b>, once each per time you are turned. <i>Bat</i>: point at wood and run to it straight over the ground. <i>Snatch</i>: grab an arm or an ankle, stake or no stake. <i>Mesmerize</i>: give a short order to a human who is looking your way. An arm over the eyes blocks it, and a failed try is not used up.</li>
+      <li><b>Counts.</b> Everyone has a number. Think the whole field is on your side? Call a count and your side counts off in order. If it stops, someone is still out there. If it runs to the end, the game is over.</li>
+      <li><b>Sunrise.</b> The last one of a kind who hides long enough wins alone.</li>
+      <li><b>Hightower</b>, if you want it. Before the call, two players stand somewhere high, face each other and raise clasped hands. If either drew the vampire card, both start as vampires. If neither did, everyone watching has just learned two humans.</li>
+    </ol>
+    <p class="fine">Rules after kslawson's 2000 write-up <a href="https://everything2.com/title/Vampire+Tag">Vampire Tag on Everything2</a>, which also says to change whatever makes it more fun.</p>
+    <h3>Where this version bends them</h3>
+    <ul>
+      <li>The other players are computer players. They never lie about what they are, and they always offer the handshake before staking.</li>
+      <li>The handshake happens by itself when someone armed faces a stranger at arm's length for a second.</li>
+      <li>Mesmerize only knows one order here: throw it.</li>
+      <li>You can climb: onto anything up to about 1.8 m above your feet, and over railings. The computer players cannot, so they keep to the ramps, nets and steps. They do use the catacombs, hatches and monkey bars.</li>
+      <li>Monkey bars and swings are obstacles to get over with your hands. In a headset that is exactly what you do. On a keyboard or phone you catch the bars by walking onto them, and a swing is a jump.</li>
+      <li>Playgrounds are drawn after the community-built wooden ones Robert Leathers designed in the 1980s and 90s: towers and turrets, tunnels, wobbly bridges and tire swings, all in lumber.</li>
+    </ul>
+  </section>
+</aside>
+
+</main>
+
+<script type="module" src="main.js"></script>
+<script>
+// If the 3D library never arrives (offline, or a network that blocks the CDN), say so instead of showing a dead stage.
+setTimeout(function () {
+  if (window.__vt) return;
+  var n = document.getElementById('xrNote');
+  n.textContent = 'The 3D library (three.js, from cdn.jsdelivr.net) has not loaded, so the playground cannot be drawn. Check the connection and reload.';
+  document.getElementById('btnPlay').disabled = true; document.getElementById('btnVR').disabled = true;
+}, 9000);
+</script>
+</body>
+</html>

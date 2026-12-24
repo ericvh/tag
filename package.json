@@ -1,0 +1,20 @@
+{
+  "name": "vampire-tag",
+  "version": "1.0.0",
+  "description": "Vampire tag for WebXR: a hide-and-tag game on wooden playgrounds, with a field designer, NATS rooms and WebRTC voice",
+  "scripts": {
+    "test": "node test/unit.mjs && node test/crypt.mjs && node test/run2.mjs && node test/ready.mjs && node test/climb.mjs && node test/tower.mjs && node test/toss.mjs && node test/fuzz.mjs",
+    "serve": "python3 -m http.server 8080 --directory site",
+    "deploy": "git subtree split --prefix site -b _pages && git push -f origin _pages:gh-pages && git branch -D _pages"
+  },
+  "keywords": [],
+  "author": "",
+  "dependencies": {
+    "nats.ws": "^1.30.3",
+    "three": "^0.160.0",
+    "ws": "^8.23.4"
+  },
+  "type": "module",
+  "private": true,
+  "homepage": "https://ericvh.github.io/tag/"
+}
