@@ -29,7 +29,10 @@ async function open(kind) {
   // stake a vampire standing in front of us, so the thank-you is heard
   await page.evaluate(async () => { const v = window.__vt, g = v.S.g, me = v.S.me; if (g.phase !== 'play') await v.adv(6); for (const w of g.weapons) { if (w.holder) w.holder.held = []; w.holder = null; w.fly = null; } const st = g.weapons.find(w => w.kind === 'stake'); st.holder = me; me.held = [st]; me.role = 'human'; me.grace = 0; me.stun = 0;
     const b = g.agents.find(a => a !== me); b.role = 'vampire'; b.grace = 0; b.stun = 50; b.x = me.x + Math.sin(v.S.look.yaw) * 1.0; b.z = me.z + Math.cos(v.S.look.yaw) * 1.0; b.y = me.y; b.yaw = v.S.look.yaw + Math.PI; });
+  // the clock in here runs faster than the voices do: let whatever is being said finish before the staking
+  await page.waitForFunction(() => !window.__vt.speech.busy && !window.__vt.speech.q.length, null, { timeout: 15000 }).catch(() => {});
   await page.keyboard.press('KeyF'); await page.evaluate(() => window.__vt.adv(2)); await page.waitForTimeout(2500);
+  console.log('  DBG', kind, JSON.stringify(await page.evaluate(() => { const v = window.__vt, g = v.S.g, me = v.S.me; const b = g.agents.find(a => a !== me && a.stun > 30) || {}; return { phase: g.phase, t: +g.t.toFixed(1), playAt: g.playAt, meRole: me.role, meHeld: me.held.map(w => w.kind), bRole: b.role, d: b.x !== undefined ? +Math.hypot(b.x - me.x, b.z - me.z).toFixed(2) : -1, dy: b.y !== undefined ? +(b.y - me.y).toFixed(2) : 0, mePost: me.post, cling: !!me.cling, bars: me.onBars, said: (window.__said || []).map(l => l.text) }; })));
   return { page, said: await page.evaluate(() => window.__said) };
 }
 for (const kind of ['browser', 'claude', 'denied', 'none']) {

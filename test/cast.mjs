@@ -47,4 +47,18 @@ const ok = (c, m) => { if (c) { pass++; console.log('PASS', m); } else { fail++;
   const msg = JSON.parse(JSON.stringify(encodeStart(g, 'VT2~x', { h: 0 }, [{ look: looks[0], lines: {} }, 0, { look: looks[2], lines: { tagged: ['Hi.'] } }, 0, 0, 0])));
   const gg = makeGuestGame(F, msg, 1);
   ok(msg.cast[2].lines.tagged[0] === 'Hi.' && msg.cast[1] === 0 && gg.agents[2].name === 'Ann', 'the start message carries who everyone is'); }
+// groups, and the cast that comes with the game
+{ const { TEAMS } = await import('../site/teams.js'); const { restoreTeam, groupsOf, inGroup, GROUP_SIZE, MAX_GROUPS, LINES: LN } = await import('../site/cast.js');
+  const t = TEAMS[0], cast = restoreTeam([], t.name);
+  ok(t.name === 'Team Fiasco' && cast.length === t.members.length && cast.every(c => c.group === 'Team Fiasco' && !c.me), 'Team Fiasco comes as a group, nobody in it marked as me');
+  ok(cast.every((c, i) => c.id === t.members[i].id && c.name === t.members[i].name && JSON.stringify(c.look) === JSON.stringify(cleanLook(t.members[i].look)) && JSON.stringify(c.lines) === JSON.stringify(t.members[i].lines) && c.prompt === t.members[i].prompt), 'its people survive cleaning unchanged: ids, names, looks, descriptions and every line');
+  ok(cast.every(c => LN.filter(l => !l.fixed).every(l => (c.lines[l.key] || []).length >= 1)), 'each of them has a line for every in-character moment');
+  const less = cast.filter(c => c.name !== 'Cardinal Fang'); less[0].name = 'Renamed'; const back = restoreTeam(less, t.name);
+  ok(back.length === cast.length && back.some(c => c.name === 'Cardinal Fang') && back[0].name === 'Renamed', 'restoring brings back only the missing and leaves edits alone');
+  const many = []; for (let g = 0; g < 10; g++) for (let i = 0; i < 16; i++) many.push({ name: 'P' + i, group: 'G' + g, me: true });
+  const c2 = cleanCast(many);
+  ok(groupsOf(c2).length === MAX_GROUPS + 1 && groupsOf(c2)[0] === '' && inGroup(c2, 'G0').length === GROUP_SIZE && inGroup(c2, 'G9').length === 0, 'fourteen to a group and eight groups at most');
+  ok(groupsOf(c2).slice(1).every(g => inGroup(c2, g).filter(c => c.me).length === 1), 'one me in each group');
+  const code = encodeCast(inGroup(cast, 'Team Fiasco')), d = decodeCast(code);
+  ok(d.length === cast.length && d.every(c => c.group === 'Team Fiasco') && d[1].look.shield === 'CENSORED', 'a cast code keeps the group'); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

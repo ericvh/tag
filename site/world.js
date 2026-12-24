@@ -388,6 +388,7 @@ export function createWorld(canvas) {
     crown: new THREE.SphereGeometry(1, 14, 8, 0, 6.2832, 0, 1.5),      // the top of a head of hair
     shell: new THREE.SphereGeometry(1, 14, 10, Math.PI / 2 + 0.95, 6.2832 - 1.9, 0, 2.25),   // hair that leaves the face open
     hood: new THREE.SphereGeometry(1, 14, 10, Math.PI / 2 + 0.75, 6.2832 - 1.5, 0, 2.5),
+    cape: new THREE.CylinderGeometry(0.56, 1, 1, 8, 1, true, Math.PI / 2, Math.PI),   // the back half of a cone: hangs from the shoulders
     skirt: new THREE.CylinderGeometry(0.62, 1, 1, 14, 1, true), ring: new THREE.TorusGeometry(1, 0.16, 5, 12),
     bib: (() => { const g = new THREE.BufferGeometry(), w = 0.07, z = 0.001;
       g.setAttribute('position', new THREE.Float32BufferAttribute([-w, -w, z, w, -w, z, w, w, z, -w, -w, z, w, w, z, -w, w, z], 3));
@@ -410,6 +411,29 @@ export function createWorld(canvas) {
   const nonIdx = geo => { let g = flatGeo.get(geo); if (!g) { g = geo.index ? geo.toNonIndexed() : geo; flatGeo.set(geo, g); } return g; };
   const bM = new THREE.Matrix4(), bN = new THREE.Matrix3(), bV = new THREE.Vector3(), bC = new THREE.Color(), bE = new THREE.Euler(), bQ = new THREE.Quaternion(), bS = new THREE.Vector3(), bP = new THREE.Vector3();
   // parts: [geometry, colour, x, y, z, sx, sy, sz, rx, ry, rz]
+  // Checkered cloth: one small picture, wrapped round each limb by where its surface is.
+  const checkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#d6d3ca'; x.fillRect(0, 0, 32, 32); x.fillStyle = '#0b0b0e'; x.fillRect(0, 0, 16, 16); x.fillRect(16, 16, 16, 16);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  // Glitter: silver cloth thick with specks. The specks catch the light and give a little of their own, so they show in the dark.
+  const glitterTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#8d8f9c'; x.fillRect(0, 0, 64, 64);
+    let h = 7; const r = () => { h = (h * 1103515245 + 12345) >>> 0; return (h >>> 8) / 16777216; };
+    for (let i = 0; i < 900; i++) { x.fillStyle = ['#ffffff', '#e8ecff', '#fff3c9', '#c9d2ff', '#ffd9f2', '#5d5f6c'][(r() * 6) | 0]; const s = r() < 0.2 ? 2 : 1; x.fillRect((r() * 64) | 0, (r() * 64) | 0, s, s); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  function wrapUV(geo, around, cell) {
+    const P = geo.attributes.position, uv = new Float32Array(P.count * 2);
+    for (let i = 0; i < P.count; i += 3) {
+      const u = [0, 1, 2].map(k => Math.atan2(P.getX(i + k), P.getZ(i + k)) / 6.2832);
+      const hi = Math.max(...u); for (let k = 0; k < 3; k++) { if (hi - u[k] > 0.5) u[k] += 1; uv[(i + k) * 2] = u[k] * around / 2; uv[(i + k) * 2 + 1] = P.getY(i + k) / (cell * 2); }
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return geo;
+  }
+  // A few words on a dark board, for a shield.
+  function wordTexture(text) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#e9e6dc'; x.textAlign = 'center'; x.textBaseline = 'middle'; let px = 60;
+    do { x.font = `700 ${px}px "Atkinson Hyperlegible", Arial, sans-serif`; px -= 2; } while (x.measureText(text).width > 236 && px > 12);
+    x.fillText(text, 128, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
   function bake(parts) {
     let n = 0; for (const p of parts) n += nonIdx(p[0]).attributes.position.count;
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
@@ -453,14 +477,18 @@ export function createWorld(canvas) {
     const rnd = () => { hs ^= hs << 13; hs >>>= 0; hs ^= hs >>> 17; hs ^= hs << 5; hs >>>= 0; return hs / 4294967296; };
     const pick = arr => arr[(rnd() * arr.length) | 0];
     const f = L.sex === 'f' ? 1 : 0;
-    const skin = SKIN[L.skin % SKIN.length], hairC = HAIRCOL[L.hairColor % HAIRCOL.length], top = pick(BLACKS), bottom = pick(BLACKS), lip = pick([0x6a3a36, 0x7a4038, 0x241014, 0x4a1c22]);
+    const skin = SKIN[L.skin % SKIN.length], hairC = HAIRCOL[L.hairColor % HAIRCOL.length], top0 = pick(BLACKS), bottom0 = pick(BLACKS), lip = pick([0x6a3a36, 0x7a4038, 0x241014, 0x4a1c22]);
     // weight against height sets the build: 1 is medium, 0.8 slight, 1.5 very heavy. Limbs thicken less than the trunk does.
     const bmi = L.weight / (L.height / 100) ** 2;
-    const build = Math.max(0.8, Math.min(1.55, 1 + (bmi - 22) * 0.032)), lb = 1 + (build - 1) * 0.6;
+    const build = Math.max(0.8, Math.min(1.55, 1 + (bmi - 22) * 0.032)) * (L.outfit === 'layers' ? 1.16 : 1), lb = 1 + (build - 1) * 0.6;
+    const top = L.outfit === 'none' ? skin : top0, bottom = L.outfit === 'none' ? skin : bottom0;
     const sw = (f ? 0.168 : 0.192) * (1 + (lb - 1) * 0.25);              // half shoulder width
     const tzs = (f ? 0.6 : 0.64) * build * (bmi > 26 ? 1 + (bmi - 26) * 0.012 : 1);   // how deep the chest is
     const style = L.hair, outfit = L.outfit, legwear = L.legs;
-    const sleeves = outfit === 'tee' ? 0 : 1, glasses = !!L.glasses, beard = !!L.beard && style !== 'hood', mood = (rnd() - 0.5) * 0.5;
+    const nude = outfit === 'none', tank = outfit === 'tank', coat = outfit === 'trench' || outfit === 'robe' || outfit === 'layers', bundled = outfit === 'layers';
+    const sleeves = outfit === 'tee' || tank || nude ? 0 : 1, glasses = !!L.glasses, mood = (rnd() - 0.5) * 0.5;
+    const beardKind = L.beard === true ? 'full' : L.beard || 'none', beard = beardKind === 'full' && style !== 'hood';
+    const glitter = legwear === 'glitter' && !nude, checker = (legwear === 'checker' || glitter) && !nude, INK = 0x08080a, extras = [];   // checker: the legs are cut from patterned cloth
     const dark = (c, k) => { const C = new THREE.Color(c).multiplyScalar(k); return C.getHex(); };
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0c0c10 });
@@ -472,8 +500,17 @@ export function createWorld(canvas) {
     const { sph, lo, box, cyl, tube, cone4, cap, crown, shell } = PG;
 
     // pelvis, belt, and a skirt for some
-    const pel = [[PELVIS[f], bottom, 0, 0, 0, build, 1, 0.7 * build], [cyl, 0x1d1d21, 0, 0.105, 0, (f ? 0.132 : 0.146) * build, 0.035, (f ? 0.094 : 0.104) * build], [box, 0x6c6f76, 0, 0.105, (f ? 0.094 : 0.104) * build, 0.034, 0.028, 0.008]];
-    if (legwear === 'skirt') pel.push([PG.skirt, top, 0, -0.13, 0, 0.27 * build, 0.3, 0.215 * build]);
+    const hipZ = (f ? 0.094 : 0.104) * build;
+    const checkMat = glitter ? new THREE.MeshPhongMaterial({ map: glitterTex, emissive: 0xffffff, emissiveMap: glitterTex, emissiveIntensity: 0.3, specular: 0xffffff, shininess: 90 }) : checker ? new THREE.MeshLambertMaterial({ map: checkTex }) : null;
+    const cloth = (parent, parts, around, cell) => { const o = mesh(parent, parts, checkMat); wrapUV(o.geometry, around, cell); return o; };
+    const pel = [[cyl, 0x1d1d21, 0, 0.105, 0, (f ? 0.132 : 0.146) * build, 0.035, hipZ], [box, 0x6c6f76, 0, 0.105, hipZ, 0.034, 0.028, 0.008]];
+    if (nude) { pel.length = 0; for (const s of [-1, 1]) pel.push([box, INK, 0, -0.015, s * (hipZ + 0.05), 0.36 * build, 0.15, 0.012]); }   // nothing on, so: a black bar, fore and aft
+    if (checker) cloth(hip, [[PELVIS[f], 0xffffff, 0, 0, 0, build, 1, 0.7 * build]], 10, 0.055); else pel.push([PELVIS[f], bottom, 0, 0, 0, build, 1, 0.7 * build]);
+    if (legwear === 'skirt' && !nude && !coat) pel.push([PG.skirt, top, 0, -0.13, 0, 0.27 * build, 0.3, 0.215 * build]);
+    // long coats and robes hang from the waist over the legs
+    if (outfit === 'trench') pel.push([PG.skirt, top, 0, -0.245, 0, 0.255 * build, 0.55, 0.2 * build], [cyl, 0x232327, 0, 0.1, 0, (f ? 0.14 : 0.154) * build, 0.04, hipZ + 0.012], [box, 0x6c6f76, 0.02, 0.1, hipZ + 0.012, 0.04, 0.034, 0.008], [box, 0x232327, 0.07, 0.02, hipZ + 0.02, 0.03, 0.14, 0.008, 0, 0, -0.25]);
+    if (outfit === 'robe') pel.push([PG.skirt, top, 0, -0.375, 0, 0.29 * build, 0.82, 0.24 * build], [cyl, 0x34343a, 0, 0.09, 0, (f ? 0.142 : 0.156) * build, 0.07, hipZ + 0.014], [box, 0x34343a, -0.06, -0.06, hipZ + 0.03, 0.05, 0.26, 0.01, 0, 0, 0.06]);
+    if (bundled) pel.push([PG.skirt, top, 0, -0.17, 0, 0.27 * build, 0.4, 0.215 * build], [PG.skirt, 0x1b1b20, 0, -0.1, 0, 0.275 * build, 0.24, 0.222 * build]);
     mesh(hip, pel);
 
     // torso
@@ -487,10 +524,25 @@ export function createWorld(canvas) {
       tor.push([box, 0x232327, 0, 0.24, chestZ - 0.012, 0.07, 0.4, 0.012], [box, top, -0.062, 0.455, chestZ - 0.03, 0.07, 0.022, 0.05, 0, 0, 0.5], [box, top, 0.062, 0.455, chestZ - 0.03, 0.07, 0.022, 0.05, 0, 0, -0.5]);
       tor.push([box, 0x6c6f76, 0.006, 0.24, chestZ - 0.004, 0.006, 0.38, 0.004]);
     } else if (outfit === 'tee') tor.push([PG.ring, skin, 0, 0.5, 0, 0.062, 0.062, 0.05, Math.PI / 2, 0, 0]);
+    else if (tank) { tor.push([sph, skin, 0, 0.47, chestZ - 0.075, 0.085, 0.075, 0.05], [sph, skin, 0, 0.475, -chestZ + 0.085, 0.09, 0.06, 0.05]); for (const s of [-1, 1]) tor.push([sph, skin, s * sw * 0.86 * build, 0.435, 0, 0.06, 0.07, 0.085 * tzs]); }
+    else if (outfit === 'trench' || bundled) {
+      // lapels, a turned-up collar, buttons down the front
+      tor.push([box, 0x232327, 0, 0.22, chestZ - 0.012, 0.09, 0.44, 0.012], [box, top, -0.07, 0.44, chestZ - 0.022, 0.09, 0.024, 0.05, 0, 0, 0.6], [box, top, 0.07, 0.44, chestZ - 0.022, 0.09, 0.024, 0.05, 0, 0, -0.6]);
+      for (const s of [-1, 1]) tor.push([box, top, s * 0.085, 0.53, -0.02, 0.02, 0.1, 0.15, 0, 0, s * -0.2]);
+      tor.push([box, top, 0, 0.53, -0.09, 0.17, 0.1, 0.02]);
+      for (let i = 0; i < 3; i++) for (const s of [-1, 1]) tor.push([lo, 0x6c6f76, s * 0.035, 0.34 - i * 0.1, chestZ, 0.011, 0.011, 0.006]);
+      if (bundled) tor.push([PG.ring, 0x3a3a42, 0, 0.515, 0, 0.082, 0.082, 0.22, Math.PI / 2, 0, 0], [box, 0x3a3a42, 0.06, 0.36, chestZ + 0.012, 0.07, 0.3, 0.02, 0, 0, 0.06], [box, 0x2c2c33, 0.06, 0.2, chestZ + 0.014, 0.074, 0.02, 0.022, 0, 0, 0.06], [sph, top, 0, 0.46, -0.1, 0.14, 0.1, 0.08]);
+    } else if (outfit === 'robe') {
+      // the robe crosses over at the chest
+      tor.push([box, 0x34343a, -0.02, 0.36, chestZ - 0.012, 0.024, 0.36, 0.012, 0, 0, -0.5], [box, 0x34343a, 0.04, 0.38, chestZ - 0.014, 0.024, 0.3, 0.012, 0, 0, 0.5], [sph, skin, 0, 0.49, chestZ - 0.07, 0.05, 0.05, 0.03]);
+    }
+    if (nude && f) tor.push([box, INK, 0, 0.3, chestZ + 0.035, 0.34 * build, 0.1, 0.012]);
+    // the cape is drawn twice: once for its outside, and once mirrored so that its lining shows from the front
+    if (L.cape) tor.push([PG.cape, 0x0a0a0d, 0, -0.07, -0.015, 0.37 * build, 1.06, 0.34 * tzs / 0.62], [PG.cape, 0x1a1a22, 0, -0.07, -0.015, -0.37 * build, 1.06, 0.34 * tzs / 0.62], [PG.cape, 0x1c1c24, 0, 0.475, -0.01, 0.33 * build, 0.07, 0.3 * tzs / 0.62], [lo, 0x8a8c90, 0, 0.47, chestZ - 0.03, 0.018, 0.018, 0.01], [box, 0x0a0a0d, 0, 0.475, chestZ - 0.045, 0.3 * build, 0.03, 0.012]);
     mesh(body, tor);
     const bib = new THREE.Mesh(PG.bib, bibMat); bib.position.set(0, 0.27, chestZ + 0.004); body.add(bib);
     let logoMat = null;
-    if (L.logo && L.logo.kind !== 'none' && outfit !== 'jacket') {
+    if (L.logo && L.logo.kind !== 'none' && outfit !== 'jacket' && outfit !== 'trench' && !bundled && !nude) {
       // whatever is on the shirt goes on the chest; the number drops to the hem
       const lt = new THREE.CanvasTexture(drawLogo(L.logo, () => { lt.needsUpdate = true; })); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 4;
       logoMat = new THREE.MeshLambertMaterial({ map: lt, color: 0xb9b9b4, emissive: 0x161616, transparent: true, depthWrite: false });
@@ -503,12 +555,15 @@ export function createWorld(canvas) {
     const hp = [[sph, skin, 0, 0.088, 0, 0.094, 0.112, 0.103], [sph, skin, 0, 0.04, 0.012, f ? 0.068 : 0.076, 0.07, 0.078], [cone4, skin, 0, 0.066, 0.104, 0.014, 0.04, 0.02, Math.PI / 2, 0, 0],
       [box, lip, 0, 0.026, 0.083, 0.04, 0.008, 0.01]];
     for (const s of [-1, 1]) {
-      hp.push([lo, skin, s * 0.094, 0.075, -0.004, 0.012, 0.027, 0.018], [lo, 0xd6d4cc, s * 0.036, 0.088, 0.085, 0.017, 0.011, 0.01]);
+      hp.push([lo, skin, s * 0.094, 0.075, -0.004, 0.012, 0.027, 0.018], [lo, 0xd6d4cc, s * 0.036, 0.088, 0.085 + (L.mask ? 0.016 : 0), 0.017, 0.011, 0.01]);
       if (style !== 'bald' || rnd() < 0.7) hp.push([box, hairC, s * 0.036, 0.111, 0.092, 0.036, 0.007, 0.012, 0, 0, s * mood]);
       if (glasses) hp.push([PG.ring, 0x2a2a30, s * 0.036, 0.088, 0.1, 0.021, 0.019, 0.02], [box, 0x2a2a30, s * 0.077, 0.09, 0.05, 0.004, 0.006, 0.1]);
     }
     if (glasses) hp.push([box, 0x2a2a30, 0, 0.092, 0.101, 0.02, 0.005, 0.005]);
     if (beard) hp.push([sph, hairC, 0, 0.03, 0.014, 0.08, 0.062, 0.082], [box, hairC, 0, 0.042, 0.092, 0.05, 0.01, 0.012]);
+    if (beardKind === 'chin') { hp.push([cap, hairC, 0, -0.085, 0.074, 0.011, 0.024, 0.011, 0.1, 0, 0], [cone4, hairC, 0, -0.175, 0.064, 0.011, 0.05, 0.011, Math.PI + 0.1, 0, 0]); for (const s of [-1, 1]) hp.push([cap, hairC, s * 0.03, 0.002, 0.086, 0.005, 0.012, 0.005, 0, 0, s * 0.25]); }
+    if (L.mask) hp.push([sph, INK, 0, 0.09, 0.003, 0.098, 0.03, 0.1045], [box, INK, 0, 0.09, -0.108, 0.03, 0.05, 0.012], [box, INK, 0.02, 0.05, -0.112, 0.016, 0.07, 0.008, 0, 0, 0.3], [box, INK, -0.02, 0.05, -0.112, 0.016, 0.07, 0.008, 0, 0, -0.3]);
+    const eyeZ = L.mask ? 0.016 : 0;                                     // eyes show through the holes in a mask
     const R = [0.094, 0.112, 0.103], cy = 0.088, H = (k, extra = 0) => [R[0] + k + extra, R[1] + k, R[2] + k + extra];
     const crownOn = (k, tilt = -0.32) => hp.push([crown, hairC, 0, cy, -0.004, ...H(k), tilt, 0, 0]);
     if (style === 'buzz') crownOn(0.004, -0.2);
@@ -518,13 +573,14 @@ export function createWorld(canvas) {
     else if (style === 'long') { crownOn(0.014); hp.push([shell, hairC, 0, cy, -0.004, ...H(0.012), 0, 0, 0], [box, hairC, 0, -0.12, -0.085, 0.2, 0.3, 0.05, 0.12, 0, 0]); for (const s of [-1, 1]) hp.push([box, hairC, s * 0.092, -0.07, 0.0, 0.035, 0.24, 0.09]); }
     else if (style === 'bob') { crownOn(0.016); hp.push([shell, hairC, 0, cy - 0.012, -0.004, R[0] + 0.022, R[1] + 0.026, R[2] + 0.02, 0, 0, 0], [box, hairC, 0, 0.165, 0.086, 0.15, 0.03, 0.03, 0.2, 0, 0]); }
     else if (style === 'pony') { crownOn(0.012); hp.push([shell, hairC, 0, cy + 0.02, -0.004, ...H(0.008), 0.25, 0, 0], [lo, hairC, 0, 0.15, -0.115, 0.03, 0.03, 0.03], [cap, hairC, 0, 0.03, -0.165, 0.028, 0.028, 0.028, 0.5, 0, 0]); }
+    else if (style === 'longpony') { crownOn(0.012); hp.push([shell, hairC, 0, cy + 0.02, -0.004, ...H(0.008), 0.25, 0, 0], [lo, hairC, 0, 0.14, -0.115, 0.032, 0.032, 0.032], [lo, 0x8a8c90, 0, 0.1, -0.135, 0.02, 0.014, 0.02], [cap, hairC, 0, -0.1, -0.165, 0.026, 0.066, 0.026, 0.13, 0, 0], [cone4, hairC, 0, -0.33, -0.196, 0.024, 0.07, 0.024, Math.PI + 0.13, 0, 0]); }
     else if (style === 'bun') { crownOn(0.012); hp.push([shell, hairC, 0, cy + 0.02, -0.004, ...H(0.008), 0.25, 0, 0], [sph, hairC, 0, 0.205, -0.065, 0.048, 0.044, 0.048]); }
     else if (style === 'braids') { crownOn(0.014); hp.push([shell, hairC, 0, cy + 0.01, -0.004, ...H(0.01), 0.1, 0, 0]); for (const s of [-1, 1]) { hp.push([cap, hairC, s * 0.098, -0.07, 0.02, 0.021, 0.036, 0.021, 0.1, 0, s * -0.08]); hp.push([lo, 0x8a8c90, s * 0.105, -0.165, 0.03, 0.014, 0.014, 0.014]); } }
     else if (style === 'mohawk') { crownOn(0.003, -0.2); hp[hp.length - 1][1] = dark(hairC, 0.6); for (let i = 0; i < 6; i++) { const an = -0.5 + i * 0.5; hp.push([box, hairC, 0, cy + Math.cos(an) * 0.135, Math.sin(an) * -0.118 + 0.01, 0.022, 0.085, 0.075, an, 0, 0]); } }
     else if (style === 'beanie') { hp.push([crown, top, 0, cy + 0.008, -0.004, ...H(0.012), -0.18, 0, 0], [cyl, dark(top, 1.4), 0, cy + 0.03, -0.006, R[0] + 0.014, 0.034, R[2] + 0.014, -0.18, 0, 0]); if (rnd() < 0.6) hp.push([shell, hairC, 0, cy - 0.03, -0.004, R[0] + 0.01, R[1] - 0.01, R[2] + 0.008, 0, 0, 0]); }
     else if (style === 'hood') { hp.push([PG.hood, top, 0, cy, -0.012, R[0] + 0.03, R[1] + 0.03, R[2] + 0.034, -0.1, 0, 0]); crownOn(0.006, -0.25); }
     mesh(head, hp);
-    const pupils = []; for (const s of [-1, 1]) pupils.push([lo, 0xffffff, s * 0.036, 0.088, 0.0915, 0.0085, 0.0095, 0.006]);
+    const pupils = []; for (const s of [-1, 1]) pupils.push([lo, 0xffffff, s * 0.036, 0.088, 0.0915 + eyeZ, 0.0085, 0.0095, 0.006]);
     const eyes = mesh(head, pupils, eyeMat);
 
     // arms: shoulder, sleeve, forearm, a hand with a thumb
@@ -532,27 +588,43 @@ export function createWorld(canvas) {
     const th = (f ? 0.074 : 0.072) * lb, sh = (f ? 0.048 : 0.052) * (1 + (lb - 1) * 0.7);
     for (const s of [-1, 1]) {
       const p = new THREE.Group(); p.position.set(s * (sw + 0.012) * build, 0.405, 0); body.add(p);
-      const up = [[sph, top, 0, 0, 0, ua + 0.007, ua + 0.006, ua + 0.007], [cap, sleeves ? top : skin, 0, -0.14, 0, ua, ua * 1.02, ua]];
-      if (!sleeves) up.push([cyl, top, 0, -0.07, 0, ua + 0.007, 0.14, ua + 0.007]);
-      if (outfit === 'hoodie' || outfit === 'jacket') up[1][5] = up[1][7] = ua + 0.008;
+      const up = [[sph, tank ? skin : top, 0, 0, 0, ua + 0.007, ua + 0.006, ua + 0.007], [cap, sleeves ? top : skin, 0, -0.14, 0, ua, ua * 1.02, ua]];
+      if (!sleeves && !tank && !nude) up.push([cyl, top, 0, -0.07, 0, ua + 0.007, 0.14, ua + 0.007]);
+      const thick = outfit === 'hoodie' || outfit === 'jacket' || outfit === 'trench' || outfit === 'robe' ? 0.008 : bundled ? 0.02 : 0;
+      if (thick) { up[1][5] = up[1][7] = ua + thick; up[0][5] = up[0][7] = ua + thick + 0.006; }
       mesh(p, up);
       const elbow = new THREE.Group(); elbow.position.y = -0.28; p.add(elbow);
-      const fat = sleeves && (outfit === 'hoodie' || outfit === 'jacket') ? 0.007 : 0;
-      const lowp = [[cap, sleeves ? top : skin, 0, -0.115, 0, fa + fat, fa * 0.95, fa + fat], [box, skin, 0, -0.268, 0.004, 0.064, 0.074, 0.026], [box, skin, 0, -0.325, 0.008, 0.058, 0.05, 0.02, 0.25, 0, 0], [cap, skin, s * -0.036, -0.268, 0.02, 0.011, 0.008, 0.011, 0.5, 0, s * 0.5]];
-      if (sleeves) lowp.push([cyl, dark(top, 1.3), 0, -0.225, 0, fa + fat + 0.004, 0.03, fa + fat + 0.004]);
-      else if (rnd() < 0.4) lowp.push([cyl, 0x1a1a1e, 0, -0.215, 0, fa + 0.004, 0.035, fa + 0.004]);      // a wristband
+      const fat = sleeves ? thick * 0.9 : 0, hand = bundled ? 0x17171b : skin;                        // gloves, on someone wearing everything
+      const lowp = [[cap, sleeves ? top : skin, 0, -0.115, 0, fa + fat, fa * 0.95, fa + fat], [box, hand, 0, -0.268, 0.004, 0.064, 0.074, 0.026], [box, hand, 0, -0.325, 0.008, 0.058, 0.05, 0.02, 0.25, 0, 0], [cap, hand, s * -0.036, -0.268, 0.02, 0.011, 0.008, 0.011, 0.5, 0, s * 0.5]];
+      if (outfit === 'robe') lowp.push([PG.skirt, top, 0, -0.16, 0, fa + 0.05, 0.17, fa + 0.05]);                // wide sleeves
+      else if (sleeves) lowp.push([cyl, dark(top, 1.3), 0, -0.225, 0, fa + fat + 0.004, 0.03, fa + fat + 0.004]);
+      else if (!nude && !L.streamers && rnd() < 0.4) lowp.push([cyl, 0x1a1a1e, 0, -0.215, 0, fa + 0.004, 0.035, fa + 0.004]);      // a wristband
+      if (L.streamers) {
+        // handlebar streamers, tied on at the wrist
+        lowp.push([cyl, 0x1a1a1e, 0, -0.215, 0, fa + 0.005, 0.03, fa + 0.005]);
+        for (let i = 0; i < 7; i++) { const an = i * 0.9 + s, r = fa + 0.012; lowp.push([box, [0xc9ccd4, 0x8a8c90, 0xe6e3da][i % 3], Math.cos(an) * r + s * 0.015, -0.3 - (i % 3) * 0.012, Math.sin(an) * r - 0.015, 0.007, 0.15 + (i % 2) * 0.04, 0.012, (i % 3 - 1) * 0.12, an, s * 0.16]); }
+      }
       mesh(elbow, lowp);
+      if (L.shield && s === 1) {
+        // carried on the left forearm, facing forward: a black board with the words on it
+        const sg = new THREE.Group(); sg.position.set(0.03, -0.13, fa + 0.05); elbow.add(sg);
+        mesh(sg, [[box, INK, 0, 0, 0, 0.46, 0.24, 0.022], [box, 0x26262c, 0, 0, -0.004, 0.48, 0.26, 0.016], [box, 0x26262c, 0, 0.02, -0.03, 0.05, 0.12, 0.04]]);
+        const wm = new THREE.MeshLambertMaterial({ map: wordTexture(L.shield.toUpperCase()), color: 0xcfcfca, emissive: 0x1a1a1a, transparent: true, depthWrite: false }); extras.push(wm);
+        const wp = new THREE.Mesh(PG.bib, wm); wp.scale.set(3.1, 1.55, 1); wp.position.z = 0.013; sg.add(wp);
+      }
       const hold = new THREE.Group(); hold.position.y = -0.275; hold.rotation.x = Math.PI / 2; elbow.add(hold);
       arms.push({ p, elbow, hold });
 
       // legs, and the sneakers: canvas upper to the ankle, rubber sole and toe cap, laces
       const lp = new THREE.Group(); lp.position.set(s * 0.085 * build, 0, 0); hip.add(lp);
-      const bare = legwear === 'shorts', tights = legwear === 'skirt';
-      const thi = [[cap, bare ? skin : tights ? 0x18181c : bottom, 0, -0.21, 0, th, th * 1.02, th], [sph, bare ? skin : tights ? 0x18181c : bottom, 0, -0.42, 0.004, sh + 0.012, sh + 0.014, sh + 0.014]];
+      const bare = legwear === 'shorts' && !nude, tights = legwear === 'skirt' && !nude;
+      const puff = bundled ? 0.014 : 0;
+      const thi = checker ? [] : [[cap, bare ? skin : tights ? 0x18181c : bottom, 0, -0.21, 0, th + puff, th * 1.02, th + puff], [sph, bare ? skin : tights ? 0x18181c : bottom, 0, -0.42, 0.004, sh + 0.012 + puff, sh + 0.014, sh + 0.014 + puff]];
       if (bare) thi.push([cyl, bottom, 0, -0.12, 0, th + 0.012, 0.26, th + 0.012]);
-      mesh(lp, thi);
+      if (checker) cloth(lp, [[cap, 0xffffff, 0, -0.21, 0, th, th * 1.02, th], [sph, 0xffffff, 0, -0.42, 0.004, sh + 0.012, sh + 0.014, sh + 0.014]], 6, 0.07); else mesh(lp, thi);
       const knee = new THREE.Group(); knee.position.y = -0.42; lp.add(knee);
-      const shin = [[cap, bare ? skin : tights ? 0x18181c : bottom, 0, -0.19, 0, sh, sh * 1.2, sh],
+      if (checker) cloth(knee, [[cap, 0xffffff, 0, -0.19, 0, sh, sh * 1.2, sh]], 6, 0.07);
+      const shin = [checker ? [lo, CANVAS, 0, -0.3, 0, 0.01, 0.01, 0.01] : [cap, bare ? skin : tights ? 0x18181c : bottom, 0, -0.19, 0, sh + puff, sh * 1.2, sh + puff],
         [box, RUBBER, 0, -0.447, 0.045, 0.098, 0.026, 0.27], [box, 0x1a1a1c, 0, -0.436, 0.045, 0.1, 0.006, 0.272],        // sole, with the stripe round it
         [box, CANVAS, 0, -0.405, 0.02, 0.088, 0.062, 0.2], [sph, CANVAS, 0, -0.41, 0.115, 0.044, 0.036, 0.06],            // the upper
         [sph, RUBBER, 0, -0.418, 0.148, 0.045, 0.03, 0.036],                                                           // toe cap
@@ -567,7 +639,7 @@ export function createWorld(canvas) {
     const tall = L.height / 175.5;                                      // the figure as modelled stands 1.755 m
     g.scale.setScalar(tall);
     scene.add(g);
-    return { logoMat, g, fig, hip, body, head, eyes, mats: [mat], geos, eyeMat, bibMat, arms, legs, bubble, tall, op: 1, phase: Math.random() * 6, lastRole: '', pk: 0, female: !!f, style, outfit };
+    return { logoMat, extras, g, fig, hip, body, head, eyes, mats: checkMat ? [mat, checkMat] : [mat], geos, eyeMat, bibMat, arms, legs, bubble, tall, op: 1, phase: Math.random() * 6, lastRole: '', pk: 0, female: !!f, style, outfit };
   }
 
   let views = [], wviews = [], gameRef = null;
@@ -597,7 +669,7 @@ export function createWorld(canvas) {
       return { grp, mesh, glint, parent: null };
     });
   }
-  function dropView(v) { scene.remove(v.g); for (const m of v.mats) m.dispose(); for (const gg of v.geos) gg.dispose(); v.eyeMat.dispose(); v.bibMat.dispose(); if (v.logoMat) { v.logoMat.map.dispose(); v.logoMat.dispose(); } v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
+  function dropView(v) { scene.remove(v.g); for (const m of v.mats) m.dispose(); for (const gg of v.geos) gg.dispose(); v.eyeMat.dispose(); v.bibMat.dispose(); if (v.logoMat) { v.logoMat.map.dispose(); v.logoMat.dispose(); } for (const m of v.extras) { m.map.dispose(); m.dispose(); } v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
   // One figure on its own, for the cast page: stands on the mulch beside the field and turns slowly.
   let model = null;
   const MODEL_AT = { x: 0, y: 0, z: 0 };

@@ -2,18 +2,23 @@
 // recordings of them saying it. Plain data and browser storage; no three.js in here.
 //
 // A character:
-//   { id, name, me, look, prompt, lines: { key: [text, ...] } }
+//   { id, name, group, me, look, prompt, lines: { key: [text, ...] } }
+// group is the cast they belong to ('' is "My cast"); one person in each group can be me.
 // A look:
-//   { sex: 'f'|'m', height (cm), weight (kg), skin, hair, hairColor, outfit, legs, glasses, beard,
+//   { sex: 'f'|'m', height (cm), weight (kg), skin, hair, hairColor, outfit, legs, glasses,
+//     beard: 'none'|'full'|'chin', cape, mask, streamers, shield (the words on it, '' for none),
 //     logo: { kind: 'none'|'emblem'|'text'|'image', emblem, text, img } }
 // Recordings are kept apart from the rest, in IndexedDB, under "<character id>:<line key>:<n>".
+
+import { TEAMS } from './teams.js';
 
 export const SKIN = [0xc9a183, 0x8a6248, 0xe0b99a, 0x6b4a36, 0xb98a68, 0xd7ad8c, 0x7a5540, 0xeccdb4, 0x54382a];
 export const HAIRCOL = [0x0d0b0a, 0x1c130d, 0x2a1d14, 0x3d2817, 0x6b4a2a, 0xa98a55, 0xc8c4bc, 0x8a2a20, 0x5a1a1a, 0x1c2a5a, 0x4a1c5a, 0x2a5a3a];
 export const HAIRCOL_NAMES = ['Black', 'Near black', 'Dark brown', 'Brown', 'Light brown', 'Blond', 'White', 'Red', 'Dyed crimson', 'Dyed blue', 'Dyed purple', 'Dyed green'];
-export const HAIR = [['crop', 'Short crop'], ['buzz', 'Buzz cut'], ['shag', 'Shaggy'], ['curly', 'Curly'], ['long', 'Long and straight'], ['bob', 'Bob'], ['pony', 'Ponytail'], ['bun', 'Bun'], ['braids', 'Two braids'], ['mohawk', 'Mohawk'], ['bald', 'Bald'], ['beanie', 'Beanie'], ['hood', 'Hood up']];
-export const OUTFITS = [['tee', 'T-shirt'], ['long', 'Long sleeves'], ['hoodie', 'Hoodie'], ['jacket', 'Jacket']];
-export const LEGS = [['jeans', 'Jeans'], ['shorts', 'Shorts'], ['skirt', 'Skirt and tights']];
+export const HAIR = [['crop', 'Short crop'], ['buzz', 'Buzz cut'], ['shag', 'Shaggy'], ['curly', 'Curly'], ['long', 'Long and straight'], ['bob', 'Bob'], ['pony', 'Ponytail'], ['longpony', 'Long ponytail'], ['bun', 'Bun'], ['braids', 'Two braids'], ['mohawk', 'Mohawk'], ['bald', 'Bald'], ['beanie', 'Beanie'], ['hood', 'Hood up']];
+export const OUTFITS = [['tee', 'T-shirt'], ['tank', 'Tank top'], ['long', 'Long sleeves'], ['hoodie', 'Hoodie'], ['jacket', 'Jacket'], ['trench', 'Trench coat'], ['robe', 'Long robe'], ['layers', 'Far too many layers'], ['none', 'Nothing (censored)']];
+export const LEGS = [['jeans', 'Jeans'], ['shorts', 'Shorts'], ['skirt', 'Skirt and tights'], ['checker', 'Checkered trousers'], ['glitter', 'Glitter trousers']];
+export const BEARDS = [['none', 'None'], ['full', 'Full beard'], ['chin', 'Long thin chin beard']];
 // Shirt emblems: all drawn here, none of them anyone's trademark.
 export const EMBLEMS = [['moon', 'Crescent moon'], ['bat', 'Bat'], ['skull', 'Skull'], ['bolt', 'Lightning bolt'], ['star', 'Star'], ['web', 'Spider web'], ['coffin', 'Coffin'], ['eye', 'Eye'], ['stake', 'Crossed stakes'], ['flame', 'Flame']];
 
@@ -34,10 +39,10 @@ export function lookFor(num) {
     skin: (rnd() * SKIN.length) | 0, hairColor: pick([0, 0, 1, 2, 3, 4, 5, 8, 9, 10, 6, 7]),
     hair: f ? pick(['long', 'long', 'pony', 'pony', 'bun', 'bob', 'bob', 'braids', 'crop', 'curly', 'beanie', 'hood', 'mohawk']) : pick(['crop', 'crop', 'buzz', 'buzz', 'curly', 'long', 'pony', 'mohawk', 'bald', 'beanie', 'beanie', 'hood', 'shag']),
     outfit: pick(['tee', 'tee', 'long', 'hoodie', 'hoodie', 'jacket']), legs: f ? pick(['jeans', 'jeans', 'shorts', 'skirt', 'skirt']) : pick(['jeans', 'jeans', 'jeans', 'shorts']),
-    glasses: rnd() < 0.2, beard: !f && rnd() < 0.3, logo: { kind: 'none', emblem: 'moon', text: '', img: '' },
+    glasses: rnd() < 0.2, beard: !f && rnd() < 0.3 ? 'full' : 'none', cape: false, mask: false, streamers: false, shield: '', logo: { kind: 'none', emblem: 'moon', text: '', img: '' },
   };
 }
-export const defaultLook = () => ({ sex: 'm', height: 175, weight: 70, skin: 0, hair: 'crop', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: false, beard: false, logo: { kind: 'emblem', emblem: 'moon', text: '', img: '' } });
+export const defaultLook = () => ({ sex: 'm', height: 175, weight: 70, skin: 0, hair: 'crop', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: false, beard: 'none', cape: false, mask: false, streamers: false, shield: '', logo: { kind: 'emblem', emblem: 'moon', text: '', img: '' } });
 
 // Whatever arrives from storage, a code, a file or another player is made safe here before anything uses it.
 export function cleanLook(l) {
@@ -49,7 +54,8 @@ export function cleanLook(l) {
     height: clamp(Math.round(+l.height || d.height), ...LIMITS.height), weight: clamp(Math.round(+l.weight || d.weight), ...LIMITS.weight),
     skin: clamp(l.skin | 0, 0, SKIN.length - 1), hairColor: clamp(l.hairColor | 0, 0, HAIRCOL.length - 1),
     hair: pickOf(HAIR, l.hair, d.hair), outfit: pickOf(OUTFITS, l.outfit, d.outfit), legs: pickOf(LEGS, l.legs, d.legs),
-    glasses: !!l.glasses, beard: !!l.beard,
+    glasses: !!l.glasses, beard: l.beard === true || l.beard === 'full' ? 'full' : l.beard === 'chin' ? 'chin' : 'none',
+    cape: !!l.cape, mask: !!l.mask, streamers: !!l.streamers, shield: String(l.shield || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 10),
     logo: { kind: ['none', 'emblem', 'text', 'image'].includes(lg.kind) ? (lg.kind === 'image' && !img ? 'none' : lg.kind) : 'none', emblem: pickOf(EMBLEMS, lg.emblem, 'moon'), text: String(lg.text || '').slice(0, 28), img },
   };
 }
@@ -80,6 +86,7 @@ export const LINES = [
 ];
 export const LINE = Object.fromEntries(LINES.map(l => [l.key, l]));
 export const MAX_VARIANTS = 3, MAX_LINE = 90;
+const cleanGroup = g => String(g == null ? '' : g).replace(/[\u0000-\u001f<>~]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
 const cleanLine = t => String(t == null ? '' : t).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_LINE);
 export function cleanLines(src) {
   const out = {};
@@ -101,30 +108,63 @@ export function variants(ch, key) {
 // ---- characters -----------------------------------------------------------------------------
 let seq = 0;
 const newId = () => 'c' + Date.now().toString(36) + (seq++).toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-export function newCharacter(name, look) { return { id: newId(), name: name || 'Someone', me: false, look: cleanLook(look || defaultLook()), prompt: '', lines: {} }; }
+export function newCharacter(name, look, group) { return { id: newId(), name: name || 'Someone', group: cleanGroup(group), me: false, look: cleanLook(look || defaultLook()), prompt: '', lines: {} }; }
 export function cleanCharacter(c, keepId) {
   c = c && typeof c === 'object' ? c : {};
   return {
     id: keepId && typeof c.id === 'string' && /^[a-z0-9]{4,40}$/.test(c.id) ? c.id : newId(),
     name: String(c.name || 'Someone').replace(/[\u0000-\u001f<>~]/g, ' ').trim().slice(0, 18) || 'Someone',
+    group: cleanGroup(c.group),
     me: !!c.me, look: cleanLook(c.look), prompt: String(c.prompt || '').slice(0, 1200), lines: cleanLines(c.lines),
   };
 }
+// Fourteen to a group, since that is a full game; eight groups; and one "me" in each.
+export const GROUP_SIZE = 14, MAX_GROUPS = 8;
 export function cleanCast(list, keepIds) {
-  const out = (Array.isArray(list) ? list : []).slice(0, 14).map(c => cleanCharacter(c, keepIds));
-  let seen = false; for (const c of out) { if (c.me && seen) c.me = false; if (c.me) seen = true; }
+  const out = [], n = new Map(), me = new Set(), ids = new Set();
+  for (const raw of (Array.isArray(list) ? list : []).slice(0, 400)) {
+    const c = cleanCharacter(raw, keepIds);
+    if (!n.has(c.group) && n.size >= MAX_GROUPS) continue;
+    if ((n.get(c.group) || 0) >= GROUP_SIZE) continue;
+    if (ids.has(c.id)) c.id = newId();
+    if (c.me && me.has(c.group)) c.me = false;
+    if (c.me) me.add(c.group);
+    n.set(c.group, (n.get(c.group) || 0) + 1); ids.add(c.id); out.push(c);
+  }
   return out;
+}
+// The groups in a cast, in the order they first appear, "My cast" first.
+export const groupsOf = cast => { const g = ['']; for (const c of cast) if (!g.includes(c.group)) g.push(c.group); return g; };
+export const groupLabel = g => g || 'My cast';
+export const inGroup = (cast, g) => cast.filter(c => c.group === g);
+
+// ---- casts that come with the game ----------------------------------------------------------
+export const TEAM_NAMES = TEAMS.map(t => t.name);
+// Put a built-in cast's people back, leaving alone any who are still there (and whatever was changed about them).
+export function restoreTeam(cast, name) {
+  const t = TEAMS.find(x => x.name === name); if (!t) return cast;
+  const add = t.members.filter(m => !cast.some(c => c.id === m.id)).map(m => Object.assign({}, m, { group: t.name }));
+  return cleanCast(cast.concat(add), true);
+}
+// The first time a built-in cast is seen it is added; after that it is the owner's to edit or remove.
+const SEEDED = 'vt-cast-teams';
+export function seedTeams(cast) {
+  let done = []; try { done = JSON.parse(localStorage.getItem(SEEDED) || '[]'); } catch { /* none yet */ }
+  if (!Array.isArray(done)) done = [];
+  for (const t of TEAMS) if (!done.includes(t.name)) { cast = restoreTeam(cast, t.name); done.push(t.name); }
+  try { localStorage.setItem(SEEDED, JSON.stringify(done)); } catch { /* it will be added again next visit, which does no harm */ }
+  return cast;
 }
 // What another screen needs to draw and voice a character: no id, no prompt, and a picture only if it is small.
 export const publicCharacter = c => (c ? { name: c.name, look: Object.assign({}, c.look, { logo: Object.assign({}, c.look.logo, { img: c.look.logo.img.length < 16000 ? c.look.logo.img : '' }) }), lines: c.lines } : null);
 
 const KEY = 'vt-cast-v1';
-export function loadCast() { try { return cleanCast(JSON.parse(localStorage.getItem(KEY) || '[]'), true); } catch { return []; } }
+export function loadCast() { let c = []; try { c = cleanCast(JSON.parse(localStorage.getItem(KEY) || '[]'), true); } catch { c = []; } return seedTeams(c); }
 export function saveCast(cast) { try { localStorage.setItem(KEY, JSON.stringify(cast)); return true; } catch { return false; } }
 
 // A cast as a line of text to paste somewhere else (looks, names, prompts and lines; not the recordings).
 const b64 = { enc: s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec: s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))) };
-export const encodeCast = cast => 'VTC1~' + b64.enc(JSON.stringify(cast.map(c => ({ name: c.name, me: c.me, look: c.look, prompt: c.prompt, lines: c.lines }))));
+export const encodeCast = cast => 'VTC1~' + b64.enc(JSON.stringify(cast.map(c => ({ name: c.name, group: c.group, me: c.me, look: c.look, prompt: c.prompt, lines: c.lines }))));
 export function decodeCast(code) {
   const s = String(code).trim();
   if (!s.startsWith('VTC1~')) throw new Error('That is not a cast code. They start with VTC1~');

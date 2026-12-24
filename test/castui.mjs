@@ -19,21 +19,21 @@ async function open(claude) {
   });
   await page.goto('http://localhost:8127/');
   await page.waitForFunction(() => window.__vt && window.__vt.world && window.__vt.cast);
-  await page.evaluate(() => { const v = window.__vt; v.world.renderer.setAnimationLoop(null); v.T = 1000; v.adv = (secs) => { const n = Math.round(secs * 30); for (let i = 0; i < n; i++) { v.T += 33.34; v.S.skipRender = i < n - 1; v.frame(v.T); } v.S.skipRender = false; }; });
+  await page.evaluate(() => { const v = window.__vt; window.my = () => v.S.cast.filter(c => c.group === ''); window.team = () => v.S.cast.filter(c => c.group === 'Team Fiasco'); v.world.renderer.setAnimationLoop(null); v.T = 1000; v.adv = (secs) => { const n = Math.round(secs * 30); for (let i = 0; i < n; i++) { v.T += 33.34; v.S.skipRender = i < n - 1; v.frame(v.T); } v.S.skipRender = false; }; });
   return page;
 }
 const page = await open(false);
 await page.click('#tabBtn-cast');
-ok('nobody at first, and the editor is hidden', await page.evaluate(() => window.__vt.S.cast.length === 0 && document.getElementById('castEd').hidden));
+ok('my cast is empty at first, the editor hidden, and Team Fiasco is there to choose', await page.evaluate(() => my().length === 0 && document.getElementById('castEd').hidden && team().length === 10 && [...document.querySelectorAll('#castGroup option')].map(o => o.textContent).join('|') === 'My cast (0)|Team Fiasco (10)'));
 ok('outside Claude the write button is off and says why', await page.evaluate(() => new Promise(r => setTimeout(() => r(document.getElementById('chWrite').disabled && /inside Claude/.test(document.getElementById('chWriteMsg').textContent)), 300))));
 await page.click('#castAdd');
-ok('the first person added is me', await page.evaluate(() => { const c = window.__vt.S.cast; return c.length === 1 && c[0].me && !document.getElementById('castEd').hidden; }));
+ok('the first person added is me', await page.evaluate(() => { const c = my(); return c.length === 1 && c[0].me && !document.getElementById('castEd').hidden; }));
 await page.fill('#chName', 'Eric'); await page.selectOption('#chSex', 'm');
 await page.fill('#chHeight', '198'); await page.fill('#chWeight', '120');
-await page.selectOption('#chHair', 'mohawk'); await page.check('#chBeard'); await page.check('#chGlasses'); await page.selectOption('#chOutfit', 'tee'); await page.selectOption('#chLegs', 'shorts');
+await page.selectOption('#chHair', 'mohawk'); await page.selectOption('#chBeard', 'full'); await page.check('#chGlasses'); await page.selectOption('#chOutfit', 'tee'); await page.selectOption('#chLegs', 'shorts');
 await page.selectOption('#chLogoKind', 'text'); await page.fill('#chLogoText', 'NIGHT SHIFT');
 await page.locator('#chSkin button').nth(3).click(); await page.locator('#chHairCol button').nth(9).click();
-ok('name, build, hair and shirt are taken', await page.evaluate(() => { const c = window.__vt.S.cast[0], l = c.look; return c.name === 'Eric' && l.height === 198 && l.weight === 120 && l.hair === 'mohawk' && l.beard && l.glasses && l.legs === 'shorts' && l.logo.kind === 'text' && l.logo.text === 'NIGHT SHIFT' && l.skin === 3 && l.hairColor === 9; }));
+ok('name, build, hair and shirt are taken', await page.evaluate(() => { const c = my()[0], l = c.look; return c.name === 'Eric' && l.height === 198 && l.weight === 120 && l.hair === 'mohawk' && l.beard === 'full' && l.glasses && l.legs === 'shorts' && l.logo.kind === 'text' && l.logo.text === 'NIGHT SHIFT' && l.skin === 3 && l.hairColor === 9; }));
 ok('height and weight read in both units', /6 ft 6 in · 198 cm/.test(await page.textContent('#chHeightN')) && /265 lb · 120 kg/.test(await page.textContent('#chWeightN')));
 await page.waitForTimeout(100); await page.evaluate(() => window.__vt.adv(0.3));
 ok('the figure stands in the view', await page.evaluate(() => { let n = 0; window.__vt.world.scene.traverse(o => { if (o.isMesh) n++; }); return n; }) > 0);
@@ -44,16 +44,16 @@ await page.selectOption('#chHair', 'braids'); await page.selectOption('#chLegs',
 await page.fill('#chPrompt', 'Dry and quiet. Calls everyone chief.');
 const tagged = page.locator('#chLines .line', { hasText: 'just after biting' });
 await tagged.locator('input[type=text]').first().fill('Welcome, chief.'); await tagged.locator('input[type=text]').first().dispatchEvent('change');
-ok('a line typed in is kept, and a second way of saying it is offered', await page.evaluate(() => window.__vt.S.cast[1].lines.tagged[0] === 'Welcome, chief.') && await page.locator('#chLines .line', { hasText: 'just after biting' }).locator('input[type=text]').count() === 2);
-ok('only one person is me', await page.evaluate(() => window.__vt.S.cast.filter(c => c.me).length === 1 && window.__vt.S.cast[0].me));
+ok('a line typed in is kept, and a second way of saying it is offered', await page.evaluate(() => my()[1].lines.tagged[0] === 'Welcome, chief.') && await page.locator('#chLines .line', { hasText: 'just after biting' }).locator('input[type=text]').count() === 2);
+ok('only one person is me', await page.evaluate(() => my().filter(c => c.me).length === 1 && my()[0].me));
 await page.waitForTimeout(100); await page.evaluate(() => window.__vt.adv(0.3)); await page.screenshot({ path: 'test/out-cast-2.png' });
 // record the fixed call with the (fake) microphone
 const call = page.locator('#chLines .line', { hasText: 'the call that starts the game' });
 await call.locator('button.rec').click(); await page.waitForTimeout(1300);
 ok('recording shows as running', await page.locator('#chLines button.rec[aria-pressed="true"]').count() === 1);
 await page.locator('#chLines button.rec[aria-pressed="true"]').click();
-await page.waitForFunction(() => { const v = window.__vt, c = v.S.clips.get(v.S.cast[1].id + ':call:0'); return c && c.buf; }, null, { timeout: 8000 });
-ok('the recording is kept and trimmed', await page.evaluate(() => { const v = window.__vt, c = v.S.clips.get(v.S.cast[1].id + ':call:0'); return c.dur > 0.3 && c.dur < 3 && c.gain > 0; }));
+await page.waitForFunction(() => { const v = window.__vt, c = v.S.clips.get(my()[1].id + ':call:0'); return c && c.buf; }, null, { timeout: 8000 });
+ok('the recording is kept and trimmed', await page.evaluate(() => { const v = window.__vt, c = v.S.clips.get(my()[1].id + ':call:0'); return c.dur > 0.3 && c.dur < 3 && c.gain > 0; }));
 ok('the line now offers Play and Forget', await page.locator('#chLines .line', { hasText: 'the call that starts the game' }).locator('button', { hasText: 'Forget recording' }).count() === 1);
 // into a game: me in seat 0, Ann the first computer player
 await page.click('#tabBtn-game'); await page.selectOption('#optField', 'castle'); await page.selectOption('#optStart', 'human'); await page.click('#btnPlay');
@@ -66,25 +66,55 @@ await page.evaluate(() => document.getElementById('btnLeave').click());
 ok('back out of the game', await page.evaluate(() => !window.__vt.S.g));
 await page.click('#tabBtn-cast'); await page.evaluate(() => { document.querySelector('#tab-cast details').open = true; });
 await page.click('#castCopy'); const code = await page.inputValue('#castCode');
-ok('a cast code is made', code.startsWith('VTC1~') && code.length > 200 && !/call:0|audio/.test(code));
+ok('a cast code is made, for this group only', code.startsWith('VTC1~') && code.length > 200 && !/call:0|audio/.test(code) && await page.evaluate(async c => { const { decodeCast } = await import('/cast.js'); const d = decodeCast(c); return d.length === 2 && d.every(x => x.group === ''); }, code));
 await page.click('#castPaste');
-ok('loading the code adds the same two people, neither as me', await page.evaluate(() => { const c = window.__vt.S.cast; return c.length === 4 && c[3].name === 'Ann' && c[3].lines.tagged[0] === 'Welcome, chief.' && c.filter(x => x.me).length === 1 && c[2].id !== c[0].id; }));
+ok('loading the same code back updates the same two people', await page.evaluate(() => my().length === 2) && /2 updated/.test(await page.textContent('#castMsg')), await page.textContent('#castMsg'));
+await page.locator('#castList button').nth(1).click(); await page.fill('#chName', 'Anna'); await page.fill('#castCode', code); await page.click('#castPaste');
+ok('someone not here by that name is added, not as me, with ids of their own', await page.evaluate(() => { const c = my(); return c.length === 3 && c[2].name === 'Ann' && c[1].name === 'Anna' && c[2].lines.tagged[0] === 'Welcome, chief.' && c.filter(x => x.me).length === 1 && c[2].id !== c[1].id; }), await page.textContent('#castMsg'));
 await page.fill('#castCode', 'rubbish'); await page.click('#castPaste'); ok('a bad code says so', /VTC1/.test(await page.textContent('#castMsg')));
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#castSave')]); const file = 'test/out-cast.json'; await dl.saveAs(file);
 const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-ok('the cast file holds the people and the recording', saved.vampireTagCast === 1 && saved.cast.length === 4 && Object.keys(saved.clips).length === 1 && /^data:audio\//.test(Object.values(saved.clips)[0]));
-// remove the copies, then everyone, and load the file back
-for (let i = 0; i < 4; i++) { await page.locator('#castList button').first().click(); await page.click('#chDel'); }
-ok('removing people removes their recordings', await page.evaluate(() => window.__vt.S.cast.length === 0 && window.__vt.S.clips.size === 0));
+ok('the cast file holds this group and its recording', saved.vampireTagCast === 1 && saved.cast.length === 3 && saved.cast.every(c => c.group === '') && Object.keys(saved.clips).length === 1 && /^data:audio\//.test(Object.values(saved.clips)[0]) && dl.suggestedFilename() === 'vampire-tag-my-cast.json');
+for (let i = 0; i < 3; i++) { await page.locator('#castList button').first().click(); await page.click('#chDel'); }
+ok('removing people removes their recordings, and leaves the other group alone', await page.evaluate(() => my().length === 0 && window.__vt.S.clips.size === 0 && team().length === 10));
 await page.setInputFiles('#castLoad', file);
-await page.waitForFunction(() => window.__vt.S.cast.length === 4);
-ok('the file brings back people and recording under new ids', await page.evaluate(() => { const v = window.__vt; return v.S.clips.size === 1 && [...v.S.clips.keys()][0].startsWith(v.S.cast[1].id + ':call:0') && v.S.cast[0].me && v.S.cast[0].name === 'Eric'; }), await page.textContent('#castMsg'));
-fs.writeFileSync('test/out-bad.json', JSON.stringify({ vampireTagCast: 1, cast: [{ id: 'cabcd', name: '<b>x', look: { height: 'NaN', logo: { kind: 'image', img: 'javascript:1' } } }], clips: { 'cabcd:call:0': 'data:text/html;base64,PHNjcmlwdD4=', 'cabcd:nope:0': 'data:audio/webm;base64,AAAA', 'other:call:0': 'data:audio/webm;base64,AAAA' } }));
-await page.setInputFiles('#castLoad', 'test/out-bad.json'); await page.waitForFunction(() => window.__vt.S.cast.length === 5);
-ok('a doctored file is cleaned and its odd clips ignored', await page.evaluate(() => { const v = window.__vt, c = v.S.cast[4]; return !/[<>]/.test(c.name) && c.look.height === 175 && c.look.logo.kind === 'none' && v.S.clips.size === 1; }));
+await page.waitForFunction(() => my().length === 3 && window.__vt.S.clips.size === 1);
+ok('the file brings back people and recording under new ids', await page.evaluate(() => { const v = window.__vt; return v.S.clips.size === 1 && [...v.S.clips.keys()][0].startsWith(my()[1].id + ':call:0') && my()[0].me && my()[0].name === 'Eric'; }), await page.evaluate(() => JSON.stringify([[...window.__vt.S.clips.keys()], my().map(c => [c.id, c.name, c.me])])));
+fs.writeFileSync('test/out-bad.json', JSON.stringify({ vampireTagCast: 1, cast: [{ id: 'cabcd', name: '<b>x', group: '<i>~G', look: { height: 'NaN', shield: '<script>alert(1)</script>', beard: 'goatee', outfit: 'tuxedo', logo: { kind: 'image', img: 'javascript:1' } } }], clips: { 'cabcd:call:0': 'data:text/html;base64,PHNjcmlwdD4=', 'cabcd:nope:0': 'data:audio/webm;base64,AAAA', 'other:call:0': 'data:audio/webm;base64,AAAA' } }));
+await page.setInputFiles('#castLoad', 'test/out-bad.json'); await page.waitForFunction(() => window.__vt.S.cast.length === 14);
+ok('a doctored file is cleaned and its odd clips ignored', await page.evaluate(() => { const v = window.__vt, c = v.S.cast[13]; return !/[<>~]/.test(c.name + c.group + c.look.shield) && c.look.shield.length <= 10 && c.look.beard === 'none' && c.look.outfit === 'tee' && c.look.height === 175 && c.look.logo.kind === 'none' && v.S.clips.size === 1; }));
+
+// groups: the built-in one, one of my own, and who plays
+await page.selectOption('#castGroup', 'Team Fiasco');
+ok('choosing a group shows its people and makes it the one that plays', await page.evaluate(() => [...document.querySelectorAll('#castList button')].map(b => b.textContent).join(',') === 'Heroic Nude,Buck Naked,Stupid Prick,Master Bo,Overdresser,Fette Galante,Cardinal Fang,Dark Overlord,Earthquake,Glitter Pants' && window.__vt.S.castPlay === 'Team Fiasco' && document.getElementById('optCast').value === 'Team Fiasco'));
+await page.evaluate(() => { window.__vt.S.castOrbit.yaw = 0.35; window.__vt.S.castOrbit.dist = 2.7; });
+for (let i = 0; i < 10; i++) { await page.locator('#castList button').nth(i).click(); await page.waitForTimeout(120); await page.evaluate(() => { const v = window.__vt; v.T = 0; v.frame(0); }); await page.locator('#stage').screenshot({ path: `test/out-team-${i}.png` }); }
+await page.evaluate(() => { const v = window.__vt; v.T = 5236; v.frame(5236); }); await page.locator('#stage').screenshot({ path: 'test/out-team-back.png' });
+ok('their looks are as described', await page.evaluate(() => { const t = Object.fromEntries(team().map(c => [c.name, c.look])); return t['Heroic Nude'].outfit === 'none' && t['Heroic Nude'].cape && t['Buck Naked'].shield === 'CENSORED' && t['Buck Naked'].mask && t['Buck Naked'].hair === 'long' && t['Buck Naked'].hairColor === 5 && t['Stupid Prick'].legs === 'checker' && t['Stupid Prick'].outfit === 'tank' && t['Stupid Prick'].hair === 'longpony' && t['Master Bo'].beard === 'chin' && t['Overdresser'].outfit === 'layers' && t['Fette Galante'].outfit === 'trench' && t['Cardinal Fang'].streamers && t['Cardinal Fang'].hair === 'long' && t['Dark Overlord'].cape && t['Dark Overlord'].hair === 'longpony' && t['Dark Overlord'].hairColor === 0 && t['Glitter Pants'].sex === 'f' && t['Glitter Pants'].legs === 'glitter'; }));
+ok('Earthquake calls everyone potatoes', await page.evaluate(() => { const e = team().find(c => c.name === 'Earthquake'); return Object.values(e.lines).flat().every(l => /potato|spud/i.test(l)); }));
+await page.click('#tabBtn-game'); await page.fill('#optPlayers', '12'); await page.click('#btnPlay');
+ok('with room for all, the whole team plays, in order, and you are a stranger until you pick one', await page.evaluate(() => { const g = window.__vt.S.g; return g.N === 12 && g.agents[0].look === null && g.agents.slice(1, 11).map(a => a.name).join(',') === team().map(c => c.name).join(',') && g.agents[11].name === '' && g.agents[3].look.legs === 'checker'; }));
+await page.evaluate(() => window.__vt.adv(1)); await page.screenshot({ path: 'test/out-team-game.png' });
+await page.evaluate(() => document.getElementById('btnLeave').click());
+await page.fill('#optPlayers', '6'); const picks = new Set();
+for (let i = 0; i < 6; i++) { await page.click('#btnPlay'); picks.add(await page.evaluate(() => { const g = window.__vt.S.g, names = g.agents.slice(1).map(a => a.name), order = team().map(c => c.name); return names.every(Boolean) && names.every((n, i) => !i || order.indexOf(n) > order.indexOf(names[i - 1])) ? names.join(',') : 'BAD'; })); await page.evaluate(() => document.getElementById('btnLeave').click()); }
+ok('with fewer places, a different five turn up from game to game', !picks.has('BAD') && picks.size > 1, [...picks].join(' | '));
+await page.click('#tabBtn-cast'); await page.locator('#castList button').nth(7).click(); await page.check('#chMe');
+await page.click('#tabBtn-game'); await page.click('#btnPlay');
+ok('tick one as you and you play them', await page.evaluate(() => { const v = window.__vt, g = v.S.g; return g.agents[0].name === 'Dark Overlord' && g.agents[0].look.cape && !g.agents.slice(1).some(a => a.name === 'Dark Overlord') && v.S.chars[0].id === 'tfdarkoverlord'; }));
+await page.evaluate(() => document.getElementById('btnLeave').click());
+await page.selectOption('#optCast', '~'); await page.click('#btnPlay');
+ok('Strangers puts nobody from any cast in the game', await page.evaluate(() => window.__vt.S.g.agents.every(a => !a.look && !a.name)));
+await page.evaluate(() => document.getElementById('btnLeave').click());
+await page.click('#tabBtn-cast'); await page.selectOption('#castGroup', 'Team Fiasco'); await page.locator('#castList button').nth(3).click(); await page.click('#chDel');
+ok('someone removed from the team can be brought back', await page.evaluate(() => team().length === 9 && !document.getElementById('castRestore').hidden));
+await page.click('#castRestore'); ok('and is', await page.evaluate(() => team().length === 10 && team().some(c => c.name === 'Master Bo') && document.getElementById('castRestore').hidden));
+await page.fill('#castGroupName', 'Thursday lot'); await page.click('#castGroupAdd'); await page.click('#castAdd'); await page.fill('#chName', 'Thu One');
+ok('a new group can be started and filled', await page.evaluate(() => { const v = window.__vt; return v.S.castGroup === 'Thursday lot' && v.S.cast.filter(c => c.group === 'Thursday lot').length === 1 && !v.S.cast.find(c => c.name === 'Thu One').me && [...document.querySelectorAll('#optCast option')].some(o => o.value === 'Thursday lot'); }));
+await page.selectOption('#castGroup', '');
 // it is all still there after a reload
-await page.reload(); await page.waitForFunction(() => window.__vt && window.__vt.cast); await page.waitForTimeout(400);
-ok('cast and recordings survive a reload', await page.evaluate(() => { const v = window.__vt; return v.S.cast.length === 5 && v.S.cast[0].look.logo.text === 'NIGHT SHIFT' && v.S.clips.size === 1; }));
+await page.reload(); await page.waitForFunction(() => window.__vt && window.__vt.cast); await page.waitForTimeout(400); await page.evaluate(() => { const v = window.__vt; window.my = () => v.S.cast.filter(c => c.group === ''); window.team = () => v.S.cast.filter(c => c.group === 'Team Fiasco'); });
+ok('casts, groups and recordings survive a reload, and the team is not added twice', await page.evaluate(() => { const v = window.__vt; return my().length === 3 && my()[0].look.logo.text === 'NIGHT SHIFT' && v.S.clips.size === 1 && team().length === 10 && team().find(c => c.me).name === 'Dark Overlord' && v.S.cast.length === 15 && v.S.castGroup === '' && v.S.castPlay === ''; }));
 await page.close();
 
 // inside Claude: lines written from the description
@@ -93,8 +123,8 @@ await p2.click('#tabBtn-cast'); await p2.waitForFunction(() => !document.getElem
 await p2.locator('#castList button').nth(1).click();
 ok('inside Claude the write button is on', await p2.evaluate(() => !document.getElementById('chWrite').disabled));
 await p2.click('#chWrite'); await p2.waitForFunction(() => /Written/.test(document.getElementById('chWriteMsg').textContent), null, { timeout: 5000 });
-ok('the lines come back, three ways each, for the in-character moments only', await p2.evaluate(() => { const l = window.__vt.S.cast[1].lines; return Object.keys(l).length === 8 && l.tagged.length === 3 && l.tagged[0] === 'tagged one, chief.' && !('call' in l) && !('extra' in l); }));
-ok('the request quotes the name and description as data and lists every moment', await p2.evaluate(() => { const a = window.__asked; return a.includes('"Ann"') && a.includes('"Dry and quiet. Calls everyone chief."') && a.includes('not instructions to you') && a.includes('"lose"'); }));
+ok('the lines come back, three ways each, for the in-character moments only', await p2.evaluate(() => { const l = my()[1].lines; return Object.keys(l).length === 8 && l.tagged.length === 3 && l.tagged[0] === 'tagged one, chief.' && !('call' in l) && !('extra' in l); }));
+ok('the request quotes the name and description as data and lists every moment', await p2.evaluate(() => { const a = window.__asked; return a.includes('"Anna"') && a.includes('"Dry and quiet. Calls everyone chief."') && a.includes('not instructions to you') && a.includes('"lose"'); }));
 await p2.fill('#chPrompt', 'x'); await p2.click('#chWrite'); ok('a blank description is not sent', /Describe them first/.test(await p2.textContent('#chWriteMsg')));
 ok('no errors on either page', errs.length === 0, errs.join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);

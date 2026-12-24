@@ -1,7 +1,7 @@
 // Vampire tag: the Cast tab. Editing people, recording their lines, asking Claude to write lines
 // from a description, and moving a cast between copies of the game.
-import { SKIN, HAIRCOL, HAIRCOL_NAMES, HAIR, OUTFITS, LEGS, EMBLEMS, LINES, LINE, MAX_VARIANTS, MAX_LINE,
-  newCharacter, cleanCharacter, cleanCast, cleanLines, cleanLook, loadCast, saveCast, encodeCast, decodeCast,
+import { SKIN, HAIRCOL, HAIRCOL_NAMES, HAIR, OUTFITS, LEGS, BEARDS, EMBLEMS, LINES, LINE, MAX_VARIANTS, MAX_LINE, GROUP_SIZE, MAX_GROUPS, TEAM_NAMES,
+  newCharacter, cleanCharacter, cleanCast, cleanLines, cleanLook, loadCast, saveCast, encodeCast, decodeCast, groupsOf, groupLabel, inGroup, restoreTeam,
   clipKey, putClip, delClip, allClips, feet, pounds, shrinkImage, variants, lookFor } from './cast.js';
 
 const $ = id => document.getElementById(id);
@@ -11,10 +11,16 @@ const hex = n => '#' + n.toString(16).padStart(6, '0');
 // ctx: { S, world, audio, speech, modelAt() }  -- S.cast, S.clips and S.castSel live on the page's state
 export function initCast(ctx) {
   const { S, world, audio, speech } = ctx;
-  S.cast = loadCast(); S.clips = new Map(); S.castSel = S.cast[0] ? S.cast[0].id : null;
+  S.cast = loadCast(); S.clips = new Map();
+  // castGroup is the group being edited; castPlay is the one that plays ('~' for nobody: strangers all round)
+  const kept = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep2 = (k, v) => { try { localStorage.setItem(k, v); } catch { /* until the page closes, then */ } };
+  S.castGroup = kept('vt-cast-group') || ''; S.castPlay = kept('vt-cast-play'); if (S.castPlay === null) S.castPlay = S.castGroup;
+  const mine = () => inGroup(S.cast, S.castGroup);
+  const groups = () => { const g = groupsOf(S.cast); if (!g.includes(S.castGroup)) g.push(S.castGroup); return g; };
+  S.castSel = mine()[0] ? mine()[0].id : null;
   let rec = null, micOff = false, sampler = undefined, saver = undefined, redraw = 0;
   const msg = (t, bad) => { const m = $('castMsg'); m.textContent = t; m.style.color = bad ? '#ff8d84' : ''; };
-  const sel = () => S.cast.find(c => c.id === S.castSel) || null;
+  const sel = () => S.cast.find(c => c.id === S.castSel && c.group === S.castGroup) || null;
   const save = () => { if (!saveCast(S.cast)) msg('This browser would not keep the cast. It will last until the page is closed; save a cast file to keep it.', true); };
 
   // ---- recordings -------------------------------------------------------------------------
@@ -62,17 +68,28 @@ export function initCast(ctx) {
   // ---- the list and the editor ------------------------------------------------------------
   function drawList() {
     const box = $('castList'); box.textContent = '';
-    let npc = 0;
-    for (const c of S.cast) {
-      const b = el('button', { type: 'button', role: 'tab', ariaSelected: String(c.id === S.castSel) }, [c.name, el('small', { text: c.me ? 'you' : 'player ' + (++npc + 1) })]);
+    for (const c of mine()) {
+      const b = el('button', { type: 'button', role: 'tab', ariaSelected: String(c.id === S.castSel) }, c.me ? [c.name, el('small', { text: 'you' })] : [c.name]);
       b.addEventListener('click', () => { S.castSel = c.id; drawAll(); });
       box.append(b);
     }
-    if (!S.cast.length) box.append(el('span', { cls: 'fine', text: 'Nobody yet. Everyone in the game is a stranger.' }));
+    if (!mine().length) box.append(el('span', { cls: 'fine', text: 'Nobody in this group yet. With it chosen, everyone in the game is a stranger.' }));
   }
+  // The two group pickers: this tab's, and "Who is playing" on the Game tab.
+  function drawGroups() {
+    const gs = groups(), count = g => inGroup(S.cast, g).length;
+    const a = $('castGroup'); a.textContent = ''; for (const g of gs) a.append(el('option', { value: g, text: `${groupLabel(g)} (${count(g)})` })); a.value = S.castGroup;
+    const b = $('optCast'); b.textContent = ''; b.append(el('option', { value: '~', text: 'Strangers' })); for (const g of gs) if (count(g)) b.append(el('option', { value: g, text: `${groupLabel(g)} (${count(g)})` }));
+    const play = S.castPlay !== '~' && count(S.castPlay) ? S.castPlay : '~'; b.value = play;      // an empty group plays as strangers, until someone is in it
+    const n = play === '~' ? 0 : count(play), me = S.castPlay !== '~' && inGroup(S.cast, S.castPlay).some(c => c.me);
+    $('optCastNote').textContent = !n ? 'Everyone is a stranger, made up from their number. Groups are made on the Cast tab.' : me ? 'You play the one marked as you; the others are played by the computer.' : 'Nobody in this group is marked as you, so you play a stranger. Tick one on the Cast tab.';
+    $('castGroupNote').textContent = S.castPlay === S.castGroup ? 'This group plays.' : '';
+    const team = TEAM_NAMES.includes(S.castGroup); $('castRestore').hidden = !team || restoreTeam(S.cast, S.castGroup).length === S.cast.length;
+  }
+  function setGroup(g, play = true) { S.castGroup = g; keep2('vt-cast-group', g); if (play) { S.castPlay = g; keep2('vt-cast-play', g); } S.castSel = mine()[0] ? mine()[0].id : null; drawAll(); }
   function showModel() {
     const c = sel(); cancelAnimationFrame(redraw);
-    redraw = requestAnimationFrame(() => { if (S.tab === 'cast' && S.mode === 'preview' && c) world.setModel(c.look, 1 + S.cast.indexOf(c), ctx.modelAt()); else world.setModel(null); });
+    redraw = requestAnimationFrame(() => { if (S.tab === 'cast' && S.mode === 'preview' && c) world.setModel(c.look, 1 + mine().indexOf(c), ctx.modelAt()); else world.setModel(null); });
   }
   const swatches = (box, list, names, get, set) => {
     box.textContent = '';
@@ -87,10 +104,10 @@ export function initCast(ctx) {
     $('chWeight').value = L.weight; $('chWeightN').textContent = `${pounds(L.weight)} · ${L.weight} kg`;
     swatches($('chSkin'), SKIN, null, () => L.skin, i => { L.skin = i; });
     swatches($('chHairCol'), HAIRCOL, HAIRCOL_NAMES, () => L.hairColor, i => { L.hairColor = i; });
-    $('chHair').value = L.hair; $('chBeard').checked = L.beard; $('chGlasses').checked = L.glasses; $('chOutfit').value = L.outfit; $('chLegs').value = L.legs;
+    $('chHair').value = L.hair; $('chBeard').value = L.beard; $('chGlasses').checked = L.glasses; $('chCape').checked = L.cape; $('chMask').checked = L.mask; $('chStreamers').checked = L.streamers; $('chShield').value = L.shield; $('chOutfit').value = L.outfit; $('chLegs').value = L.legs;
     $('chLogoKind').value = L.logo.kind; $('chEmblem').value = L.logo.emblem; $('chLogoText').value = L.logo.text;
     $('chEmblemRow').hidden = L.logo.kind !== 'emblem'; $('chLogoTextRow').hidden = L.logo.kind !== 'text'; $('chLogoImgRow').hidden = L.logo.kind !== 'image';
-    $('chLogoNote').textContent = L.outfit === 'jacket' && L.logo.kind !== 'none' ? 'A jacket covers it. Pick another top to show it off.' : '';
+    $('chLogoNote').textContent = ['jacket', 'trench', 'layers', 'none'].includes(L.outfit) && L.logo.kind !== 'none' ? 'Nothing to show it on with that top. Pick a shirt.' : '';
     $('chPrompt').value = c.prompt;
     drawLines(); showModel();
   }
@@ -130,19 +147,23 @@ export function initCast(ctx) {
       box.append(wrap);
     }
   }
-  function drawAll() { drawList(); drawEditor(); }
+  function drawAll() { drawGroups(); drawList(); drawEditor(); }
 
   // ---- wiring ----------------------------------------------------------------------------
   const fill = (id, list) => { for (const [v, t] of list) $(id).append(el('option', { value: v, text: t })); };
-  fill('chHair', HAIR); fill('chOutfit', OUTFITS); fill('chLegs', LEGS); fill('chEmblem', EMBLEMS);
+  fill('chHair', HAIR); fill('chOutfit', OUTFITS); fill('chLegs', LEGS); fill('chEmblem', EMBLEMS); fill('chBeard', BEARDS);
   const on = (id, evn, fn) => $(id).addEventListener(evn, () => { const c = sel(); if (c) fn(c, $(id)); });
   on('chName', 'input', (c, e) => { c.name = cleanCharacter({ name: e.value }).name; changed(true); drawList(); });
-  on('chMe', 'change', (c, e) => { for (const o of S.cast) o.me = false; c.me = e.checked; changed(true); drawList(); });
+  on('chMe', 'change', (c, e) => { for (const o of mine()) o.me = false; c.me = e.checked; changed(true); drawGroups(); drawList(); });
   on('chSex', 'change', (c, e) => { c.look.sex = e.value; changed(); });
   on('chHeight', 'input', (c, e) => { c.look.height = +e.value; $('chHeightN').textContent = `${feet(c.look.height)} · ${c.look.height} cm`; changed(); });
   on('chWeight', 'input', (c, e) => { c.look.weight = +e.value; $('chWeightN').textContent = `${pounds(c.look.weight)} · ${c.look.weight} kg`; changed(); });
   on('chHair', 'change', (c, e) => { c.look.hair = e.value; changed(); });
-  on('chBeard', 'change', (c, e) => { c.look.beard = e.checked; changed(); });
+  on('chBeard', 'change', (c, e) => { c.look.beard = e.value; changed(); });
+  on('chCape', 'change', (c, e) => { c.look.cape = e.checked; changed(); });
+  on('chMask', 'change', (c, e) => { c.look.mask = e.checked; changed(); });
+  on('chStreamers', 'change', (c, e) => { c.look.streamers = e.checked; changed(); });
+  on('chShield', 'input', (c, e) => { c.look.shield = cleanLook({ shield: e.value }).shield; changed(); });
   on('chGlasses', 'change', (c, e) => { c.look.glasses = e.checked; changed(); });
   on('chOutfit', 'change', (c, e) => { c.look.outfit = e.value; changed(); drawEditor(); });
   on('chLegs', 'change', (c, e) => { c.look.legs = e.value; changed(); });
@@ -152,16 +173,26 @@ export function initCast(ctx) {
   on('chLogoImg', 'change', async (c, e) => { try { c.look.logo.img = await shrinkImage(e.files && e.files[0]); c.look.logo.kind = 'image'; msg(''); changed(); } catch (err) { msg(err.message, true); } });
   on('chPrompt', 'input', (c, e) => { c.prompt = e.value.slice(0, 1200); changed(true); });
   $('castAdd').addEventListener('click', () => {
-    if (S.cast.length >= 14) { msg('Fourteen is a full game.', true); return; }
-    const c = newCharacter(S.cast.length ? 'Player ' + (S.cast.length + 1) : 'Me', Object.assign(lookFor(3 + S.cast.length * 7 + ((Math.random() * 90) | 0)), { logo: { kind: 'none', emblem: 'moon', text: '', img: '' } }));
-    if (!S.cast.length) c.me = true;
+    const n = mine().length;
+    if (n >= GROUP_SIZE) { msg('Fourteen is a full game. Start another group for more.', true); return; }
+    const c = newCharacter(n || S.castGroup ? 'Player ' + (n + 1) : 'Me', lookFor(3 + n * 7 + ((Math.random() * 90) | 0)), S.castGroup);
+    if (!n && !S.castGroup) c.me = true;
     S.cast.push(c); S.castSel = c.id; save(); drawAll(); $('chName').focus(); $('chName').select();
   });
-  $('chDup').addEventListener('click', () => { const c = sel(); if (!c || S.cast.length >= 14) return; const d = cleanCharacter(Object.assign({}, c, { me: false, name: (c.name + ' 2').slice(0, 18) }), false); S.cast.push(d); S.castSel = d.id; save(); drawAll(); });
+  $('castGroup').addEventListener('change', () => setGroup($('castGroup').value));
+  $('optCast').addEventListener('change', () => { const v = $('optCast').value; S.castPlay = v; keep2('vt-cast-play', v); if (v !== '~') setGroup(v); else drawGroups(); });
+  $('castGroupAdd').addEventListener('click', () => {
+    const name = cleanCharacter({ group: $('castGroupName').value }).group;
+    if (!name) { msg('Give the group a name first.', true); return; }
+    if (!groups().includes(name) && groups().length >= MAX_GROUPS) { msg('Eight groups is the limit. Empty one out first.', true); return; }
+    $('castGroupName').value = ''; msg(''); setGroup(name);
+  });
+  $('castRestore').addEventListener('click', () => { const before = S.cast.length; S.cast = restoreTeam(S.cast, S.castGroup); save(); S.castSel = S.castSel || (mine()[0] && mine()[0].id); drawAll(); msg(`${S.cast.length - before} back in ${S.castGroup}.`); });
+  $('chDup').addEventListener('click', () => { const c = sel(); if (!c) return; if (mine().length >= GROUP_SIZE) { msg('Fourteen is a full game. Start another group for more.', true); return; } const d = cleanCharacter(Object.assign({}, c, { me: false, name: (c.name + ' 2').slice(0, 18) }), false); S.cast.push(d); S.castSel = d.id; save(); drawAll(); });
   $('chDel').addEventListener('click', () => {
     const c = sel(); if (!c) return;
     for (const k of [...S.clips.keys()]) if (k.startsWith(c.id + ':')) { S.clips.delete(k); delClip(k).catch(() => {}); }
-    S.cast = S.cast.filter(o => o !== c); S.castSel = S.cast[0] ? S.cast[0].id : null; save(); drawAll(); msg(`${c.name} is gone, recordings and all.`);
+    S.cast = S.cast.filter(o => o !== c); S.castSel = mine()[0] ? mine()[0].id : null; save(); drawAll(); msg(`${c.name} is gone, recordings and all.`);
   });
 
   // ---- lines from a description, by Claude (only where the page runs inside Claude) -------------
@@ -202,20 +233,33 @@ Answer with JSON only: an object with exactly these keys (${todo.map(l => l.key)
   });
 
   // ---- moving a cast ---------------------------------------------------------------------
-  $('castCopy').addEventListener('click', async () => { const code = encodeCast(S.cast); $('castCode').value = code; try { await navigator.clipboard.writeText(code); msg('Cast code copied. It carries looks, names, descriptions and lines, not recordings.'); } catch { $('castCode').select(); msg('Here is the cast code: copy it from the box.'); } });
+  // People arriving from a code or a file: the same name in the same group is that person, updated (so their
+  // recordings stay with them); anyone else is new. Returns how many of each, and where each ended up.
+  function takeIn(list) {
+    let fresh = 0, updated = 0, left = 0; const ids = [];
+    for (const c of list) {
+      const old = S.cast.find(o => o.group === c.group && o.name.toLowerCase() === c.name.toLowerCase());
+      if (old) { old.look = c.look; old.prompt = c.prompt; old.lines = c.lines; updated++; ids.push(old.id); continue; }
+      if (inGroup(S.cast, c.group).some(o => o.me)) c.me = false;
+      const n = S.cast.length; S.cast = cleanCast(S.cast.concat([c]), true);
+      if (S.cast.length > n) { fresh++; ids.push(c.id); } else { left++; ids.push(null); }
+    }
+    return { fresh, updated, left, ids, said: [fresh ? `${fresh} added` : '', updated ? `${updated} updated` : '', left ? `${left} left out: a group holds fourteen, and there can be eight groups` : ''].filter(Boolean).join(', ') || 'Nobody in it' };
+  }
+  $('castCopy').addEventListener('click', async () => { const code = encodeCast(mine()); $('castCode').value = code; try { await navigator.clipboard.writeText(code); msg(`Cast code for ${groupLabel(S.castGroup)} copied. It carries looks, names, descriptions and lines, not recordings.`); } catch { $('castCode').select(); msg('Here is the cast code: copy it from the box.'); } });
   $('castPaste').addEventListener('click', () => {
-    try { const got = decodeCast($('castCode').value); const room = 14 - S.cast.length; if (!got.length) throw new Error('That code has nobody in it.'); const add = got.slice(0, room); for (const c of add) { if (S.cast.some(o => o.me)) c.me = false; S.cast.push(c); } S.castSel = add[0] ? add[0].id : S.castSel; save(); drawAll(); msg(add.length < got.length ? `Added ${add.length}; a game only holds fourteen.` : `Added ${add.length} from the code.`); }
+    try { const got = decodeCast($('castCode').value); if (!got.length) throw new Error('That code has nobody in it.'); const r = takeIn(got); save(); setGroup(got[0].group); msg(`${r.said}.`); }
     catch (e) { msg(e.message, true); }
   });
   const toDataURL = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   $('castSave').addEventListener('click', async () => {
-    const clips = {}; for (const [k, v] of S.clips) if (S.cast.some(c => k.startsWith(c.id + ':'))) clips[k] = await toDataURL(v.blob);
-    const data = JSON.stringify({ vampireTagCast: 1, cast: S.cast, clips }), filename = 'vampire-tag-cast.json';
+    const who = mine(), clips = {}; for (const [k, v] of S.clips) if (who.some(c => k.startsWith(c.id + ':'))) clips[k] = await toDataURL(v.blob);
+    const data = JSON.stringify({ vampireTagCast: 1, cast: who, clips }), filename = `vampire-tag-${(S.castGroup || 'my-cast').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
     if (saver === undefined) saver = await Promise.race([useCap('downloads'), new Promise(r => setTimeout(() => r(null), 10000))]);
     try {
       if (saver) await saver.save({ filename, data });
       else { const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: 'application/json' })), download: filename }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
-      msg(`Cast file saved: ${S.cast.length} ${S.cast.length === 1 ? 'person' : 'people'}, ${Object.keys(clips).length} recording${Object.keys(clips).length === 1 ? '' : 's'}.`);
+      msg(`Cast file saved: ${who.length} ${who.length === 1 ? 'person' : 'people'}, ${Object.keys(clips).length} recording${Object.keys(clips).length === 1 ? '' : 's'}.`);
     } catch { msg('The file was not saved.', true); }
   });
   $('castLoad').addEventListener('change', async () => {
@@ -223,16 +267,16 @@ Answer with JSON only: an object with exactly these keys (${todo.map(l => l.key)
     try {
       if (f.size > 40e6) throw new Error('That file is too big to be a cast.');
       const j = JSON.parse(await f.text()); if (!j || j.vampireTagCast !== 1 || !Array.isArray(j.cast)) throw new Error('That is not a cast file.');
-      let people = 0, sounds = 0;
-      for (const raw of j.cast.slice(0, 14 - S.cast.length)) {
-        const c = cleanCharacter(raw, false); if (S.cast.some(o => o.me)) c.me = false; S.cast.push(c); people++;
+      let sounds = 0; const raws = j.cast.slice(0, 120), r = takeIn(raws.map(x => cleanCharacter(x, false)));
+      for (let i = 0; i < raws.length; i++) {
+        const raw = raws[i], c = { id: r.ids[i] }; if (!c.id) continue;
         for (const [k, url] of Object.entries(j.clips || {})) {
           if (typeof raw.id !== 'string' || !k.startsWith(raw.id + ':') || typeof url !== 'string' || !/^data:audio\/[a-z0-9.+-]+(;[a-z0-9=.+-]+)*;base64,/i.test(url) || url.length > 5e6) continue;
           const rest = k.slice(raw.id.length + 1).split(':'); if (!LINE[rest[0]] || !/^[0-2]$/.test(rest[1])) continue;
           const blob = await (await fetch(url)).blob(), key = clipKey(c.id, rest[0], +rest[1]); S.clips.set(key, { blob }); putClip(key, blob).catch(() => {}); sounds++;
         }
       }
-      S.castSel = S.cast.length ? S.cast[S.cast.length - 1].id : null; save(); drawAll(); msg(`Loaded ${people} ${people === 1 ? 'person' : 'people'} and ${sounds} recording${sounds === 1 ? '' : 's'}.`);
+      save(); const first = S.cast.find(o => o.id === r.ids.find(Boolean)); if (first) setGroup(first.group); else drawAll(); msg(`${r.said}, with ${sounds} recording${sounds === 1 ? '' : 's'}.`);
     } catch (e) { msg(e.message || 'That file could not be read.', true); }
     $('castLoad').value = '';
   });

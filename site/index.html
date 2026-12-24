@@ -205,6 +205,7 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
     <h3>Tonight's game</h3>
     <div class="field-row"><label for="optField">Playground</label><select id="optField"></select><small id="optFieldNote"></small></div>
     <div class="field-row"><label for="optPlayers">Players, you included</label><span><input type="range" id="optPlayers" min="5" max="14" step="1" value="8"> <b id="optPlayersN">8</b></span><small id="weaponNote">Two stakes and one cross are thrown onto the field.</small></div>
+    <div class="field-row"><label for="optCast">Who is playing</label><select id="optCast"></select><small id="optCastNote"></small></div>
     <div class="field-row"><label for="optStart">Your card</label><select id="optStart"><option value="deal">Deal me one</option><option value="human">Start human</option><option value="vampire">Start as the vampire</option></select></div>
     <div class="field-row"><label for="optSkill">Computer players</label><select id="optSkill"><option value="easy">Easy going</option><option value="normal" selected>Evenly matched</option><option value="hard">Sharp</option></select></div>
     <div class="field-row"><label for="optConceal">Hidden identities</label><input type="checkbox" id="optConceal" checked><small>On: vampires look exactly like everyone else, and you find out when one reaches for you. Off is the easy game: everyone's eyes glow, red for vampires and blue for humans.</small></div>
@@ -339,7 +340,9 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
   </style>
   <section class="tab" id="tab-cast" role="tabpanel" aria-labelledby="tabBtn-cast" hidden>
     <h3>The cast</h3>
-    <p class="fine">Make the people who play. Tick one as you. The rest take the computer players' places, in the order shown; any places left over get strangers. How someone is built changes how they look, not how they play.</p>
+    <p class="fine">Make the people who play, in groups. The group chosen here is the one that plays. Tick one person in it as you; the rest take the computer players' places, and any places left over get strangers. With more people than places, a different few turn up each game. How someone is built changes how they look, not how they play.</p>
+    <div class="field-row"><label for="castGroup">Group</label><select id="castGroup"></select><small id="castGroupNote"></small></div>
+    <div class="cast-tools"><input type="text" id="castGroupName" maxlength="24" placeholder="a new group's name" aria-label="A new group's name" style="flex:1 1 150px;min-width:0"><button id="castGroupAdd" type="button">Start group</button><button id="castRestore" type="button" hidden>Bring back the missing</button></div>
     <div class="cast-list" id="castList" role="tablist" aria-label="Characters"></div>
     <div class="cast-tools"><button id="castAdd" type="button" class="primary">Add someone</button></div>
     <div class="cast-ed" id="castEd" hidden>
@@ -353,11 +356,15 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
       <h4>Hair</h4>
       <div class="field-row"><label for="chHair">Style</label><select id="chHair"></select></div>
       <div class="field-row"><span id="chHairColL">Colour</span><div class="swatches" id="chHairCol" role="group" aria-labelledby="chHairColL"></div></div>
-      <div class="field-row"><label for="chBeard">Beard</label><input type="checkbox" id="chBeard"></div>
+      <div class="field-row"><label for="chBeard">Beard</label><select id="chBeard"></select></div>
       <div class="field-row"><label for="chGlasses">Glasses</label><input type="checkbox" id="chGlasses"></div>
       <h4>Clothes, all black</h4>
       <div class="field-row"><label for="chOutfit">Top</label><select id="chOutfit"></select></div>
       <div class="field-row"><label for="chLegs">Legs</label><select id="chLegs"></select></div>
+      <div class="field-row"><label for="chCape">Cape</label><input type="checkbox" id="chCape"></div>
+      <div class="field-row"><label for="chMask">Mask</label><input type="checkbox" id="chMask"></div>
+      <div class="field-row"><label for="chStreamers">Streamers on the wrists</label><input type="checkbox" id="chStreamers"></div>
+      <div class="field-row"><label for="chShield">Shield, and the word on it</label><input type="text" id="chShield" maxlength="10" style="width:150px" placeholder="none"><small>For show: it stops nothing.</small></div>
       <div class="field-row"><label for="chLogoKind">On the shirt</label><select id="chLogoKind"><option value="none">Nothing</option><option value="emblem">An emblem</option><option value="text">Words</option><option value="image">My own picture</option></select><small id="chLogoNote"></small></div>
       <div class="field-row" id="chEmblemRow"><label for="chEmblem">Emblem</label><select id="chEmblem"></select></div>
       <div class="field-row" id="chLogoTextRow"><label for="chLogoText">Words</label><input type="text" id="chLogoText" maxlength="28" style="width:180px" placeholder="a band, a slogan"></div>
@@ -372,7 +379,7 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
     </div>
     <details>
       <summary>Move a cast between copies of the game</summary>
-      <p class="fine">A cast code carries looks, names, descriptions and lines. A cast file carries the recordings as well.</p>
+      <p class="fine">Both carry the group shown above. A cast code has looks, names, descriptions and lines; a cast file has the recordings as well. Loading one updates people of the same name in the same group and adds the rest.</p>
       <div class="cast-tools"><button id="castCopy" type="button">Copy cast code</button><button id="castPaste" type="button">Load a cast code</button><button id="castSave" type="button">Save cast file</button><label class="filebtn"><span>Load cast file</span> <input type="file" id="castLoad" accept="application/json,.json"></label></div>
       <textarea id="castCode" aria-label="Cast code" style="width:100%;min-height:70px;margin-top:8px" placeholder="VTC1~…"></textarea>
     </details>

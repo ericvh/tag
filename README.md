@@ -45,11 +45,22 @@ JSON, for example
 
 ## The cast
 
-The Cast tab is where players are made: a name, gender, height and weight, skin, hair, top and
-legs (always black), and something on the shirt: one of the built-in emblems, words of your
-own, or a picture of your own. One person is marked as you. The others take the computer
-players' places in the order listed, and any places left get strangers. Build is for looks
-only: everyone runs, climbs and reaches the same.
+The Cast tab is where players are made: a name, gender, height and weight, skin, hair, beard,
+top and legs, and something on the shirt: one of the built-in emblems, words of your own, or a
+picture of your own. Clothes are black, with a few loud exceptions for the legs (checkered,
+glitter). There are extras for those who need them: a cape, a mask, streamers on the wrists, a
+shield with a word on it, a trench coat, a long robe, far too many layers, or nothing at all
+behind a black bar. None of it changes how anyone plays, though glitter is easier to spot in
+the dark.
+
+People are kept in groups, and the group chosen (on the Cast tab, or under "Who is playing" on
+the Game tab) is the one that plays. One person in a group can be marked as you. The others
+take the computer players' places in the order listed; with more people than places, a
+different few turn up each game, and any places left over get strangers. "Strangers" plays
+with nobody from any group. A group holds fourteen, and there can be eight.
+
+Team Fiasco comes with the game (`teams.js`). It is added once and is then yours to change;
+"Bring back the missing" restores anyone removed from it.
 
 Each person has lines. The calls the rules require ("The game is afoot!", "Stake up!",
 "Thank you, blessed mortal.") keep their words. The rest are theirs, up to three ways of saying
@@ -63,8 +74,9 @@ line. It is not a trained or cloned voice: a line that was never recorded is spo
 computer.
 
 - The cast is kept in the browser (`localStorage`), recordings in IndexedDB. Nothing is uploaded.
-- A cast code (`VTC1~…`) carries looks, names, descriptions and lines between copies of the game.
-- A cast file (`vampire-tag-cast.json`) carries the recordings as well.
+- A cast code (`VTC1~…`) carries one group's looks, names, descriptions and lines between copies of the game.
+- A cast file carries the group's recordings as well.
+- Loading either updates people of the same name in the same group and adds the rest.
 - In a room, each player's own character and the host's computer players are sent to everyone
   with the deal: looks and lines, not recordings and not descriptions. A recording is heard
   only on a device that holds it.
@@ -99,5 +111,6 @@ To do the same by hand: `npm run deploy`.
 - `world.js`    the three.js scene
 - `net.js`      rooms over the relay, snapshots
 - `cast.js`     the cast: looks, lines, codes, stored recordings; the data side runs under Node
+- `teams.js`    the casts that come with the game
 - `castui.js`   the Cast tab
 - `voice.js`    WebRTC voice
