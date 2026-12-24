@@ -143,7 +143,7 @@ export function encodeSnap(g) {
   return {
     t: r2(g.t), ph: g.phase, hd: g.head, pa: r2(g.playAt), c: g.count ? [g.count.kind, g.count.next] : 0,
     a: g.agents.map(a => [r2(a.x), r2(a.y), r2(a.z), r2(a.cling ? CLING_YAW[a.cling.d & 3] : a.yaw), a.ghost ? 2 : a.role === 'vampire' ? 1 : 0,
-      (a.moving ? 1 : 0) | (a.shield ? 2 : 0) | (a.bat ? 16 : 0) | (a.isPlayer ? 64 : 0) | (a.pose ? 128 : 0) | (a.ready ? 256 : 0) | (a.waveT > 0 ? 512 : 0) | (a.climb || a.hang || a.climbing ? 1024 : 0) | ((a.post & 3) << 11) | (a.onBars ? 8192 : 0) | (a.running ? 16384 : 0) | (a.cling ? 32768 : 0),
+      (a.moving ? 1 : 0) | (a.shield ? 2 : 0) | (a.bat ? 16 : 0) | (a.isPlayer ? 64 : 0) | (a.pose ? 128 : 0) | (a.ready ? 256 : 0) | (a.waveT > 0 ? 512 : 0) | (a.climb || a.hang || a.climbing ? 1024 : 0) | ((a.post & 3) << 11) | (a.onBars ? 8192 : 0) | (a.running ? 16384 : 0) | (a.cling ? 32768 : 0) | (a.sneak ? 65536 : 0),
       r1(a.grace), r1(a.stun), r1(a.flee), a.reachT > 0 ? r2(a.reachT) : 0, a.tp]),
     w: g.weapons.map(w => [r2(w.x), r2(w.y), r2(w.z), w.holder ? w.holder.id : -1, w.hand, w.fly ? 1 : 0]),
     p,
@@ -154,12 +154,12 @@ export function encodeSnap(g) {
 export function makeGuestGame(F, m, myId) {
   const N = m.n;
   const g = {
-    F, opts: m.opts, N, t: 0, phase: 'deal', head: -1, playAt: 123.5, count: null, over: null, events: [], guest: true, myId, fresh: true, snapEvery: 90,
+    F, opts: m.opts, N, t: 0, phase: 'deal', head: -1, playAt: 127.5, count: null, over: null, events: [], guest: true, myId, fresh: true, snapEvery: 90,
     agents: m.agents.map(([num, name, human], i) => ({
       id: i, num, name, isPlayer: !!human, role: 'human', ghost: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, grounded: true, onWood: true, jumped: false,
       stun: 0, grace: 0, flee: 0, fleeX: 0, fleeZ: 0, bat: null, shield: false, reachT: 0, waveT: 0, ward: null, held: [], moving: false, tp: 0,
       powers: { bat: false, snatch: false, mes: false }, know: new Uint8Array(N), tossLock: new Map(), tags: 0, stakes: 0,
-      cling: null, post: 0, layer: -1, room: 1e9, onBars: false, autoHang: true, barsOff: 0, duck: 0, stam: 1, winded: false, running: false, toWood: null,
+      cling: null, sneak: false, post: 0, layer: -1, room: 1e9, onBars: false, autoHang: true, barsOff: 0, duck: 0, stam: 1, winded: false, running: false, toWood: null,
       i0: [0, 0, 0, 0], i1: [0, 0, 0, 0], it: 0,
     })),
     weapons: m.weapons.map((kind, i) => ({ id: i, kind, x: 0, y: 0, z: 0, holder: null, hand: 0, fly: null, i0: [0, 0, 0], i1: [0, 0, 0], it: 0 })),
@@ -184,7 +184,7 @@ export function applySnap(g, s, now) {
       if (g.fresh || batting || v[10] !== a.tp) { a.x = v[0]; a.y = v[1]; a.z = v[2]; a.vy = 0; a.grounded = true; a.onWood = true; a.layer = -1; a.onBars = false; a.climb = null; a.cling = null; if (g.fresh) { a.yaw = v[3]; g.spawnYaw = v[3]; } }
       a.bat = batting ? { remote: true } : null; a.tp = v[10];
     } else {
-      a.moving = !!(v[5] & 1); a.shield = !!(v[5] & 2); a.climbing = !!(v[5] & 1024); a.post = (v[5] >> 11) & 3; a.onBars = !!(v[5] & 8192); a.running = !!(v[5] & 16384); a.clinging = !!(v[5] & 32768);
+      a.moving = !!(v[5] & 1); a.shield = !!(v[5] & 2); a.climbing = !!(v[5] & 1024); a.post = (v[5] >> 11) & 3; a.onBars = !!(v[5] & 8192); a.running = !!(v[5] & 16384); a.clinging = !!(v[5] & 32768); a.sneak = !!(v[5] & 65536);
       a.i0 = g.fresh ? [v[0], v[1], v[2], v[3]] : [a.x, a.y, a.z, a.yaw]; a.i1 = [v[0], v[1], v[2], v[3]]; a.it = now;
       if (g.fresh) { a.x = v[0]; a.y = v[1]; a.z = v[2]; a.yaw = v[3]; }
     }

@@ -94,6 +94,7 @@ a{color:var(--wood)}
   .stam i{display:block;width:150px;height:7px;border-radius:4px;background:rgba(228,233,245,.18);overflow:hidden}
   .stam b{display:block;height:100%;width:100%;background:var(--tape);border-radius:4px}
   .stam.winded b{background:#d2504a}
+  .gait{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);font-size:.78rem;color:var(--moon);background:rgba(7,12,28,.6);border-radius:999px;padding:3px 10px}
   .stam.winded span::after{content:" · winded"}
   .reticle{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(228,233,245,.55)}
   .veil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,rgba(4,6,12,.97) 35%,rgba(4,6,12,.55) 75%);opacity:0;transition:opacity .15s}
@@ -117,6 +118,7 @@ a{color:var(--wood)}
     <div class="stun" id="stunBox" hidden><b id="stunNum">1</b>one-thousand<small>You touched the ground. Rooted until ten.</small></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div class="prompt" id="prompt"></div>
+    <div class="gait" id="gait" hidden>Sneaking</div>
     <div class="stam" id="stam" role="progressbar" aria-label="Breath" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" hidden><span>Breath</span><i><b id="stamFill"></b></i></div>
     <div class="paused" id="pausedBox" hidden><div>Time out<small>Everyone stays where they are. Press Time out again to carry on.</small></div></div>
   </div>
@@ -235,6 +237,7 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
       <tr><td>Move, look</td><td>Left stick, turn your head. Right stick snap-turns.</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, mouse</td></tr>
       <tr><td>Hidden and ready</td><td>Pull a trigger</td><td><kbd>R</kbd></td></tr>
       <tr><td>Run</td><td>Hold the left stick in</td><td>Hold <kbd>Shift</kbd></td></tr>
+      <tr><td>Sneak</td><td>Push the stick less than half way</td><td><kbd>Z</kbd> switches it on and off</td></tr>
       <tr><td>Jump</td><td><kbd>A</kbd></td><td><kbd>Space</kbd></td></tr>
       <tr><td>Crouch, then belly</td><td>Really crouch or lie down, or push the right stick down. Up again: stand, or right stick up.</td><td><kbd>X</kbd> to go lower, <kbd>Space</kbd> to rise</td></tr>
       <tr><td>Hatches</td><td>Stand on one: right stick down. Below one: right stick up.</td><td><kbd>X</kbd> down, <kbd>Space</kbd> up</td></tr>
@@ -316,7 +319,9 @@ kbd{font:700 .8rem var(--body);background:var(--raise);border:1px solid var(--li
       <li><b>Stay on the wood.</b> Touch the ground and you are stunned for ten seconds: rooted, counting out loud, and fair game. When you reach ten you go straight to the nearest wood, and nowhere else, or you count again.</li>
       <li><b>Under the decks are the catacombs.</b> You crouch to get through them, and under the low decks you go on your belly. Nobody can see in except through a doorway, and nobody can reach you through a floor. Hatches join the levels.</li>
       <li><b>Netting is a preacher trap.</b> It holds you up and slows you to a wade, vampire or not.</li>
-      <li><b>You can run,</b> but not for long. Breath comes back slowly on the move and quickly if you stand, or crouch, still.</li>
+      <li><b>You can run,</b> but not for long. Breath comes back slowly on the move and quickly if you stand, or crouch, still. Hanging by your hands costs breath as well, at under half the rate; run out and you lose your grip.</li>
+      <li><b>You can sneak:</b> well under half walking pace and next to silent. Footsteps carry. The computer players hear running from about ten metres, walking from six, and sneaking only from a step or two away, round corners and through the boards.</li>
+      <li><b>Nothing is live until the call has been said.</b> No weapon may be picked up, and nobody tagged, until "The game is afoot" is finished.</li>
       <li><b>Vampires tag</b> with a light hand on the shoulder. The new vampire has to howl.</li>
       <li><b>Humans have the weapons</b>, padded and taped so they glint: two stakes and a cross, more in a big game. Vampires may never touch them.</li>
       <li><b>The stake</b> turns a vampire human again when it touches chest or back, and they say <i>thank you, blessed mortal</i>. The sides do not count. It has one use, then it is thrown over the shoulder and comes down on wood somewhere. A vampire cannot reach round a stake that is pointed at them, so they come from behind.</li>

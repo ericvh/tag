@@ -9,14 +9,28 @@ export const SCRAMBLE = 1.05;    // rise you can haul yourself up from the groun
 export const AGENT_R = 0.22;
 export const GRAV = 13, JUMP_V = 4.6;
 export const STUN_T = 10, GRACE_T = 10, FLEE_T = 10;
+// "The game is afoot" takes a few seconds to say. Nothing is live until it has been said: no weapon
+// may be picked up, and nobody tagged, while the words are still coming out.
+export const CALL_T = 4;
 // Running: half again as fast, for about six seconds flat out. Breath comes back slowly on the move
 // and three times as fast standing or crouching still. Run yourself empty and you must get a
 // quarter of it back before you can run again.
 export const RUN = 1.5, RUN_DRAIN = 1 / 6, REST_MOVING = 1 / 15, REST_STILL = 1 / 5;
+// Hanging by your hands (off the side of a deck, from the monkey bars, or gripping in a headset) costs
+// breath too, at under half the rate of running: about fourteen seconds from full. Out of breath, you lose your grip.
+export const HANG_DRAIN = 1 / 14;
+function hangBreath(a, dt) { a.running = false; a.stam -= HANG_DRAIN * dt; if (a.stam <= 0) { a.stam = 0; a.winded = true; } return a.winded; }
 export function breathe(a, dt, running, moving) {
   if (running) { a.stam -= RUN_DRAIN * dt; if (a.stam <= 0) { a.stam = 0; a.winded = true; } }
   else { a.stam = Math.min(1, a.stam + (moving ? REST_MOVING : REST_STILL) * dt); if (a.winded && a.stam >= 0.25) a.winded = false; }
   a.running = running;
+}
+// Sneaking: under half walking pace, and nearly silent.
+export const SNEAK = 0.4, SNEAK_MAX = 1.9;
+// How far away footsteps carry, in metres: who is listening does not need to see you.
+export function loudness(a) {
+  if (!a.moving || a.ghost || a.bat || a.stun > 0 || !(a.grounded || a.onBars || a.cling)) return 0;
+  return a.cling || a.post === 2 || a.sneak ? 1.5 : a.running ? 10 : a.onBars || a.post === 1 ? 3.5 : 6;
 }
 const canRun = a => !a.winded && a.stam > 0 && !(a.post > 0) && !a.onBars && a.stun <= 0 && (a.grounded || a.running);
 export const DEAL_T = 3.5;        // seconds looking at your card
@@ -586,7 +600,7 @@ export function createGame(F, opts, seed) {
       stun: 0, groundFree: 0, grace: 0, held: [], powers: { bat: false, snatch: false, mes: false },
       flee: 0, fleeX: 0, fleeZ: 0, bat: null, shield: false, windup: 0, windTarget: -1, reachT: 0, ward: null,
       know: new Uint8Array(N), seenT: new Float32Array(N).fill(-99), seenX: new Float32Array(N), seenZ: new Float32Array(N), seenY: new Float32Array(N),
-      post: 0, layer: -1, room: 1e9, onBars: false, autoHang: true, barsOff: 0, duck: 0, stam: 1, winded: false, running: false, toWood: null, cling: null,
+      post: 0, layer: -1, room: 1e9, onBars: false, autoHang: true, barsOff: 0, duck: 0, stam: 1, winded: false, running: false, sneak: false, toWood: null, cling: null,
       windSnatch: false, waveT: 0, tossLock: new Map(), tags: 0, stakes: 0, haunt: -1, sayCd: 0, presentT: 0, presentTo: -1, tipCd: 0,
       speed: 3.2, moving: false,
       ai: { think: rng() * 0.4, wps: null, wi: 0, mode: 'idle', face: -1, hold: false, direct: -1, entry: null, stage: 0, stuckT: 0, lx: nd.x, lz: nd.z, wander: 0, shieldT: 0, mesCd: 0, stuckN: 0, hideUntil: 0, wardT: 0, crossT: 0, noJump: 0, backOff: 0, fleeTo: -1, strandT: 0, crossUntil: 0 },
@@ -606,7 +620,7 @@ export function createGame(F, opts, seed) {
     g.weapons.push(w);
   }
   g.ht = opts.hightower === true ? 'you' : opts.hightower || 'off';
-  g.playAt = DEAL_T + HIDE_T; g.tower = null;
+  g.playAt = DEAL_T + HIDE_T + CALL_T; g.called = false; g.tower = null;
   if (g.ht === 'npc') setupTower(g);
   return g;
 }
@@ -829,7 +843,8 @@ export function stepGame(g, dt, inp) {
     // and any tower has had its chance to go up. Otherwise it is called when the two minutes run out.
     let waiting = 0; for (const a of g.agents) if (a.isPlayer && !a.ready) waiting++;
     const towerDone = !tw || tw.held > 1.6 || g.t > DEAL_T + 16;
-    if (!waiting && towerDone && g.playAt > g.t + 1.5) g.playAt = g.t + 1.5;
+    if (!waiting && towerDone && !g.called && g.playAt > g.t + 0.5 + CALL_T) g.playAt = g.t + 0.5 + CALL_T;
+    if (!g.called && g.t >= g.playAt - CALL_T) { g.called = true; ev(g, 'gameon', { a: (g.agents.find(o => o.num === 1) || g.agents[0]).id }); }   // number one makes the call
   }
   if (g.phase === 'place' && g.t >= g.playAt) {
     g.phase = 'play';
@@ -854,7 +869,7 @@ export function stepGame(g, dt, inp) {
       if (p === h || q === h) { const other = p === h ? q : p; turn(g, other, 'vampire', null); other.know[h.id] = 2; h.know[other.id] = 2; }
       else ev(g, 'hightower', { a: 0, b: 1, hit: false });
     }
-    ev(g, 'gameon', { a: (g.agents.find(o => o.num === 1) || g.agents[0]).id });       // number one makes the call
+    ev(g, 'live', {});
   }
   if (g.phase === 'deal') return;
 
@@ -972,6 +987,9 @@ function perceive(g) {
       if (vis[a.id * N + o.id]) {
         a.seenT[o.id] = g.t; a.seenX[o.id] = o.x; a.seenZ[o.id] = o.z; a.seenY[o.id] = o.y;
         if (o.held.length) a.know[o.id] = 1;       // only humans can hold the weapons
+      } else if (g.phase === 'play' && dist2(a, o) <= loudness(o) && Math.abs(o.y - a.y) < 3) {
+        // heard, not seen: footsteps say where someone is, round a corner or under the boards, but not what they are
+        a.seenT[o.id] = g.t; a.seenX[o.id] = o.x; a.seenZ[o.id] = o.z; a.seenY[o.id] = o.y;
       }
       if (!g.opts.conceal) a.know[o.id] = o.ghost ? 3 : o.role === 'vampire' ? 2 : 1;
       // the cross: vampires in front of it and in sight cannot approach
@@ -1095,7 +1113,7 @@ function clingStep(g, a, inp, dt, jump) {
   if (sp && go) { cl.c = c; cl.d = dd; cl.s = s; cl.lip = lip; a.x = sp.x; a.z = sp.z; a.moving = true; } else cl.up = false;
   const ty = sp && go ? sp.y : (clingSpot(F, cl.c, cl.d, cl.s, cl.lip) || { y: a.y }).y;
   a.y += Math.max(-2 * dt, Math.min(2 * dt, ty - a.y));
-  breathe(a, dt, false, a.moving);
+  if (hangBreath(a, dt)) a.cling = null;                   // arms gave out
 }
 
 function tryMantle(g, a, over) {
@@ -1122,7 +1140,7 @@ function tryMantle(g, a, over) {
   const back = Math.max(0, ed - AGENT_R - 0.03), up = Math.max(0, clear - a.y);
   if (!over) {
     // a ledge well above you, or one caught in mid-air: take hold and hang
-    if (lipOf(F, c1) === hs && hs > 0 && (rise >= 1.1 || (!a.grounded && rise >= 0.4))) {
+    if (!a.winded && lipOf(F, c1) === hs && hs > 0 && (rise >= 1.1 || (!a.grounded && rise >= 0.4))) {
       const cs = along(F, a, c1, d), sp = clingSpot(F, c1, d, cs, hs);
       if (sp) {
         a.climb = { t: 0, land: false, wood: false, cling: { c: c1, d, s: cs, lip: hs, t: 0 }, pts: [[a.x, a.y, a.z, 0], [sp.x, sp.y, sp.z, 0.2 + Math.abs(sp.y - a.y) * 0.3]] };
@@ -1132,7 +1150,7 @@ function tryMantle(g, a, over) {
     }
     // over a railing with a drop beyond: finish hanging on the outside of what you were standing on
     const lip0 = lipOf(F, c0);
-    if (rail && lip0 > 0 && Math.abs(a.y - lip0) < 0.1 && hs <= lip0 - CL_MIN) {
+    if (!a.winded && rail && lip0 > 0 && Math.abs(a.y - lip0) < 0.1 && hs <= lip0 - CL_MIN) {
       const bd = (d + 2) & 3, cs = along(F, a, c0, bd), sp = clingSpot(F, c0, bd, cs, lip0);
       if (sp) {
         a.climb = { t: 0, land: false, wood: false, cling: { c: c0, d: bd, s: cs, lip: lip0, t: 0 },
@@ -1170,7 +1188,7 @@ export function movePlayer(g, a, dt, inp) {
   if (a.climb) { if (a.stun > 0) a.climb = null; else { advanceClimb(a, dt); return; } }
   if (a.cling && (inp.hang || a.bat || a.ghost)) a.cling = null;
   if (a.cling) { clingStep(g, a, inp, dt, !!inp.jump && a.stun <= 0); return; }
-  if (inp.hang && a.stun <= 0) {
+  if (inp.hang && a.stun <= 0 && !a.winded && !hangBreath(a, dt)) {
     // hand over hand: the body goes wherever the gripping hands push it
     a.hang = true; a.grounded = false; a.vy = 0; a.moving = true;
     const pl = inp.pull;
@@ -1221,7 +1239,12 @@ export function movePlayer(g, a, dt, inp) {
   if (a.stun > 0) { wx = 0; wz = 0; }
   const going = Math.hypot(wx, wz) > 0.5, running = !!inp.run && going && canRun(a);
   if (running) { wx *= RUN; wz *= RUN; }
-  breathe(a, dt, running, going || !a.grounded);
+  else if (inp.sneak) { wx *= SNEAK; wz *= SNEAK; }
+  // quiet is a matter of how fast you go: the sneak key, or a stick pushed less than half way, comes to the same thing
+  const sneaking = going && !running && Math.hypot(wx, wz) < SNEAK_MAX;
+  if (a.onBars) { if (hangBreath(a, dt)) { a.onBars = false; a.barsOff = 0.8; } }
+  else breathe(a, dt, running, going || !a.grounded);
+  a.sneak = sneaking;
   if (a.grounded) { a.mx = 0; a.mz = 0; }
   else if (a.mx || a.mz) { wx = wx * 0.4 + a.mx; wz = wz * 0.4 + a.mz; a.mx *= 1 - dt * 0.5; a.mz *= 1 - dt * 0.5; }
   // the cross, and being driven off by it
@@ -1252,10 +1275,11 @@ function stepPlayer(g, a, dt, inp) {
       relayer(F, a); if (inp.layer !== undefined && inp.layer !== null) a.layer = inp.layer | 0;
       const lc = cellAt(F, a.x, a.z), h = layerOf(F, a, lc) >= 0 ? F.fl[lc][a.layer] : (a.layer = -1, surfH(F, a.x, a.z)); a.grounded = a.y - h < 0.08; a.onWood = a.grounded && (a.layer >= 0 || F.sWood);
     }
-    a.moving = !!inp.moving; a.post = Math.max(0, Math.min(2, inp.post | 0)); a.onBars = !!inp.onBars; a.running = !!inp.running; a.cling = inp.clingLip === undefined || inp.clingLip === null ? null : { lip: +inp.clingLip, d: inp.clingD | 0 };
+    a.moving = !!inp.moving; a.post = Math.max(0, Math.min(2, inp.post | 0)); a.onBars = !!inp.onBars; a.running = !!inp.running; a.sneak = !!inp.sneakNow; a.cling = inp.clingLip === undefined || inp.clingLip === null ? null : { lip: +inp.clingLip, d: inp.clingD | 0 };
     if (a.onBars || a.cling) { a.grounded = false; a.onWood = false; }
   } else if (!a.away) movePlayer(g, a, dt, inp);
   if (inp.ready && g.phase === 'place' && !a.ready) { a.ready = true; ev(g, 'ready', { a: a.id }); }
+  if (g.phase === 'place' && inp.grab !== undefined && inp.grab !== null && !(a.noGrabT > g.t)) { a.noGrabT = g.t + 4; ev(g, 'hint', { a: a.id, text: 'No weapons until the game is afoot.' }); }
   if (g.phase !== 'play' || a.stun > 0 || a.ghost) return;
 
   if (inp.count) { if (!startCount(g, a)) ev(g, 'hint', { a: a.id, text: g.count ? 'A count is already running.' : 'Give it a few seconds before the next count.' }); }
@@ -1643,7 +1667,7 @@ function stepBot(g, a, dt) {
   const urgent = g.phase === 'play' && (ai.mode === 'flee' || ai.mode === 'evade' || ai.mode === 'hunt' || ai.mode === 'fetch' || ((ai.mode === 'chase' || ai.direct >= 0) && ai.close));
   if (a.winded || a.stam < 0.08) ai.runOK = false; else if (a.stam > 0.45) ai.runOK = true;
   const running = urgent && ai.runOK && canRun(a);
-  const sp = a.speed * g.skill.speed * (a.role === 'vampire' ? 1.04 : 1) * (ai.mode === 'guard' || ai.mode === 'hide' || ai.mode === 'patrol' ? 0.7 : 1) * (running ? RUN : 1);
+  const sp = a.speed * g.skill.speed * (a.role === 'vampire' ? 1.04 : 1) * (ai.mode === 'guard' || ai.mode === 'hide' ? 0.5 : ai.mode === 'patrol' ? 0.7 : 1) * (running ? RUN : 1);
   let wp = ai.wps && ai.wps[ai.wi];
   if (ai.direct >= 0) {
     const o = g.agents[ai.direct], dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz) || 1;
@@ -1688,8 +1712,9 @@ function stepBot(g, a, dt) {
     const dx = a.ward.x - a.x, dz = a.ward.z - a.z;
     if (wx * dx + wz * dz > 0.35 * Math.hypot(wx, wz) * Math.hypot(dx, dz)) { wx = 0; wz = 0; ai.wardT += dt; }
   }
-  a.moving = Math.hypot(wx, wz) > 0.4;
-  breathe(a, dt, running && a.moving, a.moving || !a.grounded);
+  a.moving = Math.hypot(wx, wz) > 0.4; a.sneak = a.moving && !running && Math.hypot(wx, wz) < SNEAK_MAX;
+  if (a.onBars) a.stam = Math.max(0.05, a.stam - HANG_DRAIN * dt);   // costs them breath too, though they are spared the fall
+  else breathe(a, dt, running && a.moving, a.moving || !a.grounded);
   let want = a.yaw;
   if (ai.face >= 0) { const o = g.agents[ai.face]; want = Math.atan2(o.x - a.x, o.z - a.z); }
   else if (a.moving) want = Math.atan2(wx, wz);
