@@ -73,7 +73,7 @@ await page.screenshot({ path: 'test/out-d-vamp.png' });
     for (const a of g.agents) if (a !== me) { a.stun = 9999; a.x = F.ox + 2; a.z = F.oz + 2; }
     const cx = x => F.ox + (x + 0.5) * 1.5, cz = z => F.oz + (z + 0.5) * 1.5;
     const hc = F.hatch.findIndex(h => h); out.hatchCell = [hc % 22, (hc / 22) | 0, F.l[hc]];
-    Object.assign(me, { x: cx(hc % 22), z: cz((hc / 22) | 0), y: F.l[hc] * 0.5, grounded: true, onWood: true, layer: -1, post: 0, stun: 0, climb: null, vy: 0 });
+    Object.assign(me, { x: cx(hc % 22), z: cz((hc / 22) | 0), y: F.l[hc] * 0.5, grounded: true, onWood: true, layer: -1, post: 0, stun: 0, climb: null, cling: null, vy: 0 });
     return out;
   });
   await page.evaluate(() => window.__vt.adv(0.2));
@@ -90,6 +90,36 @@ await page.screenshot({ path: 'test/out-d-vamp.png' });
   const q1 = await page.evaluate(() => { const me = window.__vt.S.me; return { d: [me.x, me.z], stam: me.stam, shown: !document.getElementById('stam').hidden, w: document.getElementById('stamFill').style.width }; });
   await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
   ok('Shift runs and the breath meter shows', Math.hypot(q1.d[0] - q0[0], q1.d[1] - q0[1]) > 2.2 && q1.stam < 0.95 && q1.shown && /%/.test(q1.w), `${Math.hypot(q1.d[0] - q0[0], q1.d[1] - q0[1]).toFixed(2)} m in half a second, breath ${q1.w}`);
+  // the half climb, from the keyboard
+  {
+    const spot = await page.evaluate(() => { const v = window.__vt, g = v.S.g, me = v.S.me, F = g.F, DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
+      const at = (c, d) => { const x = c % 22 + DX[d], z = ((c / 22) | 0) + DZ[d]; return x < 0 || z < 0 || x > 21 || z > 21 ? -1 : z * 22 + x; };
+      const fl = c => c >= 0 && (F.t[c] === 1 || F.t[c] === 6 || F.t[c] === 7), h = c => (c < 0 || !F.t[c] ? 0 : F.t[c] === 1 ? F.l[c] * 0.5 : 99);
+      let found = null;
+      for (let i = 0; i < F.t.length && !found; i++) for (let d = 0; d < 4 && !found; d++) {
+        const w = at(i, d), r = (d + 1) & 3, w2 = at(w, r), i2 = at(i, r);
+        if (!fl(w) || h(i) > 50 || i2 < 0 || h(i2) !== h(i) || !fl(w2) || Math.abs(F.l[w2] - F.l[w]) > 1) continue;
+        const rise = F.l[w] * 0.5 - h(i);
+        if (rise >= 1.5 && rise <= 1.8) found = { i, d, lip: F.l[w] * 0.5, here: h(i) };
+      }
+      if (!found) { v.S.fieldName = v.S.field && v.S.field.name; return null; }
+      const c = found.i;
+      Object.assign(me, { x: F.ox + (c % 22 + 0.5) * 1.5 + DX[found.d] * 0.3, z: F.oz + (((c / 22) | 0) + 0.5) * 1.5 + DZ[found.d] * 0.3, y: found.here, grounded: true, onWood: found.here > 0, grace: 99, layer: -1, post: 0, stun: 0, climb: null, cling: null, vy: 0, stam: 1 });
+      v.S.look.yaw = [Math.PI, Math.PI / 2, 0, -Math.PI / 2][found.d]; v.S.look.pitch = 0; return found; });
+    if (spot === null) ok('found a wall to hang from in this field', false, await page.evaluate(() => window.__vt.S.fieldName));
+    else {
+      await page.evaluate(() => window.__vt.adv(0.2)); await page.keyboard.press('Space'); await page.evaluate(() => window.__vt.adv(0.9));
+      const h1 = await page.evaluate(() => { const me = window.__vt.S.me; return { cling: !!me.cling, y: me.y, x: me.x, z: me.z, eye: window.__vt.world.camera.position.y, prompt: document.getElementById('prompt').textContent }; });
+      ok('Space at a high ledge: you hang from it, eyes at the lip', h1.cling && Math.abs(h1.y - Math.max(spot.lip - 1.55, spot.here + 0.15)) < 0.02 && /Hanging on/.test(h1.prompt) && Math.abs(h1.eye - Math.min(1.62, spot.lip + 0.1 - h1.y)) < 0.05, `${h1.prompt}  eye ${h1.eye.toFixed(2)}`);
+      await page.keyboard.down('KeyD'); await page.evaluate(() => window.__vt.adv(0.8)); await page.keyboard.up('KeyD');
+      const h2 = await page.evaluate(() => { const me = window.__vt.S.me; return { cling: !!me.cling, x: me.x, z: me.z, y: me.y }; });
+      ok('D edges you along the wall', h2.cling && Math.abs(Math.hypot(h2.x - h1.x, h2.z - h1.z) - 1.0) < 0.15, `${Math.hypot(h2.x - h1.x, h2.z - h1.z).toFixed(2)} m`);
+      await page.screenshot({ path: 'test/out-d-hang.png' });
+      await page.keyboard.down('KeyW'); await page.evaluate(() => window.__vt.adv(1.8)); await page.keyboard.up('KeyW'); await page.evaluate(() => window.__vt.adv(0.8));
+      const h3 = await page.evaluate(() => { const me = window.__vt.S.me, F = window.__vt.S.g.F; return { cling: me.cling && { ...me.cling }, onWood: me.onWood, y: me.y, cx: (me.x - F.ox) / 1.5, cz: (me.z - F.oz) / 1.5, climb: !!me.climb, stun: me.stun }; });
+      ok('W pulls you up and over', !h3.cling && h3.onWood && h3.y > 1.4, JSON.stringify(h3) + ' ' + JSON.stringify(spot));
+    }
+  }
   // off the wood: count, then the marker
   await page.evaluate(() => { const v = window.__vt, me = v.S.me, F = v.S.g.F; me.x = F.ox - 1; me.z = F.oz + 8; me.y = 0; me.grounded = true; me.onWood = false; me.grace = 0; me.layer = -1; });
   await page.evaluate(() => window.__vt.adv(1)); const stunned = await page.evaluate(() => window.__vt.S.me.stun > 0 && window.__vt.world.woodMark.visible);

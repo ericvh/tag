@@ -586,7 +586,7 @@ export function createGame(F, opts, seed) {
       stun: 0, groundFree: 0, grace: 0, held: [], powers: { bat: false, snatch: false, mes: false },
       flee: 0, fleeX: 0, fleeZ: 0, bat: null, shield: false, windup: 0, windTarget: -1, reachT: 0, ward: null,
       know: new Uint8Array(N), seenT: new Float32Array(N).fill(-99), seenX: new Float32Array(N), seenZ: new Float32Array(N), seenY: new Float32Array(N),
-      post: 0, layer: -1, room: 1e9, onBars: false, autoHang: true, barsOff: 0, duck: 0, stam: 1, winded: false, running: false, toWood: null,
+      post: 0, layer: -1, room: 1e9, onBars: false, autoHang: true, barsOff: 0, duck: 0, stam: 1, winded: false, running: false, toWood: null, cling: null,
       windSnatch: false, waveT: 0, tossLock: new Map(), tags: 0, stakes: 0, haunt: -1, sayCd: 0, presentT: 0, presentTo: -1, tipCd: 0,
       speed: 3.2, moving: false,
       ai: { think: rng() * 0.4, wps: null, wi: 0, mode: 'idle', face: -1, hold: false, direct: -1, entry: null, stage: 0, stuckT: 0, lx: nd.x, lz: nd.z, wander: 0, shieldT: 0, mesCd: 0, stuckN: 0, hideUntil: 0, wardT: 0, crossT: 0, noJump: 0, backOff: 0, fleeTo: -1, strandT: 0, crossUntil: 0 },
@@ -962,7 +962,7 @@ function perceive(g) {
   for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
     const a = agents[i], b = agents[j];
     const d = dist2(a, b);
-    const s = d <= g.sight && los(F, a.x, a.y + EYE[a.post || 0], a.z, b.x, b.y + BODY[b.post || 0], b.z) ? 1 : 0;
+    const s = d <= g.sight && los(F, a.x, a.cling ? a.cling.lip + 0.1 : a.y + EYE[a.post || 0], a.z, b.x, b.cling ? b.cling.lip - 0.45 : b.y + BODY[b.post || 0], b.z) ? 1 : 0;
     vis[i * N + j] = s; vis[j * N + i] = s;
   }
   for (const a of agents) {
@@ -1033,7 +1033,72 @@ export function handTouch(F, x, y, z, m) {
 
 // Jump while facing a ledge or a railing within reach and you climb it instead:
 // up to about 1.8 m of rise, over a railing, or over a railing and down the other side.
-function tryMantle(g, a) {
+// ---- the half climb: hanging on the side of something -------------------------------------
+// Jump at a ledge too high to step onto and you take hold of its edge and hang there, chest to
+// the boards, eyes just over the lip. From there you can edge along sideways, round corners
+// both ways, pull yourself up and over, or let go. Climb over a railing with a drop beyond and
+// you end up hanging on the outside of it the same way.
+const CL_OFF = AGENT_R + 0.04, CL_HANG = 1.55, CL_MIN = 1.2, CL_REACH = 0.6;
+export const CL_SPEED = 1.25;
+// The height of a top edge hands can hold: decks, bridges, tunnels, towers, turrets, netting, huts.
+function lipOf(F, c) { if (c < 0) return -1; const t = F.t[c]; return FLAT(t) ? F.l[c] * LVL : t === T.WALL ? (F.l[c] + 4) * LVL : -1; }
+// Where a body hangs from cell c facing direction d, s metres along the face. Null if there is no room.
+function clingSpot(F, c, d, s, lip) {
+  const r = (d + 1) & 3, H = CELL / 2;
+  const x = cellX(F, c) - DX[d] * (H + CL_OFF) + DX[r] * s, z = cellZ(F, c) - DZ[d] * (H + CL_OFF) + DZ[r] * s;
+  if (Math.abs(x) > F.bx || Math.abs(z) > F.bz) return null;
+  const floor = surfH(F, x, z);
+  if (floor > lip - CL_MIN) return null;                  // too close to whatever is underneath to hang
+  return { x, z, y: Math.max(lip - CL_HANG, floor + 0.15) };
+}
+const along = (F, a, c, d) => { const r = (d + 1) & 3, H = CELL / 2; return Math.max(-H, Math.min(H, (a.x - cellX(F, c)) * DX[r] + (a.z - cellZ(F, c)) * DZ[r])); };
+// For reaching and being reached, someone hanging counts as standing a little below the lip: their hands and head are right there.
+const reachY = a => (a.cling ? a.cling.lip - 0.85 : a.y);
+
+function clingStep(g, a, inp, dt, jump) {
+  const F = g.F, cl = a.cling, d = cl.d, r = (d + 1) & 3, H = CELL / 2;
+  cl.t += dt;
+  const wx = inp.wx || 0, wz = inp.wz || 0, fwd = wx * DX[d] + wz * DZ[d], side = wx * DX[r] + wz * DZ[r];
+  a.grounded = false; a.onWood = false; a.vy = 0; a.vx = a.vz = 0; a.mx = a.mz = 0; a.layer = -1; a.post = 0; a.onBars = false; a.hang = false; a.groundFree = 0; a.toWood = null; a.moving = false;
+  if (a.stun > 0 || inp.lower || (fwd < -1.5 && -fwd > Math.abs(side))) { a.cling = null; return; }             // let go
+  let sideways = Math.abs(side) > 1 && Math.abs(side) >= Math.abs(fwd) ? (side > 0 ? 1 : -1) : 0;
+  if (cl.t > 0.25 && (jump || cl.up || (fwd > 1.5 && fwd > Math.abs(side)))) {                              // up and over
+    if (Math.abs(cl.s) > H) { cl.up = true; sideways = cl.s > 0 ? -1 : 1; }                                    // out on a corner: get back onto the face first
+    else {
+      const yaw = a.yaw; a.cling = null; a.yaw = Math.atan2(DX[d], DZ[d]);
+      const went = tryMantle(g, a, true); a.yaw = yaw;
+      if (went) return;
+      a.cling = cl; cl.up = false;
+    }
+  }
+  let c = cl.c, dd = d, s = cl.s, lip = cl.lip, go = false;
+  if (sideways) {
+    const dir = sideways, td = dir > 0 ? r : (r + 2) & 3;
+    const out = nb(F, c, (d + 2) & 3), o2 = out >= 0 ? nb(F, out, td) : -1;
+    s += dir * CL_SPEED * dt; go = true;
+    if (o2 >= 0 && dir * s + AGENT_R > H && surfH(F, cellX(F, o2), cellZ(F, o2)) > a.y + 0.1) {
+      // something in the way ahead. If its top is within reach it is an inside corner: take hold of it. Otherwise stop.
+      const lo = lipOf(F, o2);
+      go = false; s = cl.s;
+      if (lo >= 0 && Math.abs(lo - lip) <= CL_REACH) { const ns = along(F, a, o2, td); if (clingSpot(F, o2, td, ns, lo)) { c = o2; dd = td; s = ns; lip = lo; go = true; } }
+    } else if (dir * s > H) {
+      const c2 = nb(F, c, td), l2 = lipOf(F, c2), top2 = c2 >= 0 ? surfH(F, cellX(F, c2), cellZ(F, c2)) : 0;
+      if (l2 >= 0 && Math.abs(l2 - lip) <= CL_REACH) { c = c2; s -= dir * CELL; lip = l2; }           // the wall carries on: so do you
+      else if (top2 > lip + CL_REACH) { go = false; s = cl.s; }                                       // it steps up out of reach
+      else if (dir * s >= H + CL_OFF) {                                                               // an outside corner: round it, if there is somewhere to hang on the far face
+        const nd = (td + 2) & 3;
+        if (clingSpot(F, c, nd, -dir * (H - 0.05), lip)) { dd = nd; s = -dir * (H + CL_OFF); } else { go = false; s = cl.s; }
+      }
+    }
+  }
+  const sp = clingSpot(F, c, dd, s, lip);
+  if (sp && go) { cl.c = c; cl.d = dd; cl.s = s; cl.lip = lip; a.x = sp.x; a.z = sp.z; a.moving = true; } else cl.up = false;
+  const ty = sp && go ? sp.y : (clingSpot(F, cl.c, cl.d, cl.s, cl.lip) || { y: a.y }).y;
+  a.y += Math.max(-2 * dt, Math.min(2 * dt, ty - a.y));
+  breathe(a, dt, false, a.moving);
+}
+
+function tryMantle(g, a, over) {
   if (a.layer >= 0 || a.post > 0 || a.onBars) return false;
   const F = g.F, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
   const d = Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? 1 : 3) : (fz > 0 ? 2 : 0);
@@ -1055,6 +1120,28 @@ function tryMantle(g, a) {
   if (rail && top - a.y > 2.6) return false;                 // a railing on top of a 1.5 m deck is the limit
   const clear = rail ? Math.max(a.y, hs, top + 0.03) : Math.max(a.y, hs);
   const back = Math.max(0, ed - AGENT_R - 0.03), up = Math.max(0, clear - a.y);
+  if (!over) {
+    // a ledge well above you, or one caught in mid-air: take hold and hang
+    if (lipOf(F, c1) === hs && hs > 0 && (rise >= 1.1 || (!a.grounded && rise >= 0.4))) {
+      const cs = along(F, a, c1, d), sp = clingSpot(F, c1, d, cs, hs);
+      if (sp) {
+        a.climb = { t: 0, land: false, wood: false, cling: { c: c1, d, s: cs, lip: hs, t: 0 }, pts: [[a.x, a.y, a.z, 0], [sp.x, sp.y, sp.z, 0.2 + Math.abs(sp.y - a.y) * 0.3]] };
+        a.grounded = false; a.onWood = false; a.vy = 0;
+        return true;
+      }
+    }
+    // over a railing with a drop beyond: finish hanging on the outside of what you were standing on
+    const lip0 = lipOf(F, c0);
+    if (rail && lip0 > 0 && Math.abs(a.y - lip0) < 0.1 && hs <= lip0 - CL_MIN) {
+      const bd = (d + 2) & 3, cs = along(F, a, c0, bd), sp = clingSpot(F, c0, bd, cs, lip0);
+      if (sp) {
+        a.climb = { t: 0, land: false, wood: false, cling: { c: c0, d: bd, s: cs, lip: lip0, t: 0 },
+          pts: [[a.x, a.y, a.z, 0], [a.x + DX[d] * back, clear, a.z + DZ[d] * back, 0.22 + up * 0.5], [sp.x, clear, sp.z, 0.34], [sp.x, sp.y, sp.z, 0.4]] };
+        a.grounded = false; a.onWood = false; a.vy = 0;
+        return true;
+      }
+    }
+  }
   a.climb = { t: 0, land: clear - hs < 0.06, wood,
     pts: [[a.x, a.y, a.z, 0], [a.x + DX[d] * back, clear, a.z + DZ[d] * back, 0.22 + up * 0.5], [tx, clear, tz, 0.32]] };
   a.grounded = false; a.onWood = false; a.vy = 0;
@@ -1068,7 +1155,7 @@ function advanceClimb(a, dt) {
     if (t <= q[3] || i === cl.pts.length - 1) {
       const u = Math.min(1, t / q[3]), e = u * u * (3 - 2 * u);
       a.x = p[0] + (q[0] - p[0]) * e; a.y = p[1] + (q[1] - p[1]) * e; a.z = p[2] + (q[2] - p[2]) * e;
-      if (i === cl.pts.length - 1 && u >= 1) { a.climb = null; a.vy = 0; a.grounded = cl.land; a.onWood = cl.land && cl.wood; a.layer = cl.layer === undefined ? -1 : cl.layer; a.room = cl.room === undefined ? 1e9 : cl.room; }
+      if (i === cl.pts.length - 1 && u >= 1) { a.climb = null; a.vy = 0; a.grounded = cl.land; a.onWood = cl.land && cl.wood; a.layer = cl.layer === undefined ? -1 : cl.layer; a.room = cl.room === undefined ? 1e9 : cl.room; if (cl.cling) { a.cling = cl.cling; a.cling.t = 0; } }
       break;
     }
     t -= q[3];
@@ -1081,6 +1168,8 @@ function advanceClimb(a, dt) {
 export function movePlayer(g, a, dt, inp) {
   const F = g.F;
   if (a.climb) { if (a.stun > 0) a.climb = null; else { advanceClimb(a, dt); return; } }
+  if (a.cling && (inp.hang || a.bat || a.ghost)) a.cling = null;
+  if (a.cling) { clingStep(g, a, inp, dt, !!inp.jump && a.stun <= 0); return; }
   if (inp.hang && a.stun <= 0) {
     // hand over hand: the body goes wherever the gripping hands push it
     a.hang = true; a.grounded = false; a.vy = 0; a.moving = true;
@@ -1163,7 +1252,8 @@ function stepPlayer(g, a, dt, inp) {
       relayer(F, a); if (inp.layer !== undefined && inp.layer !== null) a.layer = inp.layer | 0;
       const lc = cellAt(F, a.x, a.z), h = layerOf(F, a, lc) >= 0 ? F.fl[lc][a.layer] : (a.layer = -1, surfH(F, a.x, a.z)); a.grounded = a.y - h < 0.08; a.onWood = a.grounded && (a.layer >= 0 || F.sWood);
     }
-    a.moving = !!inp.moving; a.post = Math.max(0, Math.min(2, inp.post | 0)); a.onBars = !!inp.onBars; a.running = !!inp.running; if (a.onBars) { a.grounded = false; a.onWood = false; }
+    a.moving = !!inp.moving; a.post = Math.max(0, Math.min(2, inp.post | 0)); a.onBars = !!inp.onBars; a.running = !!inp.running; a.cling = inp.clingLip === undefined || inp.clingLip === null ? null : { lip: +inp.clingLip, d: inp.clingD | 0 };
+    if (a.onBars || a.cling) { a.grounded = false; a.onWood = false; }
   } else if (!a.away) movePlayer(g, a, dt, inp);
   if (inp.ready && g.phase === 'place' && !a.ready) { a.ready = true; ev(g, 'ready', { a: a.id }); }
   if (g.phase !== 'play' || a.stun > 0 || a.ghost) return;
@@ -1196,7 +1286,7 @@ function stepPlayer(g, a, dt, inp) {
       else if (w && w.kind === 'stake') {
         let best = null, bd = 1.55;
         for (const o of g.agents) {
-          if (o === a || o.ghost || Math.abs(o.y - a.y) > 1.2) continue;
+          if (o === a || o.ghost || Math.abs(reachY(o) - reachY(a)) > 1.2) continue;
           const d = dist2(a, o);
           if (d < bd && facing(a, o, 42)) { bd = d; best = o; }
         }
@@ -1215,7 +1305,7 @@ function stepPlayer(g, a, dt, inp) {
       a.reachT = 0.3;
       let best = null, bd = 1.4;
       for (const o of g.agents) {
-        if (o === a || o.ghost || Math.abs(o.y - a.y) > 1.3) continue;
+        if (o === a || o.ghost || Math.abs(reachY(o) - reachY(a)) > 1.3) continue;
         const d = dist2(a, o);
         if (d < bd && facing(a, o, 48)) { bd = d; best = o; }
       }
@@ -1478,8 +1568,8 @@ function thinkVampire(g, a, me) {
     if (ai.strandT > 3 && a.grace <= 0 && crossGround(g, a, me, a.seenX[prey.id], a.seenZ[prey.id])) { ai.strandT = 0; return; }
   }
   ai.close = seeing && d < 9 && prey.running;            // keep up with someone who runs; otherwise save it
-  if (seeing && d < 2.4 && Math.abs(prey.y - a.y) < 0.6) ai.direct = prey.id;
-  if (seeing && d < REACH + 0.1 && Math.abs(prey.y - a.y) < 1.3 && a.windup <= 0 && a.grace <= 0 && g.phase === 'play') { a.windup = g.skill.react; a.windTarget = prey.id; a.reachT = g.skill.react + 0.15; }
+  if (seeing && d < 2.4 && Math.abs(reachY(prey) - a.y) < (prey.cling ? 0.95 : 0.6)) ai.direct = prey.id;
+  if (seeing && d < REACH + 0.1 && Math.abs(reachY(prey) - a.y) < 1.3 && a.windup <= 0 && a.grace <= 0 && g.phase === 'play') { a.windup = g.skill.react; a.windTarget = prey.id; a.reachT = g.skill.react + 0.15; }
 }
 
 function stepBot(g, a, dt) {

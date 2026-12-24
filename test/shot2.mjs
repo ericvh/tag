@@ -40,5 +40,17 @@ for (const st of steps) {
     console.log('crypt straight', JSON.stringify(info)); await page.screenshot({ path: 'test/out-d-crypt2.png' }); await leave();
   }
 }
+if (steps.includes('hang')) {
+  await start('castle', 10);
+  await page.evaluate(() => { const v = window.__vt, g = v.S.g, me = v.S.me, F = g.F; const cx = x => F.ox + (x + 0.5) * 1.5, cz = z => F.oz + (z + 0.5) * 1.5;
+    me.x = cx(13.4); me.z = cz(4) + 0.5; me.y = 0; me.yaw = v.S.look.yaw = 0; let i = 0;
+    for (const a of g.agents) { if (a === me) continue; a.stun = 0; a.held = []; a.grace = 0;
+      if (i < 3) { a.x = cx(10 + i * 1.1); a.z = F.oz + 6 * 1.5 - 0.34; a.y = 0.45; a.cling = { lip: 2, d: 2 }; a.moving = i === 1; a.grounded = false; }
+      else if (i === 3) { a.x = cx(12.6); a.z = cz(6) - 0.2; a.y = 2; a.yaw = Math.PI; a.moving = false; }
+      else a.x = 90; i++; }
+    g.phase = 'over'; v.S.paused = true; v.world.setFog('moonlit', false); v.world.camera.position.y = 1.45; v.world.camera.rotation.set(0.0, Math.PI - 1.0, 0, 'YXZ'); v.world.rig.position.set(me.x, me.y, me.z);
+    for (let k = 0; k < 40; k++) v.world.sync(g, 0.03, me, { firstPerson: true, handObjs: null }); v.world.renderer.render(v.world.scene, v.world.camera); });
+  await page.screenshot({ path: 'test/out-d-hang3.png' }); await leave();
+}
 console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'no console errors');
 await browser.close(); srv.close();

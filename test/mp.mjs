@@ -79,6 +79,29 @@ ok('guest walks and the host follows', Math.hypot(g1[0] - g0[0], g1[1] - g0[1]) 
   await host.keyboard.press('Space'); await guest.keyboard.press('Space'); await guest.waitForTimeout(1400);
   await guest.locator('#view').focus();
 }
+// the guest hangs from the side of a deck: the host must see that, and not count them as standing on the ground
+{
+  await host.evaluate(() => { const a = window.__vt.S.g.agents[1]; a.grace = 99; a.stun = 0; });      // the host is the one who counts people on the ground
+  const found = await guest.evaluate(() => { const v = window.__vt, F = v.S.g.F, me = v.S.me, DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
+    const at = (c, d) => { const x = c % 22 + DX[d], z = ((c / 22) | 0) + DZ[d]; return x < 0 || z < 0 || x > 21 || z > 21 ? -1 : z * 22 + x; };
+    const fl = c => c >= 0 && (F.t[c] === 1 || F.t[c] === 6 || F.t[c] === 7), h = c => (c < 0 || !F.t[c] ? 0 : F.t[c] === 1 ? F.l[c] * 0.5 : 99);
+    let f = null;
+    for (let i = 0; i < F.t.length && !f; i++) for (let d = 0; d < 4 && !f; d++) { const w = at(i, d), rise = fl(w) ? F.l[w] * 0.5 - h(i) : 0; if (h(i) < 50 && rise >= 1.5 && rise <= 1.8) f = { i, d, lip: F.l[w] * 0.5, here: h(i) }; }
+    if (!f) return null;
+    Object.assign(me, { x: F.ox + (f.i % 22 + 0.5) * 1.5 + DX[f.d] * 0.3, z: F.oz + (((f.i / 22) | 0) + 0.5) * 1.5 + DZ[f.d] * 0.3, y: f.here, grounded: true, onWood: f.here > 0, layer: -1, post: 0, climb: null, cling: null, vy: 0, grace: 99 });
+    v.S.look.yaw = [Math.PI, Math.PI / 2, 0, -Math.PI / 2][f.d]; return f.lip; });
+  if (found === null) ok('found a deck edge over mulch for the hang test', false);
+  else {
+    await guest.waitForTimeout(200); await guest.keyboard.press('Space'); await guest.waitForTimeout(900);
+    await host.evaluate(() => { window.__vt.S.g.agents[1].grace = 0; }); await guest.evaluate(() => { window.__vt.S.me.grace = 0; }); await guest.waitForTimeout(1500);
+    const gs = await guest.evaluate(() => { const me = window.__vt.S.me; return { cling: me.cling ? me.cling.lip : null, y: me.y, stun: me.stun }; });
+    const hs = await host.evaluate(() => { const a = window.__vt.S.g.agents[1]; return { cling: a.cling ? a.cling.lip : null, y: a.y, stun: a.stun, grounded: a.grounded }; });
+    const seen = await host.evaluate(() => window.__vt.S.g.agents[1].cling !== null);
+    ok('a guest hanging on a wall is hanging on the host too, and is not counted as on the ground', gs.cling === found && hs.cling === found && Math.abs(hs.y - gs.y) < 0.05 && !(hs.stun > 0) && !hs.grounded && seen, JSON.stringify({ gs, hs }));
+    await guest.keyboard.down('KeyW'); await guest.waitForTimeout(1800); await guest.keyboard.up('KeyW'); await guest.waitForTimeout(900);
+    ok('and pulls up onto the deck', await guest.evaluate(() => !window.__vt.S.me.cling && window.__vt.S.me.onWood) && await host.evaluate(() => window.__vt.S.g.agents[1].cling === null));
+  }
+}
 // the guest, made a vampire, tags a human the host has stood in front of them
 await host.evaluate(() => { const g = window.__vt.S.g, a = g.agents[1], b = g.agents[2]; for (const o of g.agents) { o.role = 'human'; o.grace = 0; o.powers = { bat: false, snatch: false, mes: false }; } a.role = 'vampire'; a.powers = { bat: true, snatch: true, mes: true }; g.head = 1; for (const w of g.weapons) { if (w.holder) w.holder.held = []; w.holder = null; } b.x = a.x + Math.sin(a.yaw) * 0.9; b.z = a.z + Math.cos(a.yaw) * 0.9; b.y = a.y; });
 await guest.waitForFunction(() => window.__vt.S.me.role === 'vampire' && window.__vt.S.me.powers.bat, null, { timeout: 4000 });

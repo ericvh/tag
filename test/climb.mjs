@@ -5,15 +5,19 @@ const F = compileField(PRESETS[0].make());
 const cx = x => F.ox + (x + 0.5) * 1.5, cz = z => F.oz + (z + 0.5) * 1.5;
 const g = createGame(F, { players: 8, startAs: 'human' }, 5); while (g.phase !== 'play') stepGame(g, 1 / 60, { ready: true }); for (const a of g.agents) if (!a.isPlayer) a.stun = 9999;
 const me = g.agents[0];
-const put = (x, z, y, yaw) => { me.x = x; me.z = z; me.y = y; me.yaw = yaw; me.grounded = true; me.onWood = true; me.vy = 0; me.stun = 0; me.groundFree = 0; me.climb = null; me.hang = false; me.mx = me.mz = 0; };
+const put = (x, z, y, yaw) => { me.x = x; me.z = z; me.y = y; me.yaw = yaw; me.grounded = true; me.onWood = true; me.vy = 0; me.stun = 0; me.groundFree = 0; me.climb = null; me.cling = null; me.hang = false; me.mx = me.mz = 0; };
 const run = (secs, f) => { let stunned = false; for (let i = 0; i < secs * 60; i++) { stepGame(g, 1 / 60, f(i)); if (me.stun > 0) stunned = true; g.events.length = 0; } return stunned; };
 // 1. courtyard (10,8) level 1 -> north: the cargo net cell (10,7)... use (12,8) -> (12,7) level 1 then wall-walk (12,6) level 4 (1.5 m up, railed)
 put(cx(12), cz(7) - 0.3, 0.5, Math.PI);         // facing north (-z): yaw pi
-let st = run(2.5, i => ({ yaw: Math.PI, jump: i === 0 }));
+let st = run(1.2, i => ({ yaw: Math.PI, jump: i === 0 }));
+ok('a jump at a 1.5 m ledge takes hold of it: a half climb', !!me.cling && Math.abs(me.cling.lip - 2) < 0.01 && !me.grounded && !st, `y=${me.y.toFixed(2)}`);
+st = run(2.5, i => ({ yaw: Math.PI, wx: 0, wz: -3.5 })) || st;      // push toward the wall: up and over
 ok('mantle up 1.5 m and over the railing onto the wall-walk', Math.abs(me.y - 2) < 0.01 && me.onWood && me.z < F.oz + 7 * 1.5 && !st, `y=${me.y.toFixed(2)} cellz=${((me.z - F.oz) / 1.5).toFixed(2)}`);
 // 2. from the wall-walk, vault the outer railing northwards and drop to the ground (stunned on landing)
 put(cx(12), cz(6) - 0.4, 2, Math.PI);
 st = run(2.5, i => ({ yaw: Math.PI, jump: i === 0 }));
+ok('over a railing with a drop beyond leaves you hanging on the outside', !!me.cling && me.z < F.oz + 6 * 1.5 && Math.abs(me.y - 0.45) < 0.02 && !st, `y=${me.y.toFixed(2)} facing ${me.cling && me.cling.d}`);
+st = run(2.5, i => ({ yaw: Math.PI, lower: i === 0 }));
 ok('vault a railing and drop off the far side', me.y === 0 && me.z < F.oz + 6 * 1.5 && st, `y=${me.y.toFixed(2)} stunned=${st}`);
 // 3. the keep (10,10) is level 5 = 2.5 m; from the courtyard at level 1 that is a 2 m rise: out of reach
 put(cx(10), cz(9) + 0.4, 0.5, 0);

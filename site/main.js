@@ -651,6 +651,9 @@ function updateHud(now) {
     if (me.duck > 0) prompt = me.post === 0 ? `Too low to walk in. ${xr.session ? 'Crouch, or push the ' + down : (S.touchUI ? 'Tap ' : 'Press ') + down} to get down.` : `Lower still: ${xr.session ? 'get on your belly, or push the ' + down + ' again' : (S.touchUI ? 'tap ' : 'press ') + down + ' again'}.`;
     else if (onHatch && me.layer < 0) prompt = `A hatch. ${xr.session ? 'Push the ' + down : (S.touchUI ? 'Tap ' : 'Press ') + down} to climb down into the catacombs.`;
     else if (onHatch) prompt = `The ladder. ${up} goes up${me.layer > 0 ? ', ' + down + ' goes down' : ''}.`;
+    else if (me.cling) prompt = xr.session ? 'Hanging on. Stick sideways to edge along, forward or A to climb up, back to drop.'
+      : S.touchUI ? 'Hanging on. Stick sideways to edge along, up or Jump to climb over, down or Duck to drop.'
+        : `Hanging on. ${K('A')} ${K('D')} edge along, ${K('W')} or ${K('Space')} climbs up and over, ${K('S')} or ${K('X')} lets go.`;
     else if (me.onBars) prompt = xr.session ? '' : `Hanging from the monkey bars. Keep moving, or ${K('X', 'Duck')} to let go.`;
     else if (me.layer >= 0 && !prompt && g.phase === 'play') prompt = me.post === 2 ? 'On your belly in the catacombs.' : 'In the catacombs.';
   }
@@ -876,7 +879,7 @@ function hostInputs(mine, first) {
     if (!(p.seat > 0)) continue;
     const m = net.inputs.get(p.seat), inp = {};
     if (m && Array.isArray(m.p)) {
-      inp.pos = { x: +m.p[0], y: +m.p[1], z: +m.p[2] }; inp.tp = m.tp; inp.yaw = +m.yw || 0; inp.moving = !!m.m; inp.shield = !!m.s; inp.post = Math.max(0, Math.min(2, m.ps | 0)); inp.layer = m.ly === undefined ? undefined : (m.ly | 0); inp.onBars = !!m.ob; inp.running = !!m.rn;
+      inp.pos = { x: +m.p[0], y: +m.p[1], z: +m.p[2] }; inp.tp = m.tp; inp.yaw = +m.yw || 0; inp.moving = !!m.m; inp.shield = !!m.s; inp.post = Math.max(0, Math.min(2, m.ps | 0)); inp.layer = m.ly === undefined ? undefined : (m.ly | 0); inp.onBars = !!m.ob; inp.running = !!m.rn; inp.clingLip = typeof m.cl === 'number' ? m.cl : null; inp.clingD = m.cd | 0;
       if (Array.isArray(m.h)) inp.hands = m.h.map(v => ({ x: +v[0], y: +v[1], z: +v[2] }));
       if (Array.isArray(m.k)) inp.tips = m.k.map(v => ({ x: +v[0], y: +v[1], z: +v[2] }));
     }
@@ -898,7 +901,7 @@ function guestSend(inp, edges, now) {
   const net = S.net, me = S.me; if (!net) return;
   if (edges) net.pub('act', { cid: net.cid, e: edges });
   if (now - net.inT < 66) return; net.inT = now;
-  const m = { cid: net.cid, p: [q2(me.x), q2(me.y), q2(me.z)], yw: q2(me.yaw), m: me.moving ? 1 : 0, s: me.shield ? 1 : 0, tp: me.tp, ps: me.post | 0, ly: me.layer | 0, ob: me.onBars ? 1 : 0, rn: me.running ? 1 : 0 };
+  const m = { cid: net.cid, p: [q2(me.x), q2(me.y), q2(me.z)], yw: q2(me.yaw), m: me.moving ? 1 : 0, s: me.shield ? 1 : 0, tp: me.tp, ps: me.post | 0, ly: me.layer | 0, ob: me.onBars ? 1 : 0, rn: me.running ? 1 : 0, cl: me.cling ? Math.round(me.cling.lip * 100) / 100 : null, cd: me.cling ? me.cling.d : 0 };
   if (inp.hands && inp.hands.length) m.h = inp.hands.map(h => [q2(h.x), q2(h.y), q2(h.z)]);
   if (inp.tips && inp.tips.length) m.k = inp.tips.map(h => [q2(h.x), q2(h.y), q2(h.z)]);
   net.pub('in', m);
@@ -1187,7 +1190,7 @@ function frame(time) {
       rig.position.set(me.x - (hx * cs + hz * sn), me.y + xr.eye + sink, me.z - (-hx * sn + hz * cs));
     } else {
       rig.rotation.set(0, 0, 0); rig.position.set(me.x, me.y, me.z);
-      const eye = me.stun > 0 ? 1.3 : me.onBars ? 1.55 : POST_EYE[me.post || 0];
+      const eye = me.cling ? Math.min(1.62, me.cling.lip + 0.1 - me.y) : me.stun > 0 ? 1.3 : me.onBars ? 1.55 : POST_EYE[me.post || 0];
       cam.position.set(0, cam.position.y + (eye - cam.position.y) * Math.min(1, dt * 8), 0);
       cam.rotation.set(S.look.pitch, S.look.yaw + Math.PI, 0, 'YXZ');
     }

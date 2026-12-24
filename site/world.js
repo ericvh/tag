@@ -266,6 +266,8 @@ export function createWorld(canvas) {
           if (hi < h - 0.01 && !(k + 1 < fl.length)) put(L.box, cx, hi - 0.05, cz, CELL, 0.1, CELL, 0, woodCol(c * 3 + k + 1, 0.08));   // a lid on a lower room with nothing over it
           for (let d = 0; d < 4; d++) {
             const ns = d === 0 || d === 2, ex = cx + DX[d] * (H2 - 0.025), ez = cz + DZ[d] * (H2 - 0.025), yaw = ns ? 0 : Math.PI / 2;
+            // the solid part between a lower room's lid and the deck, wherever it shows from outside
+            if (hi < h - 0.01 && !(k + 1 < fl.length) && (nbr(c, d) >= 0 ? edge(nbr(c, d), (d + 2) & 3) : 0) < h - 0.3) put(L.box, ex, (hi + h - 0.13) / 2, ez, CELL, h - 0.13 - hi, 0.05, yaw, woodCol(c * 4 + d + 7, 0.66));
             if (!F.uopen[(c * 4 + d) * 2 + k]) {                 // boards: weathered outside, black as a cellar inside
               put(L.box, ex + DX[d] * 0.012, (lo + hi) / 2 - 0.05, ez + DZ[d] * 0.012, CELL, hi - lo + 0.1, 0.025, yaw, woodCol(c * 4 + d + k, 0.66));
               put(L.box, ex - DX[d] * 0.012, (lo + hi) / 2 - 0.05, ez - DZ[d] * 0.012, CELL, hi - lo + 0.1, 0.025, yaw, woodCol(c * 4 + d + k, 0.07));
@@ -606,7 +608,7 @@ export function createWorld(canvas) {
       const own = me && a === me && opts.firstPerson;
       v.g.visible = !own;
       v.g.position.set(a.x, a.y + (a.ghost ? 0.25 + Math.sin(time * 2 + a.id) * 0.08 : 0), a.z);
-      v.g.rotation.y = a.yaw;
+      v.g.rotation.y = a.cling && a.cling.d !== undefined ? [Math.PI, Math.PI / 2, 0, -Math.PI / 2][a.cling.d & 3] : a.yaw;
       // Nobody's eyes give them away: you learn what someone is by what they do. Only with hidden
       // identities switched off (the easy game) do eyes glow, red for vampires and blue for humans.
       const k = g.opts && g.opts.conceal === false && a !== me ? (a.ghost ? 3 : a.role === 'vampire' ? 2 : 1) : 0;
@@ -625,6 +627,8 @@ export function createWorld(canvas) {
       let lT = sw, rT = -sw, lK = run ? 0.18 + Math.max(0, -cph) * (1.05 + fast * 0.4) : 0.04, rK = run ? 0.18 + Math.max(0, cph) * (1.05 + fast * 0.4) : 0.04;
       let lean = run ? 0.13 + fast * 0.16 : 0, hipY = 0.88, headX = 0;
       if (bars) { lT = Math.sin(v.phase) * 0.18; rT = -lT; lK = rK = 0.35; lean = 0; }
+      const cling = a.cling || a.clinging ? 1 : 0;
+      if (cling) { lT = -0.75 + (run ? Math.sin(v.phase) * 0.25 : 0); rT = -0.75 - (run ? Math.sin(v.phase) * 0.25 : 0); lK = rK = 1.25; lean = -0.06; }   // knees up, feet against the boards
       if (cr > 0.01) {                                                   // squat: thighs forward, shins folded under, chest down over the knees
         const q = cr * (1 - pr);
         lT += (-1.7 + sw * 0.3 - lT) * q; rT += (-1.7 - sw * 0.3 - rT) * q; lK += (2.3 - lK) * q; rK += (2.3 - rK) * q;
@@ -656,6 +660,7 @@ export function createWorld(canvas) {
       if (a.waveT > 0 && a.held.length === 1) { rArm = -1.35 - pr * 1.2; rEl = 0.55; rz = Math.sin(time * 13) * 0.7; }                                                 // the cross, swept side to side
       if (a.shield) { lArm = -1.9; lEl = 1.7; lz = -0.55; }                  // forearm across the eyes
       if (a.climb || a.hang || a.climbing) { rArm = lArm = -2.9; rEl = lEl = 0.25; lz = rz = 0; }   // hauling themselves up
+      if (cling) { const sh = run ? Math.sin(v.phase) * 0.3 : 0; rArm = -1.6; lArm = -1.6; rEl = lEl = 1.45; rz = -0.12 - Math.max(0, sh); lz = 0.12 + Math.max(0, -sh); }   // elbows bent, hands on the lip, shuffling sideways
       if (bars) { rArm = -3.0 + Math.max(0, Math.sin(v.phase)) * 0.3; lArm = -3.0 + Math.max(0, -Math.sin(v.phase)) * 0.3; rEl = lEl = 0.12; lz = rz = 0; }   // hand over hand along the bars
       if (a.pose) { rArm = lArm = -2.5; rEl = lEl = 0.05; lz = rz = 0; }     // Hightower: both arms up to meet the partner's
       if (a.stun > 0) { rArm = lArm = -2.5; rEl = lEl = 1.5; }               // hands on head, counting
