@@ -4,6 +4,11 @@ extends Node3D
 ## world/field_view.gd, the players are world/figure.gd. This file is the glue: the lobby, the
 ## controls, the events (sound, speech, words on screen) and the game loop.
 
+## Features that live in files of their own. Each is made with .new(), added to the tree if it is a Node that
+## has no parent yet, and given setup(main). A file that is not there is passed over.
+const PARTS: Array[String] = [
+]
+
 const STEP_DT := 1.0 / 60
 const PLAYER_SPEED := 3.5
 const SNAP := PI / 6
@@ -21,10 +26,26 @@ var players := 8
 var team_on := true
 var me_i := -1               # which member of the team is you; -1 for a stranger
 var start_as := "deal"       # deal, human, vampire
-var hightower := "off"       # off, npc
+var hightower := "off"       # off, npc, you
 var dark := "dark"           # moonlit, dark, pitch
 
+var skill := "normal"        # easy, normal, hard
+var conceal := true          # hidden identities
+var sunrise := 120
+var ground := "mulch"        # mulch, lava
+var spoken := true
+var vignette := false        # darken the edges of sight while the stick moves you
+const KEEP: Array[String] = ["field_i", "players", "team_on", "me_i", "start_as", "hightower", "dark", "skill", "conceal", "sunrise", "ground", "spoken", "vignette"]
+
 # ---- a game in progress ----
+var paused := false
+var can_pause := true        # a room carries on without you
+var over_info := {}
+var howls := 0
+var menu: Menu
+var pages: GamePages
+var parts: Array = []
+var aims: Array[XRController3D] = []     # where each controller points, for the menu's laser
 var mode := "lobby"
 var F := {}
 var g := {}
@@ -36,7 +57,6 @@ var acc := 0.0
 var slow := 0.0
 var pending := {}            # one-shot inputs, used by the next step and then forgotten
 var line_t := {}
-var over_text := ""
 var log_lines: Array = []
 var banner_text := ""
 var banner_until := 0.0
@@ -75,11 +95,24 @@ func _ready() -> void:
 	fields = fd.presets + fd.random
 	cast = JSON.parse_string(FileAccess.get_file_as_string("res://data/cast.json"))
 	Figure.load_data()
+	var args := OS.get_cmdline_user_args()
+	if not args.has("--autoplay"): _load_settings()
 	_build_rig()
 	_build_sounds()
+	menu = Menu.new()
+	add_child(menu)
+	menu.setup(self, xr or args.has("--panel"))
+	pages = GamePages.new()
+	pages.setup(self)
+	for path in PARTS:
+		if not ResourceLoader.exists(path): continue
+		var part = load(path).new()
+		parts.append(part)
+		part.setup(self)
+		if part is Node and part.get_parent() == null: add_child(part)
 	_show_field()
+	menu.open("game")
 	# for checking without a person: `-- --autoplay [seconds] [--shot=file.png]` starts a game, wanders about, and quits
-	var args := OS.get_cmdline_user_args()
 	if args.has("--autoplay"):
 		for a in args:
 			if a.begins_with("--field="): field_i = int(a.get_slice("=", 1))
@@ -130,6 +163,11 @@ func _build_rig() -> void:
 		h.pose = &"grip"
 		origin.add_child(h)
 		hands.append(h)
+		var aim := XRController3D.new()
+		aim.tracker = h.tracker
+		aim.pose = &"aim"
+		origin.add_child(aim)
+		aims.append(aim)
 		# a plain glove, so you can see where your hands are
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -143,6 +181,7 @@ func _build_rig() -> void:
 	var iface := XRServer.find_interface("OpenXR")
 	if iface != null and iface.is_initialized():
 		xr = true
+		iface.pose_recentered.connect(func() -> void: menu.recenter())
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	else:
@@ -202,12 +241,52 @@ func _lineup() -> void:
 	cam.global_position = Vector3(0, 1.3, F.bz + 12.5)
 	cam.look_at(Vector3(0, 1.0, F.bz + 6.0))
 
+# =============================== options ===============================
+
+func _load_settings() -> void:
+	if not FileAccess.file_exists("user://settings.json"): return
+	var d = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json"))
+	if not (d is Dictionary): return
+	for k in KEEP:
+		if not d.has(k): continue
+		var v = d[k]
+		if get(k) is int and v is float: v = int(v)
+		if typeof(v) == typeof(get(k)): set(k, v)
+	field_i = clampi(field_i, 0, fields.size() - 1)
+	players = clampi(players, 5, 14)
+
+func save_settings() -> void:
+	var d := {}
+	for k in KEEP: d[k] = get(k)
+	var f := FileAccess.open("user://settings.json", FileAccess.WRITE)
+	if f != null: f.store_string(JSON.stringify(d))
+
+## The options of tonight's game, as Sim.createGame wants them.
+func game_opts() -> Dictionary:
+	return { players = players, humans = 1, skill = skill, conceal = conceal, sunrise = sunrise, dark = dark, hightower = hightower, startAs = start_as }
+
+func team_choices() -> Array:
+	return [[true, cast.teams[0].name if cast.teams.size() else "The cast"], [false, "Strangers"]]
+
+## Play on a field from somewhere else: the designer, or a code typed in. A name already used by such a field is replaced.
+func use_field(name: String, code: String) -> void:
+	var at := -1
+	for i in fields.size():
+		if fields[i].get("own", false) and fields[i].name == name: at = i
+	if at < 0:
+		at = fields.size(); fields.append({})
+	fields[at] = { name = name, code = code, own = true }
+	field_i = at
+	_show_field()
+	save_settings()
+	menu.refresh()
+
 func _field() -> Dictionary:
 	return fields[field_i % fields.size()]
 
 func _show_field() -> void:
 	F = Sim.compileField(Sim.decodeField(_field().code))
-	field_view.build(F, "lava")
+	field_view.build(F, ground)
 	env.fog_depth_end = 90.0
 
 # =============================== sound and speech ===============================
@@ -282,7 +361,7 @@ func say_line(key: String, a: Sim.Agent, rng: float, bubble := true, everywhere 
 	return speak("The game, is afoot!" if key == "call" else text, _style(key), 1.0 - d / (rng * 1.2))
 
 func speak(text: String, style: String, vol: float) -> bool:
-	if tts_voice == "": return false
+	if tts_voice == "" or not spoken: return false
 	var s: Array = SAY.get(style, SAY.plain)
 	DisplayServer.tts_speak(text, tts_voice, int(clampf(vol, 0.2, 1.0) * 100), s[0], s[1])
 	return true
@@ -315,7 +394,7 @@ func _team() -> Array:
 	return cast.teams[0].members if (team_on and cast.teams.size()) else []
 
 func start_game() -> void:
-	var o := { players = players, humans = 1, skill = "normal", conceal = true, sunrise = 120, dark = dark, hightower = hightower, startAs = start_as }
+	var o := game_opts()
 	var team := _team()
 	var mine = team[me_i] if (me_i >= 0 and me_i < team.size()) else null
 	var others := []
@@ -343,7 +422,9 @@ func start_game() -> void:
 		add_child(n)
 		weapon_nodes.append(n)
 	env.fog_depth_end = FOG_END.get(dark, 21.0)
-	mode = "play"; acc = 0.0; slow = 0.0; pending.clear(); line_t.clear(); log_lines.clear(); over_text = ""; duck_steps = 0; sneak = false
+	menu.close()
+	paused = false; howls = 0; over_info = {}
+	mode = "play"; acc = 0.0; slow = 0.0; pending.clear(); line_t.clear(); log_lines.clear(); duck_steps = 0; sneak = false
 	grip = [false, false]
 	yaw = me.yaw; pitch = 0.0
 	if xr:
@@ -357,8 +438,20 @@ func start_game() -> void:
 	note("You are number %d%s." % [me.num, (", " + me.name) if me.name != "" else ""])
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not xr and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+## The menu button: stop everything (or, in a room, only yourself) and offer the way out.
+func time_out() -> void:
+	if mode != "play" or g.phase == "over": return
+	paused = can_pause
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu.open("pause")
+
+func resume() -> void:
+	paused = false
+	menu.close()
+	if not xr and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
 func end_game() -> void:
-	mode = "lobby"
+	mode = "lobby"; paused = false; _faced = false
 	for f in figures: f.queue_free()
 	figures.clear()
 	for w in weapon_nodes: w.queue_free()
@@ -367,6 +460,7 @@ func end_game() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	env.fog_depth_end = 90.0
 	if xr: origin.rotation.y = 0.0
+	menu.open("game")
 
 func _weapon_node(kind: String) -> Node3D:
 	var n := Node3D.new()
@@ -402,21 +496,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	var k: int = e.physical_keycode
 	if mode == "lobby":
-		match k:
-			KEY_RIGHT: field_i = (field_i + 1) % fields.size(); _show_field()
-			KEY_LEFT: field_i = (field_i + fields.size() - 1) % fields.size(); _show_field()
-			KEY_UP: players = mini(14, players + 1)
-			KEY_DOWN: players = maxi(5, players - 1)
-			KEY_T: team_on = not team_on
-			KEY_M: _next_me(1)
-			KEY_N: start_as = { "deal": "human", "human": "vampire", "vampire": "deal" }[start_as]
-			KEY_H: hightower = "npc" if hightower == "off" else "off"
-			KEY_K: dark = { "moonlit": "dark", "dark": "pitch", "pitch": "moonlit" }[dark]
-			KEY_ENTER, KEY_SPACE: start_game()
+		if k == KEY_ENTER and menu.current == "game": start_game()
 		return
-	if g.phase == "over":
-		if k == KEY_ENTER or k == KEY_SPACE or k == KEY_ESCAPE: end_game()
+	if k == KEY_ESCAPE:
+		if g.phase == "over": end_game()
+		elif menu.is_open: resume()
+		else: time_out()
 		return
+	if menu.is_open: return
 	match k:
 		KEY_SPACE: pending.jump = true
 		KEY_X: pending.lower = true
@@ -429,32 +516,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_1: pending.bat = yaw
 		KEY_2: pending.snatch = true
 		KEY_3: pending.mes = true
-		KEY_ESCAPE: end_game()
-
-func _next_me(step: int) -> void:
-	var n := _team().size()
-	me_i = ((me_i + 1 + step + (n + 1)) % (n + 1)) - 1 if n else -1
 
 func _pressed(key: String, down: bool) -> bool:
 	var before: bool = was.get(key, false)
 	was[key] = down
 	return down and not before
-
-## Buttons in the lobby, on the controllers: sticks choose, A starts.
-func _lobby_xr() -> void:
-	var l := hands[0].get_vector2("primary")
-	var r := hands[1].get_vector2("primary")
-	if _pressed("l+x", l.x > 0.7): field_i = (field_i + 1) % fields.size(); _show_field()
-	if _pressed("l-x", l.x < -0.7): field_i = (field_i + fields.size() - 1) % fields.size(); _show_field()
-	if _pressed("l+y", l.y > 0.7): players = mini(14, players + 1)
-	if _pressed("l-y", l.y < -0.7): players = maxi(5, players - 1)
-	if _pressed("r+x", r.x > 0.7): _next_me(1)
-	if _pressed("r-x", r.x < -0.7): _next_me(-1)
-	if _pressed("r+y", absf(r.y) > 0.7): team_on = not team_on
-	if _pressed("bx", hands[0].is_button_pressed("ax_button")): start_as = { "deal": "human", "human": "vampire", "vampire": "deal" }[start_as]
-	if _pressed("by", hands[0].is_button_pressed("by_button")): dark = { "moonlit": "dark", "dark": "pitch", "pitch": "moonlit" }[dark]
-	if _pressed("rb", hands[1].is_button_pressed("by_button")): hightower = "npc" if hightower == "off" else "off"
-	if _pressed("ra", hands[1].is_button_pressed("ax_button")): start_game()
 
 ## This frame's input for the rules, from a keyboard and mouse.
 func _input_flat() -> Dictionary:
@@ -499,7 +565,7 @@ func _input_xr(dt: float) -> Dictionary:
 	last_head = head
 	inp.rdx = clampf(d.x, -0.5, 0.5); inp.rdz = clampf(d.z, -0.5, 0.5)
 	if _pressed("jump", hands[1].is_button_pressed("ax_button")): pending.jump = true
-	if _pressed("menu", hands[0].is_button_pressed("menu_button")): end_game(); return {}
+	if _pressed("menu", hands[0].is_button_pressed("menu_button")): time_out()
 	if _pressed("bat", hands[1].is_button_pressed("primary_click")): pending.bat = yaw
 	inp.shield = hands[0].is_button_pressed("ax_button") and me.role == "human"
 	if _pressed("snatch", hands[0].is_button_pressed("ax_button")) and me.role == "vampire": pending.snatch = true
@@ -573,8 +639,10 @@ func _process(dt: float) -> void:
 	if mode == "lobby":
 		_lobby(dt); return
 	var inp := _input_xr(dt) if xr else _input_flat()
-	if mode != "play": return            # left the game from the menu button
-	if g.phase != "over":
+	if mode != "play": return
+	if menu.is_open and not paused: pending.clear(); inp = { yaw = yaw }      # in a room, busy with the menu
+	if paused: acc = 0.0; pending.clear()
+	elif g.phase != "over":
 		acc = minf(acc + dt, 0.1)
 		var first := true
 		while acc >= STEP_DT:
@@ -589,7 +657,6 @@ func _process(dt: float) -> void:
 		if slow > 2.0:
 			slow = 0.0; Sim.botCounts(g)
 		_events()
-	elif xr and (_pressed("ra", hands[1].is_button_pressed("ax_button")) or _pressed("by0", hands[0].is_button_pressed("by_button"))): end_game(); return
 	if mode != "play": return
 	# everyone where the rules put them
 	for a: Sim.Agent in g.agents:
@@ -619,22 +686,26 @@ func _process(dt: float) -> void:
 		cam.rotation = Vector3(pitch, yaw + PI, 0)
 	_hud()
 
+var _faced := false          # the room has been turned so that the wearer looks at the field
+
 func _lobby(dt: float) -> void:
 	if xr:
-		_lobby_xr()
-		origin.global_position = Vector3(0, 2.5, F.bz + 3.0)
+		var at := Vector3(0, 0, F.bz + 4.0)
+		if not _faced and cam.position.length() > 0.2:
+			_faced = true
+			origin.rotation.y = 0.0
+			var f := -cam.global_basis.z
+			origin.rotation.y = -atan2(-f.x, -f.z)
+			origin.global_position = at - origin.global_basis * Vector3(cam.position.x, 0, cam.position.z)
+			menu.recenter()
+		if _pressed("menu", hands[0].is_button_pressed("menu_button")): menu.recenter()
 	else:
 		orbit += dt * 0.12
 		var dist: float = F.bz + 14.0
 		cam.global_position = Vector3(sin(orbit) * dist, 13.0, cos(orbit) * dist)
 		cam.look_at(Vector3(0, 1.2, 0))
-	var team := _team()
-	var who: String = "a stranger" if (me_i < 0 or me_i >= team.size()) else team[me_i].name
-	var text := "VAMPIRE TAG\n\n%s\n%d players  ·  %s  ·  you are %s\nyour card: %s  ·  the night: %s  ·  Hightower: %s\n\n" % [_field().name, players, (cast.teams[0].name if team_on else "strangers"), who,
-		{ "deal": "as dealt", "human": "human", "vampire": "the vampire" }[start_as], dark, "computer players" if hightower == "npc" else "off"]
-	text += ("Left stick: field, players   Right stick: who you are, team on or off\nX: your card   Y: the night   B: Hightower   A: start" if xr
-		else "Left/Right: field   Up/Down: players   T: team   M: who you are\nN: your card   K: the night   H: Hightower   Enter: start")
-	_show(text)
+		menu.recenter()
+	_show("")
 
 func _show(text: String) -> void:
 	if xr: hud.text = text
@@ -643,8 +714,7 @@ func _show(text: String) -> void:
 func _hud() -> void:
 	var lines := PackedStringArray()
 	if g.phase == "over":
-		lines.append(over_text)
-		lines.append("A or Enter: back to the lobby")
+		pass
 	else:
 		if now < banner_until: lines.append(banner_text + "\n")
 		if me.stun > 0: lines.append("%d one-thousand. You touched the ground: rooted until ten." % mini(10, floori(10 - me.stun) + 1))
@@ -692,6 +762,7 @@ func _events() -> void:
 				else:
 					note("%s and %s raised a tower. Both human." % [tag(a), tag(b)]); say_line("awkward", a, 16.0)
 			"howl":
+				howls += 1
 				var own := _lines_for(a, "turned")
 				if own.is_empty() or not say_line("turned", a, 40.0):
 					if own.is_empty(): figures[a.id].say("Awoooo!", Color("ff8d84"), 2.6, now)
@@ -765,11 +836,20 @@ func _events() -> void:
 	g.events.clear()
 
 func _over(o: Dictionary) -> void:
+	var title := ""
+	var text := ""
 	if o.result == "sunrise":
 		var a: Sim.Agent = g.agents[o.agent]
-		over_text = "Sunrise. You made it. The last %s on the field, and nobody found you." % o.kind if a == me else "Sunrise for %s, the last %s, who stayed out of sight until dawn." % [tag(a), o.kind]
-	elif o.result == "vampires": over_text = "Everyone is a vampire. The count ran all the way to %d." % g.N
-	else: over_text = "Everyone is human again. The count ran all the way to %d. The night belongs to the living." % g.N
-	if me.ghost: over_text += " You watched the end as a ghost."
-	over_text += "\nTags %d  ·  stakes %d" % [me.tags, me.stakes]
+		title = "Sunrise. You made it." if a == me else "Sunrise for %s." % tag(a)
+		text = "The last %s on the field, and nobody found you." % o.kind if a == me else "%s was the last %s and stayed out of sight until dawn." % [tag(a), o.kind]
+	elif o.result == "vampires":
+		title = "Everyone is a vampire."
+		text = "The count ran all the way to %d.%s" % [g.N, " A good night for your side." if me.role == "vampire" else ""]
+	else:
+		title = "Everyone is human again."
+		text = "The count ran all the way to %d. The night belongs to the living." % g.N
+	if me.ghost: text += " You watched the end as a ghost."
+	var played := maxf(0.0, g.t - g.playAt)
+	over_info = { title = title, text = text, stats = [["%d:%02d" % [int(played / 60), int(played) % 60], "game length"], [me.tags, "humans you turned"], [me.stakes, "vampires you staked"], [howls, "howls in all"]] }
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu.open("over")
