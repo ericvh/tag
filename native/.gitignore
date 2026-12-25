@@ -1,0 +1,6 @@
+.godot/
+*.import
+android/
+*.apk
+*.aab
+*.tmp

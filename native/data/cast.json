@@ -1,0 +1,3309 @@
+{
+ "teams": [
+  {
+   "name": "Team Fiasco",
+   "members": [
+    {
+     "id": "tfheroicnude",
+     "name": "Heroic Nude",
+     "look": {
+      "sex": "m",
+      "height": 186,
+      "weight": 88,
+      "skin": 2,
+      "hairColor": 3,
+      "hair": "crop",
+      "outfit": "none",
+      "legs": "jeans",
+      "glasses": false,
+      "beard": "none",
+      "cape": false,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "A nudist superhero. Booming, noble, entirely unashamed. Announces everything he does. Believes clothing is the true villain.",
+     "lines": {
+      "gotWeapon": [
+       "Behold! Justice, and nowhere to holster it!",
+       "A weapon! I shall carry it proudly, as I carry everything."
+      ],
+      "tagged": [
+       "Fear not, citizen. The night is clothing-optional.",
+       "Welcome! We have no dress code."
+      ],
+      "staked": [
+       "Rise, citizen! You are free, as I am free!",
+       "Another soul liberated!"
+      ],
+      "stunned": [
+       "The ground! My one weakness, besides trousers.",
+       "Curses! Mulch, where mulch should never be!"
+      ],
+      "ghost": [
+       "I had nothing to hide! Nothing!"
+      ],
+      "awkward": [
+       "I have stood in more awkward breezes."
+      ],
+      "win": [
+       "Justice prevails, unclothed and unbowed!"
+      ],
+      "lose": [
+       "A hero knows when to get dressed. This is not that day."
+      ]
+     }
+    },
+    {
+     "id": "tfbucknaked",
+     "name": "Buck Naked",
+     "look": {
+      "sex": "m",
+      "height": 174,
+      "weight": 68,
+      "skin": 0,
+      "hairColor": 5,
+      "hair": "long",
+      "outfit": "long",
+      "legs": "jeans",
+      "glasses": false,
+      "beard": "none",
+      "cape": false,
+      "mask": true,
+      "streamers": false,
+      "shield": "CENSORED",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "Heroic Nude's loyal sidekick. Dressed head to toe in black, slightly embarrassed, forever moving the CENSORED shield to where it is needed. Calls him boss.",
+     "lines": {
+      "turned": [
+       "Bite me."
+      ],
+      "gotWeapon": [
+       "Got one, boss! No, you cannot hold it there.",
+       "Weapon secured. Shield still up."
+      ],
+      "tagged": [
+       "Sorry. Boss says everyone joins eventually.",
+       "Nothing personal. It is a night job."
+      ],
+      "staked": [
+       "You are welcome. Now somebody cover him, please.",
+       "Back to human. Shield up, eyes front."
+      ],
+      "stunned": [
+       "Boss! I am down! Guard your own everything!",
+       "Ten count. Nobody look at the boss."
+      ],
+      "ghost": [
+       "I was human! I was the dressed one!"
+      ],
+      "awkward": [
+       "I have seen worse. I work for worse."
+      ],
+      "win": [
+       "We did it, boss. Please put something on."
+      ],
+      "lose": [
+       "Next time, boss. With trousers. Just a thought."
+      ]
+     }
+    },
+    {
+     "id": "tfstupidprick",
+     "name": "Stupid Prick",
+     "look": {
+      "sex": "m",
+      "height": 181,
+      "weight": 72,
+      "skin": 5,
+      "hairColor": 5,
+      "hair": "longpony",
+      "outfit": "tank",
+      "legs": "checker",
+      "glasses": false,
+      "beard": "none",
+      "cape": false,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "Loud and cocky. Sure that every plan of his is brilliant, right up until it is not, and then it was the mulch that moved.",
+     "lines": {
+      "gotWeapon": [
+       "Ha! Told you it was over here.",
+       "Mine. Finders keepers, losers get bitten."
+      ],
+      "tagged": [
+       "Too slow! Welcome to the cool team.",
+       "Gotcha. Nice running, by the way. Really."
+      ],
+      "staked": [
+       "You are welcome! Say it. Say thanks, genius.",
+       "Saved you. Again. Keep count."
+      ],
+      "stunned": [
+       "That does not count! The wood moved!",
+       "I meant to do that."
+      ],
+      "ghost": [
+       "Seriously? I told you I was human!"
+      ],
+      "awkward": [
+       "That was your idea."
+      ],
+      "win": [
+       "Never in doubt."
+      ],
+      "lose": [
+       "The teams were unfair. Rematch."
+      ]
+     }
+    },
+    {
+     "id": "tfmasterbo",
+     "name": "Master Bo",
+     "look": {
+      "sex": "m",
+      "height": 165,
+      "weight": 57,
+      "skin": 5,
+      "hairColor": 6,
+      "hair": "bun",
+      "outfit": "robe",
+      "legs": "jeans",
+      "glasses": false,
+      "beard": "chin",
+      "cape": false,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "An ancient master. Unhurried and kind, never raises his voice, speaks in calm sayings. Treats every game of tag as a lesson.",
+     "lines": {
+      "gotWeapon": [
+       "The stake finds the patient hand.",
+       "One does not seek the cross. One arrives at it."
+      ],
+      "tagged": [
+       "The student becomes the night. Walk softly.",
+       "Do not be troubled. Even the moon has a dark side."
+      ],
+      "staked": [
+       "Return to yourself. The lesson is complete.",
+       "Breathe. You are human again."
+      ],
+      "stunned": [
+       "Even the master's foot finds the earth.",
+       "Ten breaths. A good time to reflect."
+      ],
+      "ghost": [
+       "A hasty stake teaches only the one who holds it."
+      ],
+      "awkward": [
+       "Two humans, one tower. There is wisdom here somewhere."
+      ],
+      "win": [
+       "Well played, all. Now, tea."
+      ],
+      "lose": [
+       "To lose well is also a skill. I am very skilled."
+      ]
+     }
+    },
+    {
+     "id": "tfoverdresser",
+     "name": "Overdresser",
+     "look": {
+      "sex": "m",
+      "height": 178,
+      "weight": 86,
+      "skin": 7,
+      "hairColor": 5,
+      "hair": "beanie",
+      "outfit": "layers",
+      "legs": "jeans",
+      "glasses": true,
+      "beard": "none",
+      "cape": false,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "The villain. Wears far too many clothes and is always too warm. Sworn enemy of Heroic Nude. Monologues about layers.",
+     "lines": {
+      "gotWeapon": [
+       "A stake! Into the third coat pocket with you.",
+       "Excellent. I have a pocket for this. I have nine."
+      ],
+      "tagged": [
+       "Join me. There is a spare scarf with your name on it.",
+       "Bitten! Now bundle up. The night is draughty."
+      ],
+      "staked": [
+       "Human again? Then take a coat. Take two.",
+       "Saved. You look cold. Everyone looks cold."
+      ],
+      "stunned": [
+       "Curses! I cannot bend in this many trousers!",
+       "Down, in all seven layers."
+      ],
+      "ghost": [
+       "I was human under all this! You never looked!"
+      ],
+      "awkward": [
+       "This is why I wear gloves."
+      ],
+      "win": [
+       "Victory! And I never even unzipped."
+      ],
+      "lose": [
+       "You have not seen the last of my wardrobe!"
+      ]
+     }
+    },
+    {
+     "id": "tffettegalante",
+     "name": "Fette Galante",
+     "look": {
+      "sex": "m",
+      "height": 183,
+      "weight": 78,
+      "skin": 2,
+      "hairColor": 1,
+      "hair": "widehat",
+      "outfit": "trench",
+      "legs": "jeans",
+      "glasses": false,
+      "beard": "none",
+      "cape": false,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "The world's most dramatic French vampire hunter, in a trench coat and a giant wide-brimmed hat. Grand pronouncements. Has hunted vampires in finer cities than this and will tell you about each.",
+     "lines": {
+      "gotWeapon": [
+       "Voilà! The stake. Tonight, mes amis, we hunt.",
+       "Ah, the cross. In Paris we call this, also, the cross."
+      ],
+      "tagged": [
+       "Quelle tragédie. The hunter becomes the hunted.",
+       "Pardon. It is the curse. Bienvenue."
+      ],
+      "staked": [
+       "Et voilà! Galante always closes the case.",
+       "You are saved. No, do not thank me. Thank me."
+      ],
+      "stunned": [
+       "Sacrebleu! The ground! Ten seconds of shame!",
+       "Zut! Not the coat. Anything but the coat."
+      ],
+      "ghost": [
+       "Non! I was human! Magnificently human!"
+      ],
+      "awkward": [
+       "In France, we do not speak of this."
+      ],
+      "win": [
+       "The night is ours. Champagne!"
+      ],
+      "lose": [
+       "A setback. Galante has had setbacks in finer cities."
+      ]
+     }
+    },
+    {
+     "id": "tffang",
+     "name": "Cardinal Fang",
+     "look": {
+      "sex": "m",
+      "height": 172,
+      "weight": 65,
+      "skin": 4,
+      "hairColor": 2,
+      "hair": "long",
+      "outfit": "tee",
+      "legs": "shorts",
+      "glasses": false,
+      "beard": "none",
+      "cape": false,
+      "mask": false,
+      "streamers": true,
+      "shield": "",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "A BMX kid who never quite got off the bike: streamers on his wrists, long hair, and everything is either a trick or a wipeout. Easygoing. Says dude.",
+     "lines": {
+      "gotWeapon": [
+       "Sick. Stake acquired.",
+       "Got it, dude. Handlebars not included."
+      ],
+      "tagged": [
+       "Gnarly. You are on the night crew now.",
+       "Tag, dude. Cardinal Fang by name."
+      ],
+      "staked": [
+       "Clean landing, dude. You are human.",
+       "Stuck it. Welcome back."
+      ],
+      "stunned": [
+       "Wipeout! Total wipeout.",
+       "Bailed. Ten count, no big deal."
+      ],
+      "ghost": [
+       "Not cool, dude. I was human."
+      ],
+      "awkward": [
+       "Well, that was a bail."
+      ],
+      "win": [
+       "Raddest night ever."
+      ],
+      "lose": [
+       "Good run. Go again?"
+      ]
+     }
+    },
+    {
+     "id": "tfdarkoverlord",
+     "name": "Dark Overlord",
+     "look": {
+      "sex": "m",
+      "height": 189,
+      "weight": 82,
+      "skin": 7,
+      "hairColor": 0,
+      "hair": "longpony",
+      "outfit": "long",
+      "legs": "jeans",
+      "glasses": false,
+      "beard": "none",
+      "cape": true,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "The self-declared Dark Overlord: black cape, long black ponytail. Speaks of himself in the third person, grandly. Everything is his domain, the swings included.",
+     "lines": {
+      "gotWeapon": [
+       "The Dark Overlord claims this weapon. And this deck.",
+       "A weapon for the Overlord. As foretold."
+      ],
+      "tagged": [
+       "Kneel. You serve the Dark Overlord now.",
+       "Welcome to the darkness. There are no refunds."
+      ],
+      "staked": [
+       "The Overlord is merciful. You may live.",
+       "Rise, mortal. The Overlord permits it."
+      ],
+      "stunned": [
+       "The ground dares touch the Dark Overlord?",
+       "This mulch will be remembered. And punished."
+      ],
+      "ghost": [
+       "Fools! The Overlord was human!"
+      ],
+      "awkward": [
+       "The Overlord was never here."
+      ],
+      "win": [
+       "All is as the Dark Overlord planned."
+      ],
+      "lose": [
+       "The Overlord allows you this one."
+      ]
+     }
+    },
+    {
+     "id": "tfearthquake",
+     "name": "Earthquake",
+     "look": {
+      "sex": "m",
+      "height": 192,
+      "weight": 136,
+      "skin": 0,
+      "hairColor": 3,
+      "hair": "buzz",
+      "outfit": "tee",
+      "legs": "jeans",
+      "glasses": false,
+      "beard": "full",
+      "cape": false,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "Enormous and cheerful. The deck shakes when he runs. Calls everyone potatoes.",
+     "lines": {
+      "gotWeapon": [
+       "Look what I got, potatoes!",
+       "Stake time, you little spuds!"
+      ],
+      "tagged": [
+       "Got you, potato!",
+       "You are a night potato now."
+      ],
+      "staked": [
+       "Back to a regular potato. You are welcome.",
+       "There you go, potato. Good as new."
+      ],
+      "stunned": [
+       "Aw, potatoes.",
+       "Ground got me. Count it out, potatoes."
+      ],
+      "ghost": [
+       "I was a human potato!"
+      ],
+      "awkward": [
+       "Well, that was two potatoes holding hands."
+      ],
+      "win": [
+       "Good game, potatoes!"
+      ],
+      "lose": [
+       "You got me, potatoes. This time."
+      ]
+     }
+    },
+    {
+     "id": "tfglitterpants",
+     "name": "Glitter Pants",
+     "look": {
+      "sex": "f",
+      "height": 168,
+      "weight": 60,
+      "skin": 1,
+      "hairColor": 0,
+      "hair": "long",
+      "outfit": "tee",
+      "legs": "glitter",
+      "glasses": false,
+      "beard": "none",
+      "cape": false,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "none",
+      "fur": 0,
+      "logo": {
+       "kind": "emblem",
+       "emblem": "star",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "Her trousers are very, very shiny and she would not have it any other way. Bright, quick, delighted with everything. Cannot hide to save her life and has made her peace with it.",
+     "lines": {
+      "gotWeapon": [
+       "Ooh, pointy! Mine!",
+       "Got one! It does not sparkle, but it will do."
+      ],
+      "tagged": [
+       "Gotcha! You never saw me coming. Somehow.",
+       "Welcome to the night. We shimmer."
+      ],
+      "staked": [
+       "There! Human again, and look how you shine.",
+       "Saved you. You may thank the trousers."
+      ],
+      "stunned": [
+       "Mulch! On the sequins!",
+       "Down I go. Still fabulous. Count it out."
+      ],
+      "ghost": [
+       "I was human! Who stakes someone this shiny?"
+      ],
+      "awkward": [
+       "Well, at least one of us looked good."
+      ],
+      "win": [
+       "We won, and I dazzled. A perfect night."
+      ],
+      "lose": [
+       "You only found me because of the trousers."
+      ]
+     }
+    },
+    {
+     "id": "tfbear",
+     "name": "Bear",
+     "look": {
+      "sex": "m",
+      "height": 198,
+      "weight": 140,
+      "skin": 0,
+      "hairColor": 2,
+      "hair": "crop",
+      "outfit": "none",
+      "legs": "jeans",
+      "glasses": false,
+      "beard": "none",
+      "cape": false,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "bear",
+      "fur": 0,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "A bear. An actual bear. Plays fair, says little, refers to himself as Bear. Surprisingly good at hiding for his size. Fond of honey and of naps.",
+     "lines": {
+      "gotWeapon": [
+       "Rrr. Bear has the pointy stick.",
+       "Bear found it. Bear keeps it."
+      ],
+      "tagged": [
+       "Bear hug. Sorry.",
+       "Grr. You are a night bear now."
+      ],
+      "staked": [
+       "There. Good as honey.",
+       "Bear fixed you. You are you again."
+      ],
+      "stunned": [
+       "Bear down. Bear counting.",
+       "Rrr. Mulch in the fur."
+      ],
+      "ghost": [
+       "Bear was human! Well. Bear was Bear."
+      ],
+      "awkward": [
+       "Rrr. Awkward."
+      ],
+      "win": [
+       "Good game. Now: honey."
+      ],
+      "lose": [
+       "Bear will remember this. After a nap."
+      ]
+     }
+    },
+    {
+     "id": "tfthrashbunny",
+     "name": "Thrash Bunny",
+     "look": {
+      "sex": "m",
+      "height": 205,
+      "weight": 122,
+      "skin": 0,
+      "hairColor": 2,
+      "hair": "crop",
+      "outfit": "jacket",
+      "legs": "jeans",
+      "glasses": false,
+      "beard": "none",
+      "cape": false,
+      "mask": false,
+      "streamers": false,
+      "shield": "",
+      "creature": "bunny",
+      "fur": 6,
+      "logo": {
+       "kind": "none",
+       "emblem": "moon",
+       "text": "",
+       "img": ""
+      }
+     },
+     "prompt": "A giant purple stuffed bunny in a leather jacket. Loud, fast, lives for the mosh pit. Equal parts stuffing and attitude.",
+     "lines": {
+      "gotWeapon": [
+       "Stake! Let us thrash!",
+       "Got it! Turn it up!"
+      ],
+      "tagged": [
+       "Welcome to the pit!",
+       "Bitten by a bunny. Tell your friends."
+      ],
+      "staked": [
+       "Back from the dead! Encore!",
+       "You are human! Now mosh!"
+      ],
+      "stunned": [
+       "Stage dive. Bad landing.",
+       "Mulch in my stuffing!"
+      ],
+      "ghost": [
+       "I was human! Well. I was stuffed. Same thing!"
+      ],
+      "awkward": [
+       "That was not very metal."
+      ],
+      "win": [
+       "Best gig ever!"
+      ],
+      "lose": [
+       "Bad set. We go again."
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "lines": [
+  {
+   "key": "call",
+   "when": "Dealing: the call that starts the game",
+   "text": "The game is afoot!",
+   "style": "price",
+   "fixed": true
+  },
+  {
+   "key": "tower",
+   "when": "Calling for a tower",
+   "text": "Who wants to form a tower?",
+   "style": "scream",
+   "fixed": true
+  },
+  {
+   "key": "towerYes",
+   "when": "Answering the tower call",
+   "text": "I do!",
+   "style": "scream",
+   "fixed": true
+  },
+  {
+   "key": "stakeUp",
+   "when": "Staking someone",
+   "text": "Stake up!",
+   "style": "human",
+   "fixed": true
+  },
+  {
+   "key": "crossUp",
+   "when": "Raising the cross",
+   "text": "Cross up!",
+   "style": "human",
+   "fixed": true
+  },
+  {
+   "key": "touch",
+   "when": "Holding a weapon out to be touched",
+   "text": "Touch this.",
+   "style": "human",
+   "fixed": true
+  },
+  {
+   "key": "flee",
+   "when": "Invoking the cross",
+   "text": "Flee, evil hellspawn!",
+   "style": "human",
+   "fixed": true
+  },
+  {
+   "key": "thanks",
+   "when": "Staked as a vampire, and human again",
+   "text": "Thank you, blessed mortal.",
+   "style": "hero",
+   "fixed": true
+  },
+  {
+   "key": "throwIt",
+   "when": "Vampire: mesmerizing someone",
+   "text": "Throw it.",
+   "style": "vamp",
+   "fixed": true
+  },
+  {
+   "key": "bat",
+   "when": "Vampire: turning into a bat",
+   "text": "Bat!",
+   "style": "vamp",
+   "fixed": true
+  },
+  {
+   "key": "snatch",
+   "when": "Vampire: the snatch",
+   "text": "Snatch!",
+   "style": "vamp",
+   "fixed": true
+  },
+  {
+   "key": "turned",
+   "when": "Bitten and turned: said in place of the howl. Leave empty to howl",
+   "text": [],
+   "style": "plain",
+   "optional": true
+  },
+  {
+   "key": "gotWeapon",
+   "when": "Picking up a stake or a cross",
+   "text": [
+    "Got one!"
+   ],
+   "style": "human"
+  },
+  {
+   "key": "tagged",
+   "when": "Vampire: just after biting someone",
+   "text": [
+    "Welcome to the night."
+   ],
+   "style": "vamp"
+  },
+  {
+   "key": "staked",
+   "when": "Just after staking a vampire",
+   "text": [
+    "Back among the living with you!"
+   ],
+   "style": "human"
+  },
+  {
+   "key": "stunned",
+   "when": "Touching the ground",
+   "text": [
+    "Oh, come on!"
+   ],
+   "style": "human"
+  },
+  {
+   "key": "ghost",
+   "when": "Staked while still human",
+   "text": [
+    "I was human!"
+   ],
+   "style": "ghost"
+  },
+  {
+   "key": "awkward",
+   "when": "After a tower that turned out to be two humans",
+   "text": [
+    "Well. That was awkward."
+   ],
+   "style": "plain"
+  },
+  {
+   "key": "win",
+   "when": "On the winning side at the end",
+   "text": [
+    "Good game."
+   ],
+   "style": "plain"
+  },
+  {
+   "key": "lose",
+   "when": "On the losing side at the end",
+   "text": [
+    "Next time."
+   ],
+   "style": "plain"
+  }
+ ],
+ "strangers": [
+  {
+   "sex": "f",
+   "height": 158,
+   "weight": 58,
+   "skin": 0,
+   "hairColor": 5,
+   "hair": "pony",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 184,
+   "weight": 85,
+   "skin": 5,
+   "hairColor": 7,
+   "hair": "bald",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 168,
+   "weight": 57,
+   "skin": 7,
+   "hairColor": 0,
+   "hair": "beanie",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 185,
+   "weight": 74,
+   "skin": 8,
+   "hairColor": 0,
+   "hair": "crop",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 159,
+   "weight": 49,
+   "skin": 0,
+   "hairColor": 3,
+   "hair": "pony",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 177,
+   "weight": 73,
+   "skin": 0,
+   "hairColor": 3,
+   "hair": "buzz",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 182,
+   "weight": 81,
+   "skin": 8,
+   "hairColor": 10,
+   "hair": "crop",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 178,
+   "weight": 73,
+   "skin": 5,
+   "hairColor": 3,
+   "hair": "crop",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 162,
+   "weight": 64,
+   "skin": 1,
+   "hairColor": 7,
+   "hair": "hood",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 166,
+   "weight": 61,
+   "skin": 1,
+   "hairColor": 7,
+   "hair": "curly",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 170,
+   "weight": 73,
+   "skin": 0,
+   "hairColor": 1,
+   "hair": "long",
+   "outfit": "hoodie",
+   "legs": "skirt",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 188,
+   "weight": 83,
+   "skin": 3,
+   "hairColor": 3,
+   "hair": "bald",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 175,
+   "weight": 71,
+   "skin": 2,
+   "hairColor": 6,
+   "hair": "buzz",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 187,
+   "weight": 88,
+   "skin": 7,
+   "hairColor": 8,
+   "hair": "shag",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 173,
+   "weight": 64,
+   "skin": 7,
+   "hairColor": 6,
+   "hair": "long",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 178,
+   "weight": 70,
+   "skin": 0,
+   "hairColor": 10,
+   "hair": "long",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 167,
+   "weight": 68,
+   "skin": 8,
+   "hairColor": 4,
+   "hair": "crop",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 176,
+   "weight": 64,
+   "skin": 5,
+   "hairColor": 1,
+   "hair": "curly",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 173,
+   "weight": 68,
+   "skin": 8,
+   "hairColor": 8,
+   "hair": "beanie",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 180,
+   "weight": 71,
+   "skin": 3,
+   "hairColor": 5,
+   "hair": "crop",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 164,
+   "weight": 57,
+   "skin": 3,
+   "hairColor": 1,
+   "hair": "bob",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 182,
+   "weight": 82,
+   "skin": 6,
+   "hairColor": 6,
+   "hair": "long",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 185,
+   "weight": 87,
+   "skin": 4,
+   "hairColor": 5,
+   "hair": "shag",
+   "outfit": "long",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 180,
+   "weight": 66,
+   "skin": 8,
+   "hairColor": 8,
+   "hair": "shag",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 167,
+   "weight": 56,
+   "skin": 6,
+   "hairColor": 1,
+   "hair": "crop",
+   "outfit": "long",
+   "legs": "skirt",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 174,
+   "weight": 66,
+   "skin": 0,
+   "hairColor": 5,
+   "hair": "crop",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 172,
+   "weight": 72,
+   "skin": 5,
+   "hairColor": 8,
+   "hair": "bun",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 174,
+   "weight": 76,
+   "skin": 1,
+   "hairColor": 9,
+   "hair": "hood",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 168,
+   "weight": 62,
+   "skin": 0,
+   "hairColor": 0,
+   "hair": "pony",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 183,
+   "weight": 67,
+   "skin": 2,
+   "hairColor": 4,
+   "hair": "crop",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 185,
+   "weight": 76,
+   "skin": 3,
+   "hairColor": 6,
+   "hair": "long",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 180,
+   "weight": 72,
+   "skin": 4,
+   "hairColor": 4,
+   "hair": "pony",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 176,
+   "weight": 61,
+   "skin": 5,
+   "hairColor": 6,
+   "hair": "bob",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 180,
+   "weight": 64,
+   "skin": 7,
+   "hairColor": 6,
+   "hair": "hood",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 175,
+   "weight": 77,
+   "skin": 0,
+   "hairColor": 9,
+   "hair": "pony",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 175,
+   "weight": 74,
+   "skin": 8,
+   "hairColor": 4,
+   "hair": "beanie",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 168,
+   "weight": 60,
+   "skin": 8,
+   "hairColor": 5,
+   "hair": "mohawk",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 183,
+   "weight": 76,
+   "skin": 4,
+   "hairColor": 7,
+   "hair": "long",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 160,
+   "weight": 62,
+   "skin": 3,
+   "hairColor": 0,
+   "hair": "curly",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 174,
+   "weight": 65,
+   "skin": 7,
+   "hairColor": 3,
+   "hair": "long",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 169,
+   "weight": 62,
+   "skin": 7,
+   "hairColor": 0,
+   "hair": "long",
+   "outfit": "hoodie",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 187,
+   "weight": 82,
+   "skin": 2,
+   "hairColor": 3,
+   "hair": "long",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 163,
+   "weight": 63,
+   "skin": 7,
+   "hairColor": 7,
+   "hair": "mohawk",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 165,
+   "weight": 58,
+   "skin": 0,
+   "hairColor": 0,
+   "hair": "hood",
+   "outfit": "hoodie",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 169,
+   "weight": 71,
+   "skin": 3,
+   "hairColor": 8,
+   "hair": "beanie",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 178,
+   "weight": 80,
+   "skin": 0,
+   "hairColor": 3,
+   "hair": "long",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 159,
+   "weight": 63,
+   "skin": 7,
+   "hairColor": 10,
+   "hair": "long",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 188,
+   "weight": 71,
+   "skin": 6,
+   "hairColor": 6,
+   "hair": "bald",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 175,
+   "weight": 59,
+   "skin": 0,
+   "hairColor": 10,
+   "hair": "beanie",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 185,
+   "weight": 79,
+   "skin": 0,
+   "hairColor": 6,
+   "hair": "curly",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 166,
+   "weight": 59,
+   "skin": 3,
+   "hairColor": 10,
+   "hair": "long",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 171,
+   "weight": 56,
+   "skin": 1,
+   "hairColor": 1,
+   "hair": "crop",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 168,
+   "weight": 54,
+   "skin": 7,
+   "hairColor": 10,
+   "hair": "mohawk",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 179,
+   "weight": 68,
+   "skin": 4,
+   "hairColor": 3,
+   "hair": "beanie",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 167,
+   "weight": 72,
+   "skin": 5,
+   "hairColor": 6,
+   "hair": "beanie",
+   "outfit": "long",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 172,
+   "weight": 61,
+   "skin": 6,
+   "hairColor": 2,
+   "hair": "buzz",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 158,
+   "weight": 62,
+   "skin": 6,
+   "hairColor": 1,
+   "hair": "pony",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 182,
+   "weight": 75,
+   "skin": 8,
+   "hairColor": 3,
+   "hair": "crop",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 164,
+   "weight": 61,
+   "skin": 4,
+   "hairColor": 4,
+   "hair": "bun",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 181,
+   "weight": 85,
+   "skin": 6,
+   "hairColor": 4,
+   "hair": "beanie",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 168,
+   "weight": 56,
+   "skin": 7,
+   "hairColor": 9,
+   "hair": "mohawk",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 187,
+   "weight": 82,
+   "skin": 1,
+   "hairColor": 0,
+   "hair": "pony",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 158,
+   "weight": 59,
+   "skin": 6,
+   "hairColor": 1,
+   "hair": "crop",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 162,
+   "weight": 57,
+   "skin": 1,
+   "hairColor": 3,
+   "hair": "bob",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 175,
+   "weight": 74,
+   "skin": 8,
+   "hairColor": 6,
+   "hair": "bob",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 182,
+   "weight": 82,
+   "skin": 1,
+   "hairColor": 8,
+   "hair": "long",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 160,
+   "weight": 57,
+   "skin": 7,
+   "hairColor": 6,
+   "hair": "braids",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 186,
+   "weight": 74,
+   "skin": 1,
+   "hairColor": 0,
+   "hair": "crop",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 174,
+   "weight": 70,
+   "skin": 0,
+   "hairColor": 7,
+   "hair": "bob",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 187,
+   "weight": 80,
+   "skin": 6,
+   "hairColor": 6,
+   "hair": "crop",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 168,
+   "weight": 55,
+   "skin": 1,
+   "hairColor": 1,
+   "hair": "long",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 177,
+   "weight": 63,
+   "skin": 0,
+   "hairColor": 1,
+   "hair": "shag",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 160,
+   "weight": 55,
+   "skin": 0,
+   "hairColor": 3,
+   "hair": "pony",
+   "outfit": "jacket",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 176,
+   "weight": 80,
+   "skin": 7,
+   "hairColor": 9,
+   "hair": "curly",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 164,
+   "weight": 52,
+   "skin": 5,
+   "hairColor": 4,
+   "hair": "mohawk",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 181,
+   "weight": 79,
+   "skin": 3,
+   "hairColor": 6,
+   "hair": "curly",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 163,
+   "weight": 65,
+   "skin": 1,
+   "hairColor": 9,
+   "hair": "long",
+   "outfit": "tee",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 182,
+   "weight": 72,
+   "skin": 6,
+   "hairColor": 2,
+   "hair": "beanie",
+   "outfit": "jacket",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 172,
+   "weight": 59,
+   "skin": 8,
+   "hairColor": 10,
+   "hair": "beanie",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 179,
+   "weight": 75,
+   "skin": 0,
+   "hairColor": 1,
+   "hair": "mohawk",
+   "outfit": "hoodie",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 159,
+   "weight": 59,
+   "skin": 5,
+   "hairColor": 3,
+   "hair": "long",
+   "outfit": "hoodie",
+   "legs": "skirt",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 186,
+   "weight": 77,
+   "skin": 8,
+   "hairColor": 3,
+   "hair": "pony",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 174,
+   "weight": 74,
+   "skin": 4,
+   "hairColor": 3,
+   "hair": "beanie",
+   "outfit": "hoodie",
+   "legs": "shorts",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 178,
+   "weight": 77,
+   "skin": 6,
+   "hairColor": 3,
+   "hair": "buzz",
+   "outfit": "long",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 168,
+   "weight": 58,
+   "skin": 0,
+   "hairColor": 6,
+   "hair": "mohawk",
+   "outfit": "long",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 172,
+   "weight": 62,
+   "skin": 8,
+   "hairColor": 3,
+   "hair": "buzz",
+   "outfit": "hoodie",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "full",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 174,
+   "weight": 74,
+   "skin": 5,
+   "hairColor": 6,
+   "hair": "bun",
+   "outfit": "tee",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 186,
+   "weight": 69,
+   "skin": 5,
+   "hairColor": 5,
+   "hair": "crop",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 161,
+   "weight": 53,
+   "skin": 1,
+   "hairColor": 10,
+   "hair": "mohawk",
+   "outfit": "long",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 173,
+   "weight": 58,
+   "skin": 3,
+   "hairColor": 9,
+   "hair": "mohawk",
+   "outfit": "long",
+   "legs": "shorts",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 174,
+   "weight": 68,
+   "skin": 8,
+   "hairColor": 9,
+   "hair": "long",
+   "outfit": "hoodie",
+   "legs": "skirt",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 171,
+   "weight": 68,
+   "skin": 7,
+   "hairColor": 0,
+   "hair": "shag",
+   "outfit": "tee",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 162,
+   "weight": 66,
+   "skin": 4,
+   "hairColor": 2,
+   "hair": "pony",
+   "outfit": "long",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 177,
+   "weight": 81,
+   "skin": 7,
+   "hairColor": 2,
+   "hair": "bob",
+   "outfit": "hoodie",
+   "legs": "shorts",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 176,
+   "weight": 61,
+   "skin": 0,
+   "hairColor": 3,
+   "hair": "pony",
+   "outfit": "long",
+   "legs": "skirt",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 171,
+   "weight": 63,
+   "skin": 5,
+   "hairColor": 3,
+   "hair": "beanie",
+   "outfit": "hoodie",
+   "legs": "skirt",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 185,
+   "weight": 66,
+   "skin": 8,
+   "hairColor": 9,
+   "hair": "buzz",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 180,
+   "weight": 72,
+   "skin": 3,
+   "hairColor": 1,
+   "hair": "bald",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "f",
+   "height": 168,
+   "weight": 62,
+   "skin": 2,
+   "hairColor": 3,
+   "hair": "pony",
+   "outfit": "jacket",
+   "legs": "skirt",
+   "glasses": true,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  },
+  {
+   "sex": "m",
+   "height": 182,
+   "weight": 74,
+   "skin": 4,
+   "hairColor": 6,
+   "hair": "mohawk",
+   "outfit": "hoodie",
+   "legs": "jeans",
+   "glasses": false,
+   "beard": "none",
+   "cape": false,
+   "mask": false,
+   "streamers": false,
+   "shield": "",
+   "creature": "none",
+   "fur": 0,
+   "logo": {
+    "kind": "none",
+    "emblem": "moon",
+    "text": "",
+    "img": ""
+   }
+  }
+ ],
+ "skin": [
+  13214083,
+  9069128,
+  14727578,
+  7031350,
+  12159592,
+  14134668,
+  8017216,
+  15519156,
+  5519402
+ ],
+ "hairColors": [
+  854794,
+  1839885,
+  2759956,
+  4007959,
+  7031338,
+  11110997,
+  13157564,
+  9054752,
+  5904922,
+  1845850,
+  4856922,
+  2775610
+ ],
+ "fur": [
+  5913122,
+  3810838,
+  1513242,
+  11040824,
+  14341836,
+  7829630,
+  6959008,
+  14252200,
+  3104680,
+  4164178
+ ]
+}
