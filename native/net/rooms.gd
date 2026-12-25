@@ -6,7 +6,6 @@ extends Node
 
 const RELAY := "wss://demo.nats.io:8443"      # the public demo relay the web game starts with
 const SAVE := "user://rooms.json"
-const MAX_LINE := 90
 
 var main: Node3D
 var room: Room = null
@@ -22,15 +21,17 @@ var seat_of := {}                              # cid -> seat, for this game
 var want_voice := false                        # voice asked for, waiting for the headset's permission
 var _leaving: Array[Room] = []                 # rooms saying goodbye
 var _guest_acc := 0.0
+var _their_field := false                      # the playground drawn is the host's
 
 func setup(m: Node3D) -> void:
 	main = m
+	main.rooms = self
 	if FileAccess.file_exists(SAVE):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if d is Dictionary:
 			my_name = str(d.get("name", "")); code = Room.clean_code(str(d.get("room", ""))); url = str(d.get("url", RELAY)); ice_text = str(d.get("ice", ""))
-	get_tree().on_request_permissions_result.connect(_on_permission)
-	if "menu" in main and main.menu != null: main.menu.add_page("rooms", "Play together", _page)
+	main.get_tree().on_request_permissions_result.connect(_on_permission)
+	main.menu.add_page("rooms", "Play together", _page)
 	# from a command line: -- --host=CODE or --join=CODE, with --relay=ws://... and --name=...
 	var go := ""
 	for a in OS.get_cmdline_user_args():
@@ -46,10 +47,12 @@ func _save() -> void:
 	if f != null: f.store_string(JSON.stringify({ name = my_name, room = code, url = url, ice = ice_text }))
 
 func _say(text: String, is_bad := false) -> void:
-	status = text; bad = is_bad; _refresh()
+	status = text; bad = is_bad
+	main.can_pause = room == null                  # a room carries on without you
+	_refresh()
 
 func _refresh() -> void:
-	if main != null and "menu" in main and main.menu != null: main.menu.refresh()
+	if main.menu.current == "rooms" or main.menu.current == "pause": main.menu.refresh()
 
 # =============================== opening and leaving ===============================
 
@@ -141,38 +144,14 @@ func _process(_dt: float) -> void:
 
 func _my_character():
 	var team: Array = main._team()
-	if main.me_i < 0 or main.me_i >= team.size(): return null
-	return { name = team[main.me_i].name, look = _public_look(team[main.me_i].look), lines = team[main.me_i].lines }
+	return CastKit.public_character(team[main.me_i]) if (main.me_i >= 0 and main.me_i < team.size()) else null
 
-## A look as another screen needs it: any picture on the shirt only if it is small.
-func _public_look(look: Dictionary) -> Dictionary:
-	var l := look.duplicate(true)
-	if l.get("logo") is Dictionary and str(l.logo.get("img", "")).length() >= 16000: l.logo.img = ""
-	return l
-
-## Someone described by another player, checked before anything uses it. Their figure is drawn from
-## the built-in cast when it is one of them; anyone else is drawn as the stranger of that number.
+## Someone described by another player, checked before anything uses it.
 func _character(raw, name: String):
 	if not (raw is Dictionary and raw.get("look") is Dictionary): return null
-	var id := ""
-	for t in main.cast.teams:
-		for m in t.members:
-			if _same_look(m.look, raw.look): id = m.id
-	var lines := {}
-	if raw.get("lines") is Dictionary:
-		for l in main.cast.lines:
-			if l.get("fixed", false) or not (raw.lines.get(l.key) is Array): continue
-			var got := []
-			for t in raw.lines[l.key].slice(0, 3):
-				var s := Room.clean_text(t, MAX_LINE)
-				if s != "": got.append(s)
-			if got.size(): lines[l.key] = got
-	return { id = id, name = name, look = raw.look, lines = lines }
-
-func _same_look(a: Dictionary, b: Dictionary) -> bool:
-	for k in a:
-		if k != "logo" and a[k] != b.get(k): return false
-	return true
+	var c := CastKit.clean_character({ name = name, look = raw.look, lines = raw.get("lines") })
+	c.id = ""
+	return c
 
 # =============================== hosting a game ===============================
 
@@ -206,7 +185,7 @@ func dealt(g: Dictionary) -> void:
 	if not hosting(): return
 	room.field_name = main._field().name
 	room.inputs.clear(); room.pend.clear(); room.set_state("play")
-	var people: Array = main.chars.map(func(c): return { look = _public_look(c.look), lines = c.get("lines", {}) } if c != null else 0)
+	var people: Array = main.chars.map(func(c): return { look = CastKit.public_character(c).look, lines = c.get("lines", {}) } if c != null else 0)
 	room.pub("start", Room.encode_start(g, main._field().code, seat_of, people))
 	room.pub("snap", Room.encode_snap(g))
 
@@ -225,6 +204,8 @@ func host_frame() -> void:
 
 func game_left() -> void:
 	seat_of = {}
+	if _their_field:                                        # back to the playground this player had chosen
+		_their_field = false; main._show_field()
 	if hosting(): room.set_state("lobby")
 	if room != null: _describe()
 
@@ -252,8 +233,8 @@ func _on_start(m: Dictionary) -> void:
 		var raw = m.cast[i] if (m.get("cast") is Array and i < m.cast.size()) else null
 		chars.append(_character(raw, g.agents[i].name))
 	main.chars = chars
-	main.F = F
-	main.field_view.build(F, str(g.opts.ground))
+	main.F = F; _their_field = true
+	main.field_view.build(F, "mulch" if g.opts.ground == "mulch" else "lava")
 	_guest_acc = 0.0
 	main.enter_game(g, seat)
 	_describe()
@@ -344,6 +325,14 @@ func debug_agents() -> Array:
 	return main.g.agents.map(func(a): return [a.x, a.y, a.z, a.role])
 func debug_names() -> Array:
 	return main.g.agents.map(func(a): return a.name)
+func debug_look(s: int, look: Dictionary) -> bool:
+	return main.chars[s] != null and main.chars[s].look == CastKit.clean_look(look)
+func debug_people() -> int:
+	return main.g.agents.filter(func(a): return a.isPlayer).size()
+func debug_who(s: int, b: int) -> String:
+	var v: Sim.Agent = main.g.agents[s]
+	var h: Sim.Agent = main.g.agents[b]
+	return "%s stun %.1f wood %s yaw %.2f tags %d, %s stun %.1f, %.2f m and %.2f m up" % [v.role, v.stun, v.onWood, v.yaw, v.tags, h.role, h.stun, Sim.dist2(v, h), h.y - v.y]
 func debug_voice() -> Array:
 	return voice.peers.values().map(func(p): return [p.got, p.get("peak", 0.0)])
 func debug_all(role: String) -> void:
@@ -355,10 +344,17 @@ func debug_hold() -> void:                     # nobody but the people acts
 func debug_face(s: int, b: int) -> void:       # s is a vampire with b, a human, standing before them
 	var v: Sim.Agent = main.g.agents[s]
 	var h: Sim.Agent = main.g.agents[b]
-	v.role = "vampire"; v.grace = 0.0; v.stun = 0.0; h.role = "human"; h.grace = 0.0
-	h.x = v.x + sin(v.yaw) * 0.9; h.z = v.z + cos(v.yaw) * 0.9; h.y = v.y
+	v.role = "vampire"; v.grace = 0.0; v.stun = 0.0; v.groundFree = 99.0; h.role = "human"; h.grace = 0.0
+	h.x = v.x + sin(v.yaw) * 0.35; h.z = v.z + cos(v.yaw) * 0.35; h.y = v.y
 	for w in main.g.weapons: w.holder = null
 	for a in main.g.agents: a.held.clear()
+
+## On the time out page: the microphone, and the way out. A guest who leaves the game leaves the room.
+func pause_buttons(box: VBoxContainer) -> void:
+	if voice != null and voice.on: main.menu.button(box, "Unmute my mic" if voice.muted else "Mute my mic", toggle_mic)
+	elif in_room() and Voice.available(): main.menu.button(box, "Turn voice on", voice_on)
+	if guesting(): main.menu.button(box, "Leave the game and the room", func(): leave())
+	else: main.menu.button(box, "End the game for everyone" if hosting() else "Leave the game", main.end_game)
 
 # =============================== the menu page ===============================
 
@@ -384,4 +380,4 @@ func _page(box: VBoxContainer) -> void:
 		elif Voice.available(): u.button(box, "Turn voice on", voice_on)
 		else: u.text(box, "This build has no voice in it.")
 		u.button(box, "Close the room" if room.role == "host" else "Leave the room", func(): leave())
-	if status != "": u.text(box, status)
+	if status != "": u.text(box, status, Look.VAMPIRE if bad else Look.TAPE)
