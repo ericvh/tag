@@ -1,6 +1,6 @@
 extends SceneTree
 # Works the headset menu without a headset: aims rays at the panel and pulls the trigger.
-#   godot --headless --path native --script tests/menu_check.gd -- --autoplay --lobby --panel --secs=999 [--shot-dir=/tmp]
+#   godot --headless --path native --script tests/menu_check.gd -- --check --panel [--shot-dir=/tmp]
 var main
 var bad := 0
 
