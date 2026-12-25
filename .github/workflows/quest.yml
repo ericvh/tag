@@ -40,6 +40,10 @@ jobs:
           ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/autoplay.txt
       - name: The menu works
         run: timeout 120 godot --headless --xr-mode off --path native --script tests/menu_check.gd -- --autoplay --lobby --panel --secs=999
+      - name: Field codes and cast codes match the web game
+        run: |
+          node test/fields-parity.mjs godot
+          node test/cast-parity.mjs godot
       - name: The rules match the web game
         run: |
           for i in 0 15 30; do sh test/parity.sh godot 15 $i > /tmp/parity$i.txt & done; wait
