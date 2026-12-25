@@ -142,5 +142,31 @@ func _run() -> void:
 	hand(1, Vector3(0.15, 1.35, -0.2), Vector3(0.0, 0.0, -1)); await frames(4)
 	await shot("xr-pause")
 	main.resume(); await frames(3)
+	# no controllers: hands are seen instead
+	for i in 2: XRServer.remove_tracker(ctl[i])
+	var bh: Array[XRHandTracker] = []
+	for i in 2:
+		var h := XRHandTracker.new()
+		h.name = "/user/hand_tracker/left" if i == 0 else "/user/hand_tracker/right"
+		h.type = XRServer.TRACKER_HAND
+		h.hand = XRPositionalTracker.TRACKER_HAND_LEFT if i == 0 else XRPositionalTracker.TRACKER_HAND_RIGHT
+		h.hand_tracking_source = XRHandTracker.HAND_TRACKING_SOURCE_UNOBSTRUCTED; h.has_tracking_data = true
+		XRServer.add_tracker(h); bh.append(h)
+	var bare := func(i: int, pinch: bool) -> void:           # palm down in front of you, fingers forward
+		var s := 1.0 if i == 1 else -1.0
+		var o := Vector3(0.2 * s, 1.2, -0.35)
+		var J := XRHandTracker
+		for q in [[J.HAND_JOINT_WRIST, 0, 0.08], [J.HAND_JOINT_MIDDLE_FINGER_PHALANX_PROXIMAL, 0, 0], [J.HAND_JOINT_INDEX_FINGER_PHALANX_PROXIMAL, -0.02, 0], [J.HAND_JOINT_PINKY_FINGER_PHALANX_PROXIMAL, 0.04, 0.01],
+				[J.HAND_JOINT_THUMB_TIP, -0.03, -0.05], [J.HAND_JOINT_INDEX_FINGER_TIP, -0.03, -0.06 if pinch else -0.11], [J.HAND_JOINT_MIDDLE_FINGER_TIP, 0, -0.1], [J.HAND_JOINT_RING_FINGER_TIP, 0.02, -0.09]]:
+			bh[i].set_hand_joint_transform(q[0], Transform3D(Basis.IDENTITY, o + Vector3(q[1] * s, 0, q[2])))
+	bare.call(0, false); bare.call(1, false); await frames(3)
+	check("bare hands stand in for controllers", main.bare.on and main.hands[1].get_has_tracking_data())
+	check("a palm-down hand has its back up", main.hands[1].basis.x.y > 0.9 and main.hands[0].basis.x.y < -0.9)
+	put(hc); me.role = "human"; await frames(2)
+	x0 = me.x; z0 = me.z
+	bare.call(0, true); await secs(0.4); bare.call(0, false); await frames(2)
+	check("pinch left walks", Sim.hyp(me.x - x0, me.z - z0) > 0.3 or me.stun > 0)
+	put(hc); w.holder = null; w.fly = null; w.x = me.x; w.z = me.z; w.y = me.y; me.tossLock.clear(); await secs(0.1)
+	check("walking over a weapon picks it up", me.held.has(w))
 	print("xr_check: ", "all good" if bad == 0 else "%d failed" % bad)
 	quit(1 if bad else 0)

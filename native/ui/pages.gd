@@ -103,6 +103,7 @@ func _controls(box: VBoxContainer) -> void:
 		l.custom_minimum_size.x = 300
 		grid.add_child(l)
 		menu.text(grid, r[1] if main.xr else r[2], Look.MOON, 22)
+	if main.xr: menu.text(box, "With no controllers: pinch left to walk where you look, pinch right to act, both to jump. Walk over a weapon to pick it up, make a fist to take hold and climb, and turn your left palm to your face and pinch for a time out.", Look.DIM, 22)
 
 const RULES := [
 	["Night, wood, five or more.", "Everyone draws a card, and whoever holds the ace of spades starts as the vampire. Nobody else knows who. Then everyone has up to two minutes to go and hide. The call, \"the game is afoot\", comes as soon as every person has said they are ready."],

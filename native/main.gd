@@ -74,6 +74,7 @@ var markers: Markers
 var gloves: Array[Hand] = []
 var sounds: Sounds
 var voice: Speech
+var bare: BareHands
 var yaw := 0.0
 var pitch := 0.0
 var sneak := false
@@ -104,6 +105,9 @@ func _ready() -> void:
 	_checking = args.has("--autoplay") or args.has("--check")      # neither reads nor keeps your settings
 	if not _checking: _load_settings()
 	_build_rig()
+	bare = BareHands.new()
+	bare.setup(self)
+	add_child(bare)
 	sounds = Sounds.new()
 	add_child(sounds)
 	voice = Speech.new()
@@ -511,6 +515,7 @@ func _input_xr(dt: float) -> Dictionary:
 	if _pressed("turn-", r.x < -0.6): _snap(SNAP)
 	# posture comes from how high the head is; the stick can take you lower still
 	var frac := head.y / maxf(1.0, stand_h)
+	var before := _phys
 	_phys = 0 if frac > 0.72 else (1 if frac > 0.42 else 2)
 	if _pressed("duck", r.y < -0.7):
 		pending.lower = true; duck_steps = mini(2, maxi(duck_steps, _phys) + 1)
@@ -518,6 +523,7 @@ func _input_xr(dt: float) -> Dictionary:
 		if duck_steps > 0 and not _on_hatch(): duck_steps -= 1
 		else: pending.jump = true
 	inp.post = maxi(duck_steps, _phys)
+	if bare.on: _input_bare(inp, before)
 	# steps taken in the room
 	var d := origin.global_basis * (head - last_head)
 	last_head = head
@@ -547,7 +553,7 @@ func _input_xr(dt: float) -> Dictionary:
 			var tip := at - h.global_basis.z * WeaponModel.TIP
 			tips.append({ x = tip.x, y = tip.y, z = tip.z })
 		if held == null and me.role == "human" and at.distance_to(cam.global_position) < 0.28: inp.shield = true
-		if _pressed("trig%d" % i, pulled):
+		if _pressed("trig%d" % i, pulled) and not (bare.on and i == 0):
 			if g.phase == "deal" and card != null: card.put_away()
 			elif g.phase == "place": pending.ready = true
 			else:
@@ -576,12 +582,27 @@ func _input_xr(dt: float) -> Dictionary:
 	else:
 		if _was_hang: pending.fling = { x = _vel.x * 1.1, y = _vel.y * 1.1, z = _vel.z * 1.1 }    # let go mid-swing and you keep going
 		_vel = Vector3.ZERO; _was_hang = false
-	inp.autoHang = false                                           # with controllers the monkey bars are yours to grab
+	inp.autoHang = bare.on                                           # with controllers the monkey bars are yours to grab
 	if tips.size(): inp.tips = tips
 	inp.hands = palms
 	return inp
 
 var _was_hang := false
+
+## With no controllers (xr/bare_hands.gd): pinch left to walk where you look, both to jump; weapons are picked up by
+## walking over them; and getting down or up for real on a hatch goes through it.
+func _input_bare(inp: Dictionary, before: int) -> void:
+	var l := hands[0].get_float("trigger") > 0.6
+	var r := hands[1].get_float("trigger") > 0.6
+	if _pressed("palm", l and bare.palm_menu): time_out(); return
+	if l and not bare.palm_menu:
+		inp.wx = sin(yaw) * PLAYER_SPEED; inp.wz = cos(yaw) * PLAYER_SPEED
+	if _pressed("both", l and r): pending.jump = true
+	if _phys > before: pending.lower = true
+	elif _phys < before and me.layer >= 0: pending.jump = true
+	if me.role == "human" and me.held.is_empty() and g.phase == "play":
+		for w: Sim.Weapon in g.weapons:
+			if w.holder == null and w.fly == null and Sim.hyp(w.x - me.x, w.z - me.z) < 0.9 and me.tossLock.get(w.id, 0.0) <= g.t: pending.grab = 1
 
 func _on_hatch() -> bool:
 	var c := Sim.cellAt(F, me.x, me.z)
