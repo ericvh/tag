@@ -7,3 +7,4 @@ android/
 addons/godotopenxrvendors/
 build/
 *.keystore
+addons/webrtc/
