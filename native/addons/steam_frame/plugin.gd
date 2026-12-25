@@ -15,14 +15,21 @@ class Exporter extends EditorExportPlugin:
 	func _get_name() -> String: return "SteamFrameLauncher"
 	func _supports_platform(platform: EditorExportPlatform) -> bool: return platform is EditorExportPlatformAndroid
 
-	# Godot has written the manifest by now, and starts Gradle after the files are exported
+	var _manifest := ""         # still to be changed, in an export this is for
+
 	func _export_begin(features: PackedStringArray, is_debug: bool, _path: String, _flags: int) -> void:
+		_manifest = ""
 		if not features.has("steam_frame"): return
 		var dir := str(get_option("gradle_build/gradle_build_directory"))
 		if dir.is_empty(): dir = "res://android"
-		var file := dir.path_join("build/src/%s/AndroidManifest.xml" % ("debug" if is_debug else "release"))
-		var text := FileAccess.get_file_as_string(file)
-		var fixed := move_launcher(text)
+		_manifest = dir.path_join("build/src/%s/AndroidManifest.xml" % ("debug" if is_debug else "release"))
+
+	# Godot writes the manifest after _export_begin, then exports the files, then starts Gradle. So: at the first file.
+	func _export_file(_path: String, _type: String, _features: PackedStringArray) -> void:
+		if _manifest.is_empty(): return
+		var file := _manifest
+		_manifest = ""
+		var fixed := move_launcher(FileAccess.get_file_as_string(file))
 		if fixed.is_empty():
 			push_error("Steam Frame: %s is not laid out as expected, so the app would not start from the Steam library." % file)
 			return
