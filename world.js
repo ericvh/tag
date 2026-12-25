@@ -408,6 +408,9 @@ export function createWorld(canvas) {
     lathe([[0.001, -0.1], [0.11, -0.09], [0.158, -0.02], [0.16, 0.06], [0.142, 0.13], [0.001, 0.13]]),
     lathe([[0.001, -0.1], [0.12, -0.09], [0.172, -0.02], [0.174, 0.05], [0.128, 0.13], [0.001, 0.13]]),
   ];
+  // names for the shapes, so that a figure can be written out as data for the native game
+  const GEO_NAME = new Map(Object.entries(PG).map(([k, v]) => [v, k])); TORSO.forEach((t, i) => GEO_NAME.set(t, 'torso' + i)); PELVIS.forEach((t, i) => GEO_NAME.set(t, 'pelvis' + i));
+  let recording = false;
   const BLACKS = [0x0c0c0f, 0x111114, 0x0e0f13, 0x141316, 0x0b0d10, 0x17181c];
   const RUBBER = 0xd9d6cc, CANVAS = 0x101013;
   const flatGeo = new Map();
@@ -451,6 +454,7 @@ export function createWorld(canvas) {
     }
     const out = new THREE.BufferGeometry();
     out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (recording) out.userData.parts = parts.map(p => [GEO_NAME.get(p[0]) || '?', p[1], ...[0, 0, 0, 1, 1, 1, 0, 0, 0].map((d, i) => (p[i + 2] === undefined ? d : p[i + 2]))]);
     return out;
   }
 
@@ -506,7 +510,7 @@ export function createWorld(canvas) {
     // pelvis, belt, and a skirt for some
     const hipZ = (f ? 0.094 : 0.104) * build;
     const checkMat = glitter ? new THREE.MeshPhongMaterial({ map: glitterTex, emissive: 0xffffff, emissiveMap: glitterTex, emissiveIntensity: 0.3, specular: 0xffffff, shininess: 90 }) : checker ? new THREE.MeshLambertMaterial({ map: checkTex }) : null;
-    const cloth = (parent, parts, around, cell) => { const o = mesh(parent, parts, checkMat); wrapUV(o.geometry, around, cell); return o; };
+    const cloth = (parent, parts, around, cell) => { const o = mesh(parent, parts, checkMat); wrapUV(o.geometry, around, cell); o.geometry.userData.wrap = [around, cell]; return o; };
     const pel = [[cyl, 0x1d1d21, 0, 0.105, 0, (f ? 0.132 : 0.146) * build, 0.035, hipZ], [box, 0x6c6f76, 0, 0.105, hipZ, 0.034, 0.028, 0.008]];
     if (nude || creature) pel.length = 0;
     if (nude && !creature) for (const s of [-1, 1]) pel.push([box, INK, 0, -0.015, s * (hipZ + 0.05), 0.36 * build, 0.15, 0.012]);   // nothing on, so: a black bar, fore and aft
@@ -700,6 +704,32 @@ export function createWorld(canvas) {
       return { grp, mesh, glint, parent: null };
     });
   }
+  // ---- the same figures as data, for the native game (test/export-figures.mjs writes them out) ----
+  const r4 = v => Math.round(v * 1e4) / 1e4;
+  function exportShapes() { const out = {}; for (const [geo, name] of GEO_NAME) { const g = nonIdx(geo); out[name] = { p: Array.from(g.attributes.position.array, r4), n: Array.from(g.attributes.normal.array, r4) }; } return out; }
+  function exportFigure(look, num) {
+    recording = true; const v = makeAgent({ num, look }); recording = false;
+    const L = look || lookFor(num), names = new Map([[v.g, 'g'], [v.fig, 'fig'], [v.hip, 'hip'], [v.body, 'body'], [v.head, 'head']]);
+    v.arms.forEach((a, i) => { names.set(a.p, 'arm' + i); names.set(a.elbow, 'elbow' + i); names.set(a.hold, 'hold' + i); });
+    v.legs.forEach((l, i) => { names.set(l.p, 'leg' + i); names.set(l.knee, 'knee' + i); });
+    const walk = o => {
+      const d = { p: o.position.toArray().map(r4), r: [o.rotation.x, o.rotation.y, o.rotation.z].map(r4), s: o.scale.toArray().map(r4) };
+      if (names.has(o)) d.name = names.get(o);
+      if (o.isMesh) {
+        const m = o.material;
+        d.mat = m === v.eyeMat ? 'eye' : m === v.bibMat ? 'bib' : m === v.logoMat ? 'logo' : v.extras.includes(m) ? 'word' : m === v.mats[1] ? (L.legs === 'glitter' ? 'glitter' : 'check') : 'body';
+        if (o.geometry.userData.parts) d.parts = o.geometry.userData.parts.map(q => q.map((x, i) => (i > 1 ? r4(x) : x)));
+        if (o.geometry.userData.wrap) d.wrap = o.geometry.userData.wrap;
+        if (d.mat === 'logo') d.img = m.map.image.toDataURL('image/png');
+        if (d.mat === 'word') d.text = String(L.shield || '').toUpperCase();
+      }
+      const kids = o.children.filter(c => !c.isSprite).map(walk); if (kids.length) d.c = kids;
+      return d;
+    };
+    const out = { tall: r4(v.tall), tree: walk(v.g) };
+    dropView(v);
+    return out;
+  }
   function dropView(v) { scene.remove(v.g); for (const m of v.mats) m.dispose(); for (const gg of v.geos) gg.dispose(); v.eyeMat.dispose(); v.bibMat.dispose(); if (v.logoMat) { v.logoMat.map.dispose(); v.logoMat.dispose(); } for (const m of v.extras) { m.map.dispose(); m.dispose(); } v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
   // One figure on its own, for the cast page: stands on the mulch beside the field and turns slowly.
   let model = null;
@@ -865,5 +895,5 @@ export function createWorld(canvas) {
     }
   }
 
-  return { setModel, tickModel, MODEL_AT, woodMark, THREE, renderer, scene, camera, rig, setGround, setFog, tickGround, setField, setGame, clearGame, sync, say, drawHud, hud, batRing, resize, weaponMesh, lamp };
+  return { setModel, tickModel, MODEL_AT, exportShapes, exportFigure, woodMark, THREE, renderer, scene, camera, rig, setGround, setFog, tickGround, setField, setGame, clearGame, sync, say, drawHud, hud, batRing, resize, weaponMesh, lamp };
 }
