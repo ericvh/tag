@@ -83,6 +83,14 @@ computer.
   with the deal: looks and lines, not recordings and not descriptions. A recording is heard
   only on a device that holds it.
 
+## Native, for Meta Quest
+
+`native/` is a Godot 4 project that makes the same game a native app for Meta Quest, with a
+keyboard-and-mouse mode for a desk. The rules engine is a line-for-line port and is checked
+against this one game for game (`sh test/parity.sh /path/to/godot`); the players are the same
+figures, written out from here as data. It has not yet been run on a headset. What it has,
+what it lacks, and how to build it are in [native/HANDOFF.md](native/HANDOFF.md).
+
 ## Fields
 
 Field codes start `VT2~` and carry everything: pieces, levels, catacombs, hatches. Older `VT1~`

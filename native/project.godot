@@ -1,6 +1,43 @@
 ; Engine configuration file.
+; Vampire Tag, native. Edit in the Godot editor rather than by hand where you can.
 config_version=5
 
 [application]
+
 config/name="Vampire Tag"
-config/features=PackedStringArray("4.8", "Mobile")
+config/description="Vampire tag in the dark, on wooden playgrounds, for Meta Quest."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[audio]
+
+general/text_to_speech=true
+
+[debug]
+
+gdscript/warnings/integer_division=0
+gdscript/warnings/unused_parameter=0
+gdscript/warnings/shadowed_variable=0
+gdscript/warnings/shadowed_global_identifier=0
+gdscript/warnings/narrowing_conversion=0
+gdscript/warnings/unused_variable=0
+gdscript/warnings/confusable_local_declaration=0
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+
+[xr]
+
+openxr/enabled=true
+openxr/foveation_level=2
+openxr/foveation_dynamic=true
+shaders/enabled=true
