@@ -7,6 +7,7 @@ extends Node3D
 ## Features that live in files of their own. Each is made with .new(), added to the tree if it is a Node that
 ## has no parent yet, and given setup(main). A file that is not there is passed over.
 const PARTS: Array[String] = [
+	"res://net/rooms.gd",
 ]
 
 const STEP_DT := 1.0 / 60
@@ -89,7 +90,7 @@ var tts_voice := ""
 var auto := false
 var auto_secs := 6.0
 var auto_shot := ""
-var rooms: Node               # playing together: net/rooms.gd
+var rooms: Node               # playing together: net/rooms.gd, which puts itself here
 
 func _ready() -> void:
 	var fd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/fields.json"))
@@ -112,9 +113,6 @@ func _ready() -> void:
 		part.setup(self)
 		if part is Node and part.get_parent() == null: add_child(part)
 	_show_field()
-	rooms = load("res://net/rooms.gd").new()
-	add_child(rooms)
-	rooms.setup(self)
 	menu.open("game")
 	# for checking without a person: `-- --autoplay [seconds] [--shot=file.png]` starts a game, wanders about, and quits
 	if args.has("--autoplay"):
@@ -398,7 +396,7 @@ func _team() -> Array:
 	return cast.teams[0].members if (team_on and cast.teams.size()) else []
 
 func start_game() -> void:
-	if not rooms.may_deal(): return              # in someone else's room, only the host deals
+	if rooms != null and not rooms.may_deal(): return              # in someone else's room, only the host deals
 	var o := game_opts()
 	var team := _team()
 	var mine = team[me_i] if (me_i >= 0 and me_i < team.size()) else null
@@ -479,7 +477,7 @@ func end_game() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	env.fog_depth_end = 90.0
 	if xr: origin.rotation.y = 0.0
-	rooms.game_left()
+	if rooms != null: rooms.game_left()
 	menu.open("game")
 
 func _weapon_node(kind: String) -> Node3D:
@@ -659,7 +657,7 @@ func _process(dt: float) -> void:
 	if mode == "lobby":
 		_lobby(dt); return
 	var inp := _input_xr(dt) if xr else _input_flat()
-	if mode != "play": return            # left the game from the menu
+	if mode != "play": return
 	if menu.is_open and not paused: pending.clear(); inp = { yaw = yaw }      # in a room, busy with the menu
 	if paused: acc = 0.0; pending.clear()
 	elif rooms.guesting(): rooms.guest_frame(dt, inp)

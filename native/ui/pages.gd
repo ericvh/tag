@@ -56,7 +56,7 @@ func _pause(box: VBoxContainer) -> void:
 	menu.heading(box, "Time out")
 	menu.text(box, "Everyone stays where they are." if main.paused else "The others are still playing.")
 	menu.button(box, "Carry on", main.resume, true)
-	menu.button(box, "Leave the game", main.end_game)
+	main.rooms.pause_buttons(box)
 	menu.heading(box, "Controls")
 	_controls(box)
 
@@ -73,7 +73,10 @@ func _over(box: VBoxContainer) -> void:
 		row.add_child(v)
 		v.add_child(Look.label(str(s[0]), 52, Look.WOOD, "display"))
 		v.add_child(Look.label(s[1], 21, Look.DIM))
-	menu.buttons(box, [["Deal again", main.start_game, true], ["Back to the field", main.end_game]])
+	if main.rooms.may_deal(): menu.buttons(box, [["Deal again", main.start_game, true], ["Back to the field", main.end_game]])
+	else:
+		menu.text(box, "The host deals the next one.")
+		menu.button(box, "Back to the lobby", main.end_game)
 
 func _controls(box: VBoxContainer) -> void:
 	var rows := [
