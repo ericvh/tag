@@ -424,7 +424,7 @@ func enter_game(game: Dictionary, my_id: int) -> void:
 	figures.clear()
 	for a in g.agents:
 		var ch = chars[a.id]
-		var f := Figure.create(ch.id if ch != null else "", a.num)
+		var f := Figure.from_look(ch.look if ch != null else null, a.num)
 		add_child(f)
 		figures.append(f)
 	figures[my_id].visible = false           # you do not see your own body

@@ -18,7 +18,7 @@ for (const code of codes) {
 for (let i = 0; i < GEN; i++) out.push(encodeField(generateField(i * 7368787 + 5)));
 for (let i = 0; i < PLAY; i++) out.push(encodeField(generatePlayable(i * 49979687 + 9)));
 fs.writeFileSync('/tmp/vt-codes.txt', codes.join('\n'));
-console.log(execFileSync(godot, ['--headless', '--xr-mode', 'off', '--path', 'native', '--script', 'tests/fields_dump.gd', '--', '/tmp/vt-codes.txt', String(GEN), String(PLAY), '/tmp/vt-fields.txt'], { encoding: 'utf8' }).split('\n').filter(l => /random playable|ERROR/.test(l)).join('\n'));
+console.log(execFileSync(godot, ['--headless', '--xr-mode', 'off', '--path', 'native', '--script', 'tests/fields_dump.gd', '--', '/tmp/vt-codes.txt', String(GEN), String(PLAY), '/tmp/vt-fields.txt'], { encoding: 'utf8', timeout: 60000 }).split('\n').filter(l => /random playable|ERROR/.test(l)).join('\n'));
 const got = fs.readFileSync('/tmp/vt-fields.txt', 'utf8').trimEnd().split('\n');
 let bad = 0; for (let i = 0; i < Math.max(out.length, got.length); i++) if (out[i] !== got[i] && bad++ < 5) console.log(`line ${i}\n  web:    ${out[i]}\n  native: ${got[i]}`);
 console.log(`${codes.length} codes, ${GEN} random fields, ${PLAY} playable ones: ${bad ? bad + ' lines differ' : 'all the same'}`); process.exit(bad ? 1 : 0);
