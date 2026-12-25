@@ -94,7 +94,7 @@ func _build() -> void:
 	map = FieldMap.new()
 	map.touched.connect(_paint)
 	map.lifted.connect(_save)
-	_at(map, 30, 8, 616, 616)
+	_at(map, 30, 8, 588, 588)
 	# the palette, three across
 	var px := 684.0
 	var keys := []
@@ -151,7 +151,7 @@ func _build() -> void:
 	_checks = Look.label("", 18, Look.DIM)
 	_checks.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _checks.clip_text = true
 	_checks.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_at(_checks, 30, 628, 616, 50)
+	_at(_checks, 30, 598, 630, 80)
 	var foot := HBoxContainer.new()
 	_at(foot, px + 330, 650, 240, 52)
 	_play = menu.button(foot, "Play on this field", _use, true)
