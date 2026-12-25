@@ -79,6 +79,7 @@ func _over(box: VBoxContainer) -> void:
 		menu.button(box, "Back to the lobby", main.end_game)
 
 func _controls(box: VBoxContainer) -> void:
+	var frame: bool = main.xr and main.frame_pads()
 	var rows := [
 		["Move", "Left stick. Push it less than half way to sneak; click it in to run.", "W A S D and the mouse. Shift runs, Z sneaks."],
 		["Turn", "Turn round, or right stick left and right.", "Mouse"],
@@ -90,9 +91,9 @@ func _controls(box: VBoxContainer) -> void:
 		["Stab, wave, tag", "Do it with your hand, or pull a trigger.", "Click, or F"],
 		["Invoke the cross", "Trigger, with the cross in hand", "V"],
 		["Cover your eyes", "Hold an empty hand in front of your face", "Q"],
-		["Bat, Snatch, Mesmerize", "B, aimed with the right hand; X; Y", "1, 2, 3"],
+		["Bat, Snatch, Mesmerize", "B, aimed with the right hand; X or d-pad down; Y or d-pad up" if frame else "B, aimed with the right hand; X; Y", "1, 2, 3"],
 		["Call a count", "Click the right stick", "C"],
-		["Time out", "Menu button, left hand", "Esc"],
+		["Time out", "View button, left hand, or Menu button, right hand" if frame else "Menu button, left hand", "Esc"],
 	]
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -103,7 +104,7 @@ func _controls(box: VBoxContainer) -> void:
 		l.custom_minimum_size.x = 300
 		grid.add_child(l)
 		menu.text(grid, r[1] if main.xr else r[2], Look.MOON, 22)
-	if main.xr: menu.text(box, "With no controllers: pinch left to walk where you look, pinch right to act, both to jump. Walk over a weapon to pick it up, make a fist to take hold and climb, and turn your left palm to your face and pinch for a time out.", Look.DIM, 22)
+	if main.xr and not frame: menu.text(box, "With no controllers: pinch left to walk where you look, pinch right to act, both to jump. Walk over a weapon to pick it up, make a fist to take hold and climb, and turn your left palm to your face and pinch for a time out.", Look.DIM, 22)
 
 const RULES := [
 	["Night, wood, five or more.", "Everyone draws a card, and whoever holds the ace of spades starts as the vampire. Nobody else knows who. Then everyone has up to two minutes to go and hide. The call, \"the game is afoot\", comes as soon as every person has said they are ready."],

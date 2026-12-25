@@ -1,12 +1,12 @@
 # Vampire Tag, native: where it stands and how to carry on
 
 This folder is a Godot 4 project (made and checked with **Godot 4.8 stable**) that turns the web
-game in `../site/` into a native app for **Meta Quest** (Pro, 3, 3S) through OpenXR. It also runs
-at a desk with a keyboard and mouse, which is how most of it was checked.
+game in `../site/` into a native app for **Meta Quest** (Pro, 3, 3S) and **Steam Frame**
+through OpenXR. It also runs at a desk with a keyboard and mouse, which is how most of it was checked.
 
 It was written in cloud sessions that had Godot but no headset and no sound. The rules are proven,
-the picture has been looked at, and GitHub builds an APK from it, but **nothing here has ever run on
-a headset.** The first job is to install that APK (see [INSTALL.md](INSTALL.md)) and fix what it shows up.
+the picture has been looked at, and GitHub builds an APK of it for each, but **nothing here has ever run on
+a headset.** The first job is to install one (see [INSTALL.md](INSTALL.md)) and fix what it shows up.
 
 ## What is here
 
@@ -98,7 +98,7 @@ frame rate), sound and speech (there was no audio device), the Android export.
 
 The workflow `.github/workflows/quest.yml` builds an APK for every pull request and every push to
 main that touches `native/`, and by hand. [INSTALL.md](INSTALL.md) says where to find it and how to
-put it on a headset. The export preset is `export_presets.cfg` ("Meta Quest": Gradle, OpenXR,
+put it on a headset. The export presets are in `export_presets.cfg` ("Meta Quest": Gradle, OpenXR,
 arm64-v8a, the Meta features of the OpenXR Vendors plugin, internet and microphone).
 
 To build one here you need Godot 4.8 with its export templates, JDK 17, and the Android SDK with
@@ -121,6 +121,26 @@ not available, so it is export and install each time.
 
 The renderer is set to Compatibility (OpenGL), which is the safe choice on Quest and is what
 was looked at here.
+
+## Steam Frame
+
+The same project, exported with the "Steam Frame" preset as an Android APK; the workflow builds it beside the
+Quest one. **It has never run on a Steam Frame.** What differs from the Quest:
+
+- **Preset.** Custom feature `steam_frame` (so `OS.has_feature("steam_frame")` in the app), the vendors plugin's
+  Khronos option in place of its Meta one, and no Meta entries in the manifest.
+- **The launcher.** Lepton, which runs Android apps there, only starts a real `<activity>` in the LAUNCHER category, and
+  Godot puts that on an `<activity-alias>`. `addons/steam_frame/plugin.gd` moves it as the APK is exported, for this
+  preset only, and `tests/frame_manifest.py` checks the result in the workflow. If Lepton learns to follow aliases, drop both.
+- **Controllers.** `openxr_action_map.tres` has Valve's `frame_controller_valve` profile. X, Y and Menu are on the right hand
+  there, so they have actions of their own (`x_button`, `y_button`, `start_button`) that no other profile binds. The left
+  d-pad's down and up are X and Y again, and View is the left menu button. The bumpers do nothing.
+- **Bare hands are off**, because the hands it reports are worked out from the controllers.
+- **To find out on one:** whether it starts at all, the microphone permission, whether there is a text-to-speech voice (the
+  game plays without one), and the frame rate, since its OpenGL runs on top of Vulkan.
+
+If the APK turns out badly, the other way is a native Linux ARM64 export, which Valve and Godot also support; both
+extensions the game uses already come with Linux arm64 libraries.
 
 ## Controls
 
