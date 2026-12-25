@@ -19,7 +19,6 @@ var tool_r := 0
 var tool_under := 0          # one of Sim.U_*, when digging
 var erase := false
 var digging := true
-var dirty := false           # changed since it was last put on the ground outside
 var fatal := false
 
 var map: FieldMap
@@ -36,6 +35,13 @@ var _play: Button
 var _check_in := -1.0
 var _task := -1
 var _made := {}
+var _checker := -1
+var _checked := {}
+var _again := false          # changed while it was being checked
+
+func _exit_tree() -> void:
+	for t in [_task, _checker]:
+		if t >= 0: WorkerThreadPool.wait_for_task_completion(t)
 
 func setup(main_) -> void:
 	main = main_; menu = main.menu
@@ -165,16 +171,35 @@ func _process(dt: float) -> void:
 	if _check_in >= 0:
 		_check_in -= dt
 		if _check_in < 0: _recompile()
+	if _checker >= 0 and WorkerThreadPool.is_task_completed(_checker):
+		WorkerThreadPool.wait_for_task_completion(_checker); _checker = -1
+		if _again: _recompile()
+		elif _check_in < 0: _verdict()
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 		_take(_made)
 		menu.status("A new one, drawn at random.")
 
+## Show the field now, and work out off to the side whether it can be played: on the headset that takes
+## long enough to make the picture stutter. The railings and the verdict follow a moment later.
 func _recompile() -> void:
 	_check_in = -1.0
-	F = Sim.compileField(f)
+	map.show_field(f, {})
+	_code.text = FieldKit.encodeField(f)
+	_code.caret_column = 0
+	_play.disabled = true
+	if _checker >= 0: _again = true; return
+	_again = false
+	var g := FieldKit.cloneField(f)
+	_checked = {}
+	_checker = WorkerThreadPool.add_task(func() -> void:
+		var G := Sim.compileField(g)
+		_checked = { F = G, stats = FieldKit.stats(G) })
+
+func _verdict() -> void:
+	F = _checked.F
 	map.show_field(f, F)
-	var s := FieldKit.stats(F)
+	var s: Dictionary = _checked.stats
 	var list := FieldKit.problems(s, main.players)
 	fatal = false
 	var said := PackedStringArray()
@@ -186,8 +211,6 @@ func _recompile() -> void:
 	_checks.text = "\n".join(said)
 	_checks.add_theme_color_override("font_color", Look.VAMPIRE if fatal else (Look.TAPE if list.is_empty() else Look.DIM))
 	_play.disabled = fatal
-	_code.text = FieldKit.encodeField(f)
-	_code.caret_column = 0
 
 # =============================== painting ===============================
 
@@ -256,6 +279,7 @@ func _paint(c: int, first: bool) -> void:
 			tool_r = (f.r[c] + 1) & (3 if p.dir == 4 else 1); _refresh_tool()
 		FieldKit.setCell(f, x, z, tool_t, tool_l, tool_r)
 	map.show_field(f, {})                 # railings and checks catch up when the hand stops
+	_play.disabled = true
 	_check_in = 0.35
 
 # =============================== keeping, codes, playing ===============================
@@ -311,8 +335,6 @@ func _copy() -> void:
 	menu.status("Copied. Paste it anywhere; it loads in the web game too.")
 
 func _use() -> void:
-	_recompile()
-	if fatal: return
 	played = { name = f.name, code = FieldKit.encodeField(f) }
 	_save()
 	main.use_field(played.name, played.code)

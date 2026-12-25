@@ -15,11 +15,17 @@ what it shows up.
 | --- | --- |
 | `sim/sim.gd` | The game itself: field geometry, physics, the rules, the computer players. A line-for-line port of `../site/sim.js`, same order, same names. |
 | `world/field_view.gd` | Draws the playground from the same compiled field the rules use. Written fresh (boxes and pyramids in two MultiMeshes), so it is simpler than the web game's but agrees with the collisions. |
-| `world/figure.gd` | Builds and poses the players. The figures are not re-coded here: the web game writes them out as data and this reassembles them, so they are the same figures. |
+| `world/figure.gd` | Builds and poses the players. The simple shapes come from the web game as data. |
+| `world/figure_parts.gd` | Works out the body for any look: `makeAgent` from `../site/world.js`, number for number. Change one, change both. |
+| `make/field_kit.gd` | Making fields: writing share codes, placing pieces, the designer's checks, the random generator. A port of the rest of `../site/fields.js`. |
+| `cast/` | `cast_kit.gd`: looks, lines and cast codes, cleaned as in `../site/cast.js`. `cast_store.gd`: who is kept on the device, in `user://cast.json` and `user://clips/`. `recorder.gd`: the microphone. |
+| `ui/fields_page.gd`, `ui/field_map.gd` | The field designer. |
+| `ui/cast_page.gd` | The cast editor. |
+| `ui/keys.gd` | The on-screen keyboard: `Keys.attach(edit, menu.root)`. |
 | `main.gd`, `main.tscn` | Lobby, controls (headset and keyboard), the game loop, events, sound, speech, words on screen. Everything is built in code; the scene file is one node. |
 | `data/fields.json` | The five preset fields and 40 random ones, as share codes. Written by `node test/export-native.mjs`. |
 | `data/cast.json` | Team Fiasco (looks, descriptions, lines), the stock lines, the strangers' looks. Same script. |
-| `data/figures.json` | The shapes and the figures: 12 cast, 14 strangers. Written by `node test/export-figures.mjs` (needs a browser through Playwright). |
+| `data/figures.json`, `data/emblems.json` | The shapes, the shirt emblems, and the figures of the 12 cast and 14 strangers (now only a reference; the game builds its own). Written by `node test/export-figures.mjs` (needs a browser through Playwright). |
 | `tests/` | Headless checks: `trace.gd` (for the comparison below), `smoke.gd`, `figure_check.gd`. |
 | `openxr_action_map.tres` | Godot's default OpenXR action map, unedited. |
 
@@ -35,6 +41,12 @@ Run these from the repository root. `GODOT` is the path to the Godot 4.8 binary.
   the web engine under Node and in `sim.gd` under headless Godot, and compares their traces
   line by line. Last result: 45 the same, 0 differ. If you change `sim.gd` or `site/sim.js`,
   change both and run this.
+- **Fields, casts and figures match the web game.** `node test/fields-parity.mjs $GODOT` (codes, the
+  designer's checks, 300 random fields), `node test/cast-parity.mjs $GODOT` (121 casts through cast
+  codes both ways) and `node test/figures-parity.mjs $GODOT` (511 figures part by part; needs a
+  browser). Last result: all the same.
+- **The designer and the cast editor work** with a simulated laser: `$GODOT --headless --xr-mode off
+  --path native --script tests/make_check.gd -- --autoplay --lobby --panel --secs=999`.
 - **It starts and plays.** `$GODOT --headless --xr-mode off --path native -- --autoplay --secs=8`
   starts a game, walks about and quits, printing one `autoplay:` line. No script errors.
 - **It draws.** With software graphics (`xvfb-run $GODOT --rendering-driver opengl3 --path native
@@ -47,6 +59,29 @@ Run these from the repository root. `GODOT` is the path to the Godot 4.8 binary.
 
 **Not checked at all:** anything in a headset (tracking, controllers, the climbing, comfort,
 frame rate), sound and speech (there was no audio device), the Android export.
+
+## Rooms and voice
+
+`net/nats.gd` is a small NATS client over a WebSocket, `net/room.gd` is a port of `../site/net.js`
+(same messages, so browsers and headsets share a room), `net/voice.gd` is the voice, and
+`net/rooms.gd` ties them to the game and brings the "Play together" page of the menu.
+
+- **Voice.** Godot's WebRTC (github.com/godotengine/webrtc-native, fetched by
+  `sh native/tools/get-webrtc.sh`) carries data channels only, no audio tracks. So the app sends
+  sound over a data channel, as 16 kHz mu-law, and `site/voice.js` answers in kind when the other
+  end is the app. Browsers still use ordinary audio tracks with each other. **The published web
+  page has to be the version with that change before a browser and a headset can hear each other;**
+  rooms themselves work with the older page. Without the extension the app runs and only voice is missing.
+- **Checking it.** `GODOT=... NATS=/path/to/nats-server node test/rooms-native.mjs` starts a relay on
+  this machine and plays two rooms at once: a native host with a browser and another native player,
+  and a browser host with a native guest. Joining, dealing, walking, tagging, weapons, the bat, the
+  end, dealing again, leaving, and sound both ways (a made-up tone in place of the microphone).
+- **From a desk:** `-- --host=CODE` or `-- --join=CODE`, with `--relay=wss://...` and `--name=...`.
+  M mutes in a game.
+- **Not checked, because it needs headsets:** the real microphone and the headset's permission question,
+  whether a headset's own speakers come back through its microphone as an echo (the app does nothing
+  about echo itself), voice between two different networks (only a public STUN server is set; some
+  networks need a TURN server), the public relay, and what a room costs in frame rate.
 
 ## Getting it onto a Quest
 
@@ -111,13 +146,8 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
 
 ## What the native game does not have yet
 
-- Rooms: no multiplayer and no voice chat. The web game's `net.js` and `voice.js` are not
-  ported, and `stepPlayer` in `sim.gd` leaves out the branch where a guest reports its own
-  position.
-- No field designer and no way to type a field code in. Fields come from `data/fields.json`.
-- No cast editor, no recordings, no line-writing. Team Fiasco is built in; you can play as any
-  of them or as a stranger. New looks need the web game and `test/export-figures.mjs`.
-- Figures for strangers exist for numbers 1 to 14, which is every number a game deals.
+- In the cast editor: no picture of your own on a shirt (one that arrives in a cast code is shown), no
+  cast files, so recordings stay on the device they were made on, and nothing to have Claude write lines.
 - The picture is plainer than the web game's: no tree line, no drifting lava, railings on
   ramps are level, and there is no dealt-card screen (the card is told in words).
 - Words on screen are plain text: a line in front of you for big moments, the rest on the
@@ -129,4 +159,4 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
 1. Get it running on the headset and fix what steps 1 to 5 above turn up.
 2. Make the hands look like hands, and put weapons in them properly.
 3. A wrist or laser menu, so the lobby is not sticks and buttons.
-4. Then, in whatever order matters: rooms, the dealt card, sound beds, a field code entry.
+4. Then, in whatever order matters: the dealt card, sound beds.

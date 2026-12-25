@@ -390,14 +390,14 @@ func choice(box: Container, label: String, options: Array, current_value, on_cha
 		var made := []
 		for o in options:
 			var b := button(r, str(o[1]), func() -> void:
-				for m in made: _light(m[0], m[1] == o[0])
+				for m in made: _light(m[0], is_same(m[1], o[0]))
 				on_change.call(o[0]))
 			made.append([b, o[0]])
-			_light(b, o[0] == current_value)
+			_light(b, is_same(o[0], current_value))
 		return r
 	var at := [0]
 	for i in options.size():
-		if options[i][0] == current_value: at[0] = i
+		if is_same(options[i][0], current_value): at[0] = i
 	var name_l := Look.label(str(options[at[0]][1]) if options.size() else "")
 	name_l.custom_minimum_size.x = 400
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

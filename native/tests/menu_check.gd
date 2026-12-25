@@ -48,8 +48,8 @@ func _run() -> void:
 	await shot("menu-game")
 	var before: int = main.players
 	check("found +", await press("+")); check("one more player", main.players == before + 1)
-	check("found Strangers", await press("Strangers")); check("strangers play", main.team_on == false)
-	await press(main.team_choices()[0][1]); check("the team is back", main.team_on != false)
+	check("found Strangers", await press("Strangers")); check("strangers play", is_same(main.team_on, false))
+	await press(main.team_choices()[0][1]); check("the team is back", not is_same(main.team_on, false))
 	await press("Rules"); check("the rules page", main.menu.current == "rules")
 	await shot("menu-rules")
 	await press("Game")

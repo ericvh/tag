@@ -9,6 +9,7 @@ extends Node3D
 const PARTS: Array[String] = [
 	"res://net/rooms.gd",
 	"res://ui/fields_page.gd",
+	"res://ui/cast_page.gd",
 ]
 
 const STEP_DT := 1.0 / 60
@@ -22,8 +23,15 @@ var fields: Array = []
 var cast := {}
 var field_i := 0
 var players := 8
-var team_on := true
-var me_i := -1               # which member of the team is you; -1 for a stranger
+var team_on = true:          # who plays: false for strangers, or the name of a group (true: the first built-in cast)
+	set(v):
+		team_on = v
+		if store != null: me_i = store.me_index(v)
+var me_i := -1:              # which member of the team is you; -1 for a stranger. The cast remembers it, group by group
+	set(v):
+		me_i = v
+		if store != null: store.set_me(team_on, v)
+var store: CastStore         # the people kept on this device
 var start_as := "deal"       # deal, human, vampire
 var hightower := "off"       # off, npc, you
 var dark := "dark"           # moonlit, dark, pitch
@@ -34,7 +42,7 @@ var sunrise := 120
 var ground := "mulch"        # mulch, lava
 var spoken := true
 var vignette := false        # darken the edges of sight while the stick moves you
-const KEEP: Array[String] = ["field_i", "players", "team_on", "me_i", "start_as", "hightower", "dark", "skill", "conceal", "sunrise", "ground", "spoken", "vignette"]
+const KEEP: Array[String] = ["field_i", "players", "team_on", "start_as", "hightower", "dark", "skill", "conceal", "sunrise", "ground", "spoken", "vignette"]
 
 # ---- a game in progress ----
 var paused := false
@@ -103,6 +111,10 @@ func _ready() -> void:
 	Figure.load_data()
 	var args := OS.get_cmdline_user_args()
 	_checking = args.has("--autoplay") or args.has("--check")      # neither reads nor keeps your settings
+	store = CastStore.new()
+	store.keep = not _checking
+	store.load_all()
+	team_on = team_on
 	if not _checking: _load_settings()
 	_build_rig()
 	bare = BareHands.new()
@@ -227,7 +239,7 @@ func _load_settings() -> void:
 		if not d.has(k): continue
 		var v = d[k]
 		if get(k) is int and v is float: v = int(v)
-		if typeof(v) == typeof(get(k)): set(k, v)
+		if typeof(v) == typeof(get(k)) or (k == "team_on" and v is String): set(k, v)
 	_field_was = str(d.get("field", ""))
 	field_i = clampi(field_i, 0, fields.size() - 1)
 	players = clampi(players, 5, 14)
@@ -248,7 +260,18 @@ func game_opts() -> Dictionary:
 	return { players = players, humans = 1, skill = skill, conceal = conceal, sunrise = sunrise, dark = dark, hightower = hightower, startAs = start_as }
 
 func team_choices() -> Array:
-	return [[true, cast.teams[0].name if cast.teams.size() else "The cast"], [false, "Strangers"]]
+	if team_on is bool and team_on: team_on = cast.teams[0].name
+	if team_on is String and store.people(team_on).is_empty(): team_on = false        # an emptied group plays as strangers
+	var out := []
+	for q in store.groups():
+		if store.people(q).size(): out.append([q, CastStore.label(q)])
+	return out + [[false, "Strangers"]]
+
+## The Cast page has been at work: who is "me" may have changed, or the group that plays may be gone.
+func cast_changed() -> void:
+	team_choices()
+	me_i = store.me_index(team_on)
+	save_settings()
 
 ## Play on a field from somewhere else: the designer, or a code typed in. A name already used by such a field is replaced.
 func use_field(name: String, code: String) -> void:
@@ -301,6 +324,12 @@ func say_text(text: String, key: String, a: Sim.Agent, rng: float, bubble := tru
 	var d := 0.0 if everywhere else _far(a)
 	if bubble and d <= rng * 1.5: figures[a.id].say(text, color, secs, now)
 	if d > rng: return false
+	var ch = chars[a.id] if a.id < chars.size() else null
+	if spoken and ch != null and ch.get("id", "") != "":
+		var clip := store.clip(ch.id, key, _lines_for(a, key).find(text))
+		if clip != null:                       # someone recorded this one
+			sounds.clip(clip, Vector3(me.x, me.y + 1.6, me.z) if everywhere else Vector3(a.x, a.y + 1.5, a.z))
+			return true
 	return speak("The game, is afoot!" if key == "call" else text, _style(key), 1.0 if rng > 30 else maxf(0.15, 1.0 - d / rng), a, prio, everywhere)
 
 func speak(text: String, style: String, vol: float, a: Sim.Agent = null, prio := 1, near_ear := false, bare := false) -> bool:
@@ -332,7 +361,7 @@ func tag(a: Sim.Agent) -> String:
 # =============================== starting and ending a game ===============================
 
 func _team() -> Array:
-	return cast.teams[0].members if (team_on and cast.teams.size()) else []
+	return store.team(team_on)
 
 func start_game() -> void:
 	if rooms != null and not rooms.may_deal(): return              # in someone else's room, only the host deals

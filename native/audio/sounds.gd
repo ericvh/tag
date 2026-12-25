@@ -46,6 +46,17 @@ func _from(pool: Array[AudioStreamPlayer3D], name: String, at: Vector3, db: floa
 func play(name: String, at: Vector3, vol := 1.0, pitch := 1.0) -> void:
 	_from(_pool, name, at, linear_to_db(maxf(0.001, vol)), pitch)
 
+## A line somebody recorded, from where they stand.
+func clip(w: AudioStream, at: Vector3) -> void:
+	for p in _pool:
+		if p.playing: continue
+		p.stream = w; p.global_position = at; p.volume_db = 0.0; p.pitch_scale = 1.0
+		p.play()
+		return
+
+func playing(w: AudioStream) -> bool:
+	return _pool.any(func(p): return p.stream == w)
+
 ## Footsteps on the boards for everyone near enough to be heard, so you can tell who is running.
 func footsteps(g: Dictionary, me: Sim.Agent) -> void:
 	for a: Sim.Agent in g.agents:

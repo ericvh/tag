@@ -327,6 +327,9 @@ func debug_names() -> Array:
 	return main.g.agents.map(func(a): return a.name)
 func debug_look(s: int, look: Dictionary) -> bool:
 	return main.chars[s] != null and main.chars[s].look == CastKit.clean_look(look)
+func debug_go(i: int) -> void:                 # a guest, to where someone else is
+	var a: Sim.Agent = main.g.agents[i]
+	main.me.x = a.x; main.me.y = a.y; main.me.z = a.z; main.me.layer = -1; main.me.vy = 0.0; main.me.grounded = true
 func debug_people() -> int:
 	return main.g.agents.filter(func(a): return a.isPlayer).size()
 func debug_who(s: int, b: int) -> String:
@@ -345,7 +348,8 @@ func debug_face(s: int, b: int) -> void:       # s is a vampire with b, a human,
 	var v: Sim.Agent = main.g.agents[s]
 	var h: Sim.Agent = main.g.agents[b]
 	v.role = "vampire"; v.grace = 0.0; v.stun = 0.0; v.groundFree = 99.0; h.role = "human"; h.grace = 0.0
-	h.x = v.x + sin(v.yaw) * 0.35; h.z = v.z + cos(v.yaw) * 0.35; h.y = v.y
+	h.x = v.x + sin(v.yaw) * 0.1; h.z = v.z + cos(v.yaw) * 0.1; h.y = v.y; h.vy = 0.0
+	h.layer = v.layer; h.room = v.room; h.onBars = false; h.climb = null; h.cling = null; h.grounded = v.grounded
 	for w in main.g.weapons: w.holder = null
 	for a in main.g.agents: a.held.clear()
 
