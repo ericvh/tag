@@ -732,7 +732,13 @@ function updateHud(now) {
   }
 }
 
-function rebuildTouch() {
+// The words on screen keep clear of the touch buttons, so the page needs to know how much room those take.
+function rebuildTouch() { buildTouch(); sizeTouch(); }
+function sizeTouch() {
+  const st = $('stage'), r = $('tbtns').getBoundingClientRect(); st.classList.toggle('touchui', !!S.touchUI);
+  st.style.setProperty('--tb', Math.round(r.height ? st.getBoundingClientRect().bottom - r.top : 0) + 'px'); st.style.setProperty('--tbw', Math.round(r.width ? st.getBoundingClientRect().right - r.left : 0) + 'px');
+}
+function buildTouch() {
   const box = $('tbtns'); box.textContent = '';
   if (!S.touchUI || !S.g) return;
   const me = S.me;
@@ -1197,6 +1203,11 @@ function initInput() {
   $('btnBack').addEventListener('click', endGame);
   $('btnAgain').addEventListener('click', startGame);
   $('btnPause').addEventListener('click', togglePause);
+  // the time-out screen covers everything, so the way back has to be on it: a tap anywhere, or its own buttons
+  $('pausedBox').addEventListener('click', e => { if (e.target.closest('#btnPausedLeave')) { S.paused = false; $('btnLeave').click(); } else if (S.paused) togglePause(); });
+  // the dealt card goes away when tapped; it also goes by itself when the hiding starts
+  $('card').firstElementChild.addEventListener('click', () => { $('card').hidden = true; });
+  addEventListener('resize', () => { if (S.mode === 'play') sizeTouch(); });
 }
 function turnLook(dx, dy, k) { S.look.yaw -= dx * k; S.look.pitch = Math.max(-1.35, Math.min(1.35, S.look.pitch - dy * k)); }
 function togglePause() { if (!S.g || S.g.phase === 'over' || S.net) return; S.paused = !S.paused; $('pausedBox').hidden = !S.paused; }
