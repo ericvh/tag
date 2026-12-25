@@ -50,24 +50,23 @@ frame rate), sound and speech (there was no audio device), the Android export.
 
 ## Getting it onto a Quest
 
-These are the usual steps; check each against the current Godot documentation for 4.8
-("Deploying to Android", and the XR section on Meta Quest), because the details move.
+The workflow `.github/workflows/quest.yml` builds an APK for every pull request and every push to
+main that touches `native/`, and by hand. [INSTALL.md](INSTALL.md) says where to find it and how to
+put it on a headset. The export preset is `export_presets.cfg` ("Meta Quest": Gradle, OpenXR,
+arm64-v8a, the Meta features of the OpenXR Vendors plugin, internet and microphone).
 
-1. Install Godot 4.8 (standard build). Open `native/` once so it imports.
-2. Android tools: a JDK (17), the Android SDK with platform-tools, a build-tools and platform
-   version Godot asks for, and the NDK and CMake versions it names. Point Editor Settings >
-   Export > Android at the SDK and JDK. Godot can make the debug keystore.
-3. Editor > Manage Export Templates: download the templates for this Godot version. Then
-   Project > Install Android Build Template.
-4. Add the **Godot OpenXR Vendors** plugin that matches this Godot version (Asset Library, or
-   github.com/GodotVR/godot_openxr_vendors releases) so it lands in `native/addons/`, and
-   enable it. `native/.gitignore` does not exclude `addons/`; decide whether to commit it.
-5. Project > Export > Add > Android. Turn on Use Gradle Build, set XR Mode to OpenXR, enable
-   the Meta features of the vendors plugin, keep arm64-v8a only, give it a package name, and
-   set the minimum SDK the plugin asks for. No export preset is committed, because one could
-   not be tested here.
-6. Headset: developer mode on, USB debugging allowed, `adb devices` shows it. Export, then
-   `adb install -r <the apk>`, or use the editor's one-click deploy.
+To build one here you need Godot 4.8 with its export templates, JDK 17, and the Android SDK with
+platform 36, build-tools 36.1.0 and NDK 29.0.14206865, with Editor Settings > Export > Android
+pointed at the JDK and the SDK. Then, from the repository root:
+
+    sh native/tools/get-addons.sh          # the vendors plugin, at the version Godot 4.8 names; not committed
+    mkdir -p native/build
+    godot --headless --path native --import
+    godot --headless --path native --install-android-build-template --export-debug "Meta Quest" build/VampireTag.apk
+    adb install -r native/build/VampireTag.apk
+
+The workflow uses `--export-release` signed with a debug key instead, because the rules run faster in
+the release template. No signing key or password is in the repository.
 
 Quicker for trying things: with a PC OpenXR runtime (Quest Link or SteamVR) running, pressing
 Play in the editor puts the game in the headset with no export at all. On a Mac that route is
