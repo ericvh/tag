@@ -28,6 +28,11 @@ func press(text: String, from: Node = null) -> bool:
 			await click(b.get_global_rect().get_center()); return true
 	check("a button called " + text, false)
 	return false
+func settled(P: FieldsPage) -> void:
+	await frames(2)
+	for i in 900:
+		if P._checker < 0 and P._task < 0 and P._check_in < 0: return
+		await process_frame
 func shot(name: String) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot-dir="):
@@ -53,10 +58,11 @@ func _run() -> void:
 func _fields() -> void:
 	await press("Field designer")
 	var P: FieldsPage = main.menu._pages["design"].control
+	await settled(P)
 	check("the designer opens on a field that can be played", P.visible and not P.fatal and P._checks.text != "")
 	await shot("design")
 	var cell := func(x: int, z: int) -> Vector2: return P.map.get_global_rect().position + (Vector2(x, z) + Vector2(0.5, 0.5)) * P.map.size.x / 22
-	await press("Clear"); await frames(2)
+	await press("Clear"); await settled(P)
 	check("an empty field cannot be played", P.fatal and P._play.disabled and P.f.t.count(0) == 484)
 	await press("Deck"); await press("+")
 	# a drag across, in big jumps: every cell on the way is filled
@@ -68,7 +74,7 @@ func _fields() -> void:
 	await press("Hatch"); await click(cell.call(5, 4)); check("and a hatch", P.f.u[4 * 22 + 5] == (Sim.U_LOWER | Sim.U_HATCH))
 	await press("Rub out"); await click(cell.call(12, 9)); check("rubbed out", P.f.t[9 * 22 + 12] == 0)
 	await press("Undo"); check("and undone", P.f.t[9 * 22 + 12] == Sim.T.DECK)
-	await create_timer(0.5).timeout
+	await settled(P)
 	check("the checks caught up", P._checks.text.contains("Just 1") and not P.F.is_empty())
 	await click(P._name.get_global_rect().get_center()); await frames(2)
 	check("the keyboard comes up", Keys._up != null)
@@ -76,16 +82,14 @@ func _fields() -> void:
 	await shot("keys"); await press("Done", Keys._up)
 	check("a name is typed", P.f.name.to_lower() == "hi" and Keys._up == null)
 	await press("Random")
-	for i in 600:
-		if P._task < 0: break
-		await process_frame
+	await settled(P)
 	check("a random field, ready to play", not P.fatal and P.f.name.begins_with("Community build"))
 	var code := FieldKit.encodeField(P.f)
 	await press("Keep it"); check("kept, and on the Game page", P.slots.size() == 1 and main.fields[-1].code == code)
 	await shot("design-random")
 	P._code.text = "VT2~nope"; await press("Load"); check("a bad code is refused", FieldKit.encodeField(P.f) == code)
 	P._code.text = main.fields[1].code; await press("Load"); check("a good one loads", P.f.name == main.fields[1].name)
-	await press("Play on this field"); check("and is played on", main.menu.current == "game" and main._field().name == main.fields[1].name and main._field().get("own", false))
+	await settled(P); await press("Play on this field"); check("and is played on", main.menu.current == "game" and main._field().name == main.fields[1].name and main._field().get("own", false))
 
 func _cast() -> void:
 	await press("Cast")
