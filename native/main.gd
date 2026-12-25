@@ -69,6 +69,7 @@ var tts_voice := ""
 var auto := false
 var auto_secs := 6.0
 var auto_shot := ""
+var rooms: Node               # playing together: net/rooms.gd
 
 func _ready() -> void:
 	var fd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/fields.json"))
@@ -78,6 +79,9 @@ func _ready() -> void:
 	_build_rig()
 	_build_sounds()
 	_show_field()
+	rooms = load("res://net/rooms.gd").new()
+	add_child(rooms)
+	rooms.setup(self)
 	# for checking without a person: `-- --autoplay [seconds] [--shot=file.png]` starts a game, wanders about, and quits
 	var args := OS.get_cmdline_user_args()
 	if args.has("--autoplay"):
@@ -315,6 +319,7 @@ func _team() -> Array:
 	return cast.teams[0].members if (team_on and cast.teams.size()) else []
 
 func start_game() -> void:
+	if not rooms.may_deal(): return              # in someone else's room, only the host deals
 	var o := { players = players, humans = 1, skill = "normal", conceal = true, sunrise = 120, dark = dark, hightower = hightower, startAs = start_as }
 	var team := _team()
 	var mine = team[me_i] if (me_i >= 0 and me_i < team.size()) else null
@@ -326,8 +331,16 @@ func start_game() -> void:
 	chars = [mine]
 	for i in range(1, players): chars.append(others[i - 1] if i - 1 < others.size() else null)
 	o.names = chars.map(func(c): return c.name if c != null else "")
-	g = Sim.createGame(F, o, randi())
-	me = g.agents[0]
+	rooms.seat(o)
+	var game := Sim.createGame(F, o, randi())
+	rooms.dealt(game)
+	enter_game(game, 0)
+	show_card()
+
+## Put this player into a game: a real one, or a guest's copy of the host's (see net/rooms.gd).
+func enter_game(game: Dictionary, my_id: int) -> void:
+	g = game
+	me = g.agents[my_id]
 	for f in figures: f.queue_free()
 	figures.clear()
 	for a in g.agents:
@@ -335,16 +348,20 @@ func start_game() -> void:
 		var f := Figure.create(ch.id if ch != null else "", a.num)
 		add_child(f)
 		figures.append(f)
-	figures[0].visible = false           # you do not see your own body
+	figures[my_id].visible = false           # you do not see your own body
 	for w in weapon_nodes: w.queue_free()
 	weapon_nodes.clear()
 	for w in g.weapons:
 		var n := _weapon_node(w.kind)
 		add_child(n)
 		weapon_nodes.append(n)
-	env.fog_depth_end = FOG_END.get(dark, 21.0)
+	env.fog_depth_end = FOG_END.get(g.opts.get("dark", "dark"), 21.0)
 	mode = "play"; acc = 0.0; slow = 0.0; pending.clear(); line_t.clear(); log_lines.clear(); over_text = ""; duck_steps = 0; sneak = false
 	grip = [false, false]
+	face_player()
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not xr and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func face_player() -> void:
 	yaw = me.yaw; pitch = 0.0
 	if xr:
 		# turn the room so that the wearer faces the way their player does
@@ -352,10 +369,11 @@ func start_game() -> void:
 		var head_yaw := atan2(-cam.global_basis.z.x, -cam.global_basis.z.z)
 		origin.rotation.y = me.yaw - head_yaw
 		last_head = cam.position
-	var vamp: bool = g.head == 0
+
+func show_card() -> void:
+	var vamp: bool = g.head == me.id
 	banner("You drew %s. %s" % ["the ACE: you are the vampire" if vamp else "a plain card: you are human", "Nobody knows yet." if vamp else "One of the other %d is not." % (g.N - 1)], 6.0)
 	note("You are number %d%s." % [me.num, (", " + me.name) if me.name != "" else ""])
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not xr and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func end_game() -> void:
 	mode = "lobby"
@@ -367,6 +385,7 @@ func end_game() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	env.fog_depth_end = 90.0
 	if xr: origin.rotation.y = 0.0
+	rooms.game_left()
 
 func _weapon_node(kind: String) -> Node3D:
 	var n := Node3D.new()
@@ -574,22 +593,25 @@ func _process(dt: float) -> void:
 		_lobby(dt); return
 	var inp := _input_xr(dt) if xr else _input_flat()
 	if mode != "play": return            # left the game from the menu button
-	if g.phase != "over":
+	if rooms.guesting(): rooms.guest_frame(dt, inp)
+	elif g.phase != "over":
 		acc = minf(acc + dt, 0.1)
 		var first := true
 		while acc >= STEP_DT:
 			acc -= STEP_DT
 			var step := inp.duplicate()
+			var fresh := first
 			if first:
 				step.merge(pending, true); pending.clear(); first = false
 			else:
 				step.erase("rdx"); step.erase("rdz"); step.erase("pull"); step.erase("fling")
-			Sim.stepGame(g, STEP_DT, step)
+			Sim.stepGame(g, STEP_DT, rooms.inputs(step, fresh))
 		slow += dt
 		if slow > 2.0:
 			slow = 0.0; Sim.botCounts(g)
+		rooms.host_frame()
 		_events()
-	elif xr and (_pressed("ra", hands[1].is_button_pressed("ax_button")) or _pressed("by0", hands[0].is_button_pressed("by_button"))): end_game(); return
+	if g.phase == "over" and xr and (_pressed("ra", hands[1].is_button_pressed("ax_button")) or _pressed("by0", hands[0].is_button_pressed("by_button"))): end_game(); return
 	if mode != "play": return
 	# everyone where the rules put them
 	for a: Sim.Agent in g.agents:
