@@ -4,3 +4,6 @@ android/
 *.apk
 *.aab
 *.tmp
+addons/godotopenxrvendors/
+build/
+*.keystore
