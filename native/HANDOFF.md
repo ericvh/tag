@@ -14,7 +14,7 @@ what it shows up.
 | File | What it is |
 | --- | --- |
 | `sim/sim.gd` | The game itself: field geometry, physics, the rules, the computer players. A line-for-line port of `../site/sim.js`, same order, same names. |
-| `world/field_view.gd` | Draws the playground from the same compiled field the rules use. Written fresh (boxes and pyramids in two MultiMeshes), so it is simpler than the web game's but agrees with the collisions. |
+| `world/field_view.gd` | Draws the playground from the same compiled field the rules use. A port of `buildField` in `../site/world.js`, drawn as a handful of MultiMeshes. |
 | `world/figure.gd` | Builds and poses the players. The simple shapes come from the web game as data. |
 | `world/figure_parts.gd` | Works out the body for any look: `makeAgent` from `../site/world.js`, number for number. Change one, change both. |
 | `make/field_kit.gd` | Making fields: writing share codes, placing pieces, the designer's checks, the random generator. A port of the rest of `../site/fields.js`. |
@@ -22,11 +22,17 @@ what it shows up.
 | `ui/fields_page.gd`, `ui/field_map.gd` | The field designer. |
 | `ui/cast_page.gd` | The cast editor. |
 | `ui/keys.gd` | The on-screen keyboard: `Keys.attach(edit, menu.root)`. |
-| `main.gd`, `main.tscn` | Lobby, controls (headset and keyboard), the game loop, events, sound, speech, words on screen. Everything is built in code; the scene file is one node. |
+| `world/scenery.gd`, `world/markers.gd`, `world/hand.gd`, `world/weapons.gd` | Moon, stars, trees; the rings and markers in the world; the hands you see as your own; what they hold. |
+| `ui/menu.gd`, `ui/pages.gd`, `ui/look.gd` | The laser menu (a page is a function; `add_page` documents it), the game's own pages, and the colours and fonts. |
+| `ui/hud.gd`, `ui/card.gd` | Words in front of you and on the left wrist, the breath bar, prompts; the dealt card. |
+| `audio/` | `sounds.gd` makes every sound from arithmetic when the app starts. `speech.gd` paces the device's text-to-speech and puts the sound beds under it. |
+| `xr/bare_hands.gd` | Playing without controllers: turns tracked hands into the controller input the game already reads. |
+| `fonts/`, `art/` | The web game's typefaces (with their licences) and a few textures. The `.png.import` files are committed on purpose: they turn mipmaps on. |
+| `main.gd`, `main.tscn` | The rig, controls (headset and keyboard), the game loop and events. Everything is built in code; the scene file is one node. |
 | `data/fields.json` | The five preset fields and 40 random ones, as share codes. Written by `node test/export-native.mjs`. |
 | `data/cast.json` | Team Fiasco (looks, descriptions, lines), the stock lines, the strangers' looks. Same script. |
 | `data/figures.json`, `data/emblems.json` | The shapes, the shirt emblems, and the figures of the 12 cast and 14 strangers (now only a reference; the game builds its own). Written by `node test/export-figures.mjs` (needs a browser through Playwright). |
-| `tests/` | Headless checks: `trace.gd` (for the comparison below), `smoke.gd`, `figure_check.gd`. |
+| `tests/` | Headless checks: `trace.gd` (for the comparison below), `smoke.gd`, `figure_check.gd`, and the scripted players of the menu, a solo game, the headset controls and the editors. |
 | `openxr_action_map.tres` | Godot's default OpenXR action map, unedited. |
 
 `../site/` stays the source of truth for fields, cast and figures. After changing any of them
@@ -47,6 +53,12 @@ Run these from the repository root. `GODOT` is the path to the Godot 4.8 binary.
   browser). Last result: all the same.
 - **The designer and the cast editor work** with a simulated laser: `$GODOT --headless --xr-mode off
   --path native --script tests/make_check.gd -- --autoplay --lobby --panel --secs=999`.
+- **The menu, a solo game and the headset controls work**, each played by a script. All start with
+  `$GODOT --headless --xr-mode off --path native --script`:
+  `tests/menu_check.gd -- --check --panel` clicks through the menu with a laser;
+  `tests/solo_check.gd -- --check` plays through card, HUD, sounds and the end screen;
+  `tests/xr_check.gd -- --check --panel` plays with simulated controllers, then simulated bare hands
+  (`--seed=N` for another game). `--check` neither reads nor saves your settings.
 - **It starts and plays.** `$GODOT --headless --xr-mode off --path native -- --autoplay --secs=8`
   starts a game, walks about and quits, printing one `autoplay:` line. No script errors.
 - **It draws.** With software graphics (`xvfb-run $GODOT --rendering-driver opengl3 --path native
@@ -112,17 +124,18 @@ was looked at here.
 
 ## Controls
 
-**Headset.** Left stick moves; push it less than half way and you sneak; click it to run.
-Right stick left and right turns in 30 degree steps; down and up on it ducks and rises, for
-playing seated (really crouching and lying down works too: posture is read from head height).
-Either trigger uses what is in that hand (stab, wave the cross, or reach out as a vampire).
-Touching counts as well: a held stake's point, and a vampire's hands. Grip takes hold: of a
-weapon within reach, or of anything solid, and then you climb by pulling. A jumps (and climbs
-a ledge in front of you). B and Y say "ready" before the call; after it they drop what that
-hand holds, or with the hand empty, Y calls a count and B invokes the cross (mesmerize, for a
-vampire). X is the shield (snatch, for a vampire). Click the right stick to go as a bat. The
-menu button leaves the game. In the lobby the sticks choose and A starts; the words on screen
-say which.
+**Headset.** The web game's layout; the menu's Controls table says the same (`ui/pages.gd`).
+In the menu, point and pull a trigger. In a game: the left stick moves, less than half way sneaks,
+click it to run. The right stick turns in steps; down lowers you, or opens a hatch you stand on; up
+rises or jumps. Really crouching and lying down works too. A jumps. A trigger readies before the
+call, and then uses that hand: stab, tag, or hold up the cross. Touching counts as well. Grip picks
+up, drops, and takes hold of anything solid, so you climb by pulling. X snatches, Y mesmerizes, B
+goes as a bat where your right hand points, and a click of the right stick calls a count. An empty
+hand close to your face is the shield. The menu button takes a time out.
+
+**Bare hands.** Put the controllers down. A pinch is the trigger and a fist is the grip. In a game a
+left pinch walks, a right pinch acts, both together jump, and walking over a weapon picks it up. Left
+palm to your face with a pinch takes a time out. Bat, snatch, mesmerize and count need controllers.
 
 **Keyboard.** W A S D, mouse to look, Space jump, Shift run, X duck, Z sneak, E pick up or
 drop, F or click to use, V invoke, R ready, Q shield, C count, 1 bat, 2 snatch, 3 mesmerize,
@@ -130,7 +143,7 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
 
 ## What to try first on the headset, in order
 
-1. Does it start in the headset and show the lobby text in front of you? (OpenXR start-up is
+1. Does it start in the headset with the menu in front of you, in reach of the laser and readable? (OpenXR start-up is
    in `_build_rig` in `main.gd`.)
 2. Start a game. Are you standing on the deck at the right height, facing the way the figure
    would, with hands where your hands are? (`start_game`, and the end of `_process`.)
@@ -139,24 +152,22 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
 4. Crouch and lie down for the catacombs; then the same with the right stick.
 5. Grip a rail or a ledge and pull. This is the part most likely to need work: the grip test
    is `Sim.handTouch`, the pull goes in as `inp.pull`, letting go as `inp.fling`.
-6. Pick up a weapon with the grip, stab with a trigger and by touch, drop with B or Y.
+6. Pick up a weapon with the grip, stab with a trigger and by touch, drop with the grip. Do the hands and weapons sit right?
+   (Angles and offsets are guesses: `HOLD` and `TIP` in `world/weapons.gd`, `_dress_hands` in `main.gd`.)
 7. Play a whole game against the computer. Check that the words can be read, that the howl,
-   the call and the lines are heard (speech uses the device's text-to-speech, if it has a
-   voice), and what the frame rate does with 14 players.
+   the call, the footsteps and the lines are heard and balanced (speech uses the device's
+   text-to-speech, if it has a voice), and what the frame rate does with 14 players.
+8. Put the controllers down and try bare hands. The pinch and fist thresholds are in `xr/bare_hands.gd`.
 
 ## What the native game does not have yet
 
 - In the cast editor: no picture of your own on a shirt (one that arrives in a cast code is shown), no
   cast files, so recordings stay on the device they were made on, and nothing to have Claude write lines.
-- The picture is plainer than the web game's: no tree line, no drifting lava, railings on
-  ramps are level, and there is no dealt-card screen (the card is told in words).
-- Words on screen are plain text: a line in front of you for big moments, the rest on the
-  left wrist. No breath bar, only a percentage.
-- Sound is a howl and a few synthesized cues. No dread or panic beds under the voices.
+- You see your own hands but no body below the neck.
+- Bare hands cannot go as a bat, snatch, mesmerize or call a count.
 
 ## Sensible next steps
 
 1. Get it running on the headset and fix what steps 1 to 5 above turn up.
-2. Make the hands look like hands, and put weapons in them properly.
-3. A wrist or laser menu, so the lobby is not sticks and buttons.
-4. Then, in whatever order matters: the dealt card, sound beds.
+2. Tune what only a headset can show: hand and weapon angles, where the words sit, comfort, sound levels.
+3. Measure the frame rate with 14 players, and in a room.
