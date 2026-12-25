@@ -15,13 +15,14 @@ const until = async (fn, ms = 12000) => { const t = Date.now(); for (;;) { let v
 
 run(process.env.NATS || 'nats-server', ['-c', 'test/nats.conf']); await sleep(500);
 const nc = await connect({ servers: RELAY }), jc = JSONCodec();
-function native(name, ...args) {
+async function native(name, ...args) {
   const k = run(GODOT, ['--headless', '--xr-mode', 'off', '--max-fps', '60', '--path', 'native', '--script', 'tests/room_driver.gd', '--', `--name=${name}`, `--relay=${RELAY}`, '--fake-mic', ...args]);
   const watch = d => { for (const l of String(d).split('\n')) if (/SCRIPT ERROR|Parse Error|^\s+at: .*\.gd|ERROR/.test(l) && !/STUN server address/.test(l)) errs.push(`${name}: ${l}`); };
   k.stdout.on('data', watch); k.stderr.on('data', watch);
   const wait = new Map(); let id = 0;
   (async () => { for await (const m of nc.subscribe(`vtest.${name}.re`)) { const o = jc.decode(m.data); wait.get(o.id)?.(o); wait.delete(o.id); } })();
   const x = expr => new Promise((res, rej) => { const i = ++id; wait.set(i, o => (o.err ? rej(new Error(`${name}: ${expr}: ${o.err}`)) : res(o.v))); nc.publish(`vtest.${name}`, jc.encode({ id: i, x: expr })); setTimeout(() => { if (wait.delete(i)) rej(new Error(`${name} did not answer: ${expr}`)); }, 2500); });
+  await until(() => x('true'), 10000);
   return { x, name };
 }
 const mime = { '.html': 'text/html', '.js': 'text/javascript' };
@@ -29,6 +30,7 @@ const srv = http.createServer((q, r) => { const f = path.join(path.resolve('site
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 async function web(name) {
   const page = await (await browser.newContext({ viewport: { width: 900, height: 620 }, permissions: ['microphone'] })).newPage();
+  page.setDefaultTimeout(8000);
   page.on('pageerror', e => errs.push(`${name}: ${e.message}`)); page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|GL Driver|404/.test(m.text())) errs.push(`${name}: ${m.text().slice(0, 300)}`); });
   await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: 'node_modules/three/build/three.module.js', contentType: 'text/javascript' }));
   await page.route('https://cdn.jsdelivr.net/npm/nats.ws@1.30.3/esm/nats.js', r => r.fulfill({ path: 'node_modules/nats.ws/esm/nats.js', contentType: 'text/javascript' }));
@@ -45,14 +47,14 @@ const webVoice = p => p.evaluate(() => [...window.__vt.S.voice.peers.values()].m
 
 // ---- a native host, with a browser and a native guest ----
 async function nativeHosts() {
-  const T = 'native host: ', H = native('Hana', '--host=NATA'); await until(() => H.x('rooms.in_room()'));
+  const T = 'native host: ', H = await native('Hana', '--host=NATA'); await until(() => H.x('rooms.in_room()'));
   ok(T + 'opens a room', await H.x('rooms.hosting()'), await H.x('rooms.status'));
-  const D = native('Dup', '--host=NATA');
+  const D = await native('Dup', '--host=NATA');
   ok(T + 'a second host on the same code is refused', await until(() => D.x('"already has a host" in rooms.status')));
   await D.x('rooms.set("code", "NOPE")'); await D.x('rooms.open(false)');
   ok(T + 'joining an empty code says nobody is hosting', await until(() => D.x('"Nobody is hosting" in rooms.status')));
   D.x('main.get_tree().quit()').catch(() => {});
-  const W = await web('Wes'), N = native('Nat', '--join=NATA');
+  const W = await web('Wes'), N = await native('Nat', '--join=NATA');
   await W.fill('#mpRoom', 'nata'); await W.click('#btnJoin');
   ok(T + 'a browser and a native guest join', await until(() => H.x('rooms.room.roster.size() == 2')) && await until(() => N.x('rooms.room.in_room')) && await until(() => W.evaluate(() => window.__vt.S.net.inRoom)));
   if (hasVoice) {
@@ -62,7 +64,7 @@ async function nativeHosts() {
   await N.x('main.set("me_i", 0)');
   const wantCh = await N.x('main._team()[0].name');
   await N.x('rooms.room.set("_hello_n", 0)');
-  await until(() => H.x('rooms.room.roster.values().any(func(p): return true) and rooms.has_character("Nat")'));
+  await until(() => H.x('rooms.has_character("Nat")'));
   await H.x('main.start_game()');
   ok(T + 'both guests are dealt in', await until(() => N.x('rooms.guesting() and not g.fresh')) && await until(() => W.evaluate(() => window.__vt.S.g && window.__vt.S.g.guest && !window.__vt.S.g.fresh)));
   const names = await H.x('rooms.debug_names()'), nn = await N.x('rooms.debug_names()'), wn = await W.evaluate(() => window.__vt.S.g.agents.map(a => a.name));
@@ -85,7 +87,7 @@ async function nativeHosts() {
   // each guest, made a vampire, tags a computer player put in front of them
   for (const [who, s, press] of [['native guest', ns, () => N.x('main.pending.merge({"use": true})')], ['browser', ws, () => W.keyboard.press('KeyF')]]) {
     const b = s === ns ? 4 : 5; await H.x(`rooms.debug_face(${s}, ${b})`); await sleep(500); await press();
-    ok(T + `a tag by the ${who} lands on the host`, await until(() => H.x(`g.agents[${b}].role == "vampire" and g.agents[${s}].tags == 1`), 4000));
+    ok(T + `a tag by the ${who} lands on the host`, await until(() => H.x(`g.agents[${b}].role == "vampire" and g.agents[${s}].tags == 1`), 4000), await H.x(`rooms.debug_who(${s}, ${b})`));
     ok(T + '  and everyone sees who was turned', await until(() => N.x(`g.agents[${b}].role == "vampire"`), 3000) && await until(() => W.evaluate(i => window.__vt.S.g.agents[i].role === 'vampire', b), 3000));
   }
   if (hasVoice) {
@@ -97,11 +99,11 @@ async function nativeHosts() {
   }
   // everyone is a vampire: the count ends it, for all three
   await H.x('rooms.debug_all("vampire")'); await H.x('main.pending.merge({"count": true})');
-  ok(T + 'the game ends for everyone', await until(() => N.x('g.phase == "over" and main.over_text != ""'), 22000) && await until(() => W.evaluate(() => !document.getElementById('over').hidden)), await N.x('main.over_text'));
+  ok(T + 'the game ends for everyone', await until(() => N.x('g.phase == "over" and not main.over_info.is_empty()'), 22000) && await until(() => W.evaluate(() => !document.getElementById('over').hidden)), await N.x('main.over_info.title'));
   await H.x('main.end_game()'); await H.x('main.start_game()');
   ok(T + 'the host deals again and both are back in', await until(() => N.x('rooms.guesting() and g.phase != "over" and not g.fresh')) && await until(() => W.evaluate(() => window.__vt.S.g.guest && window.__vt.S.g.phase !== 'over')));
   await N.x('rooms.leave()');
-  ok(T + 'a guest who leaves is played by the computer', await until(() => H.x('rooms.room.roster.size() == 1 and g.agents.filter(func(a): return a.isPlayer).size() == 2')) && await N.x('main.mode == "lobby"'));
+  ok(T + 'a guest who leaves is played by the computer', await until(() => H.x('rooms.room.roster.size() == 1 and rooms.debug_people() == 2')) && await N.x('main.mode == "lobby"'));
   await H.x('rooms.leave()');
   ok(T + 'closing the room sends the browser home', await until(() => W.evaluate(() => window.__vt.S.net === null && window.__vt.S.mode === 'preview')));
   await W.context().close(); for (const n of [H, N]) n.x('main.get_tree().quit()').catch(() => {});
@@ -111,7 +113,7 @@ async function nativeHosts() {
 async function webHosts() {
   const T = 'browser host: ', H = await web('Hugo');
   await H.fill('#mpRoom', 'webb'); await H.click('#btnHost'); await until(() => H.evaluate(() => !!window.__vt.S.net));
-  const N = native('Nico', '--join=WEBB');
+  const N = await native('Nico', '--join=WEBB');
   ok(T + 'a native guest joins', await until(() => N.x('rooms.room.in_room')) && await until(() => H.evaluate(() => window.__vt.S.net.roster.size === 1)), await N.x('rooms.status'));
   ok(T + 'the native guest cannot deal', await N.x('not rooms.may_deal()'));
   if (hasVoice) { await N.x('rooms.voice_on()'); await H.click('#btnVoice'); ok(T + 'voice links', await until(() => N.x('rooms.voice.connected() == 1')) && await until(async () => (await webVoice(H))[0].raw)); }
@@ -139,7 +141,7 @@ async function webHosts() {
   const b1 = (await pos(N))[1], bh = (await webPos(H))[1];
   ok(T + 'the bat carries the guest, and both agree where to', flew && Math.hypot(b1[0] - b0[0], b1[2] - b0[2]) > 2 && Math.hypot(b1[0] - bh[0], b1[2] - bh[2]) < 0.2, { from: b0, to: b1, host: bh });
   await H.evaluate(() => { const g = window.__vt.S.g; for (const a of g.agents) { a.role = 'vampire'; a.stun = 0; } }); await H.keyboard.press('KeyC');
-  ok(T + 'the game ends for the guest too', await until(() => N.x('g.phase == "over" and main.over_text != ""'), 22000));
+  ok(T + 'the game ends for the guest too', await until(() => N.x('g.phase == "over" and not main.over_info.is_empty()'), 22000));
   await H.evaluate(() => document.getElementById('btnLeave').click()); await H.click('#btnLeaveRoom');
   ok(T + 'closing the room sends the guest to the lobby', await until(() => N.x('rooms.room == null and main.mode == "lobby"')), await N.x('rooms.status'));
   await H.context().close(); N.x('main.get_tree().quit()').catch(() => {});

@@ -25,12 +25,13 @@ var _guest_acc := 0.0
 
 func setup(m: Node3D) -> void:
 	main = m
+	main.rooms = self
 	if FileAccess.file_exists(SAVE):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if d is Dictionary:
 			my_name = str(d.get("name", "")); code = Room.clean_code(str(d.get("room", ""))); url = str(d.get("url", RELAY)); ice_text = str(d.get("ice", ""))
-	get_tree().on_request_permissions_result.connect(_on_permission)
-	if "menu" in main and main.menu != null: main.menu.add_page("rooms", "Play together", _page)
+	main.get_tree().on_request_permissions_result.connect(_on_permission)
+	main.menu.add_page("rooms", "Play together", _page)
 	# from a command line: -- --host=CODE or --join=CODE, with --relay=ws://... and --name=...
 	var go := ""
 	for a in OS.get_cmdline_user_args():
@@ -46,10 +47,12 @@ func _save() -> void:
 	if f != null: f.store_string(JSON.stringify({ name = my_name, room = code, url = url, ice = ice_text }))
 
 func _say(text: String, is_bad := false) -> void:
-	status = text; bad = is_bad; _refresh()
+	status = text; bad = is_bad
+	main.can_pause = room == null                  # a room carries on without you
+	_refresh()
 
 func _refresh() -> void:
-	if main != null and "menu" in main and main.menu != null: main.menu.refresh()
+	if main.menu.current == "rooms" or main.menu.current == "pause": main.menu.refresh()
 
 # =============================== opening and leaving ===============================
 
@@ -253,7 +256,7 @@ func _on_start(m: Dictionary) -> void:
 		chars.append(_character(raw, g.agents[i].name))
 	main.chars = chars
 	main.F = F
-	main.field_view.build(F, str(g.opts.ground))
+	main.field_view.build(F, "mulch" if g.opts.ground == "mulch" else "lava")
 	_guest_acc = 0.0
 	main.enter_game(g, seat)
 	_describe()
@@ -344,6 +347,12 @@ func debug_agents() -> Array:
 	return main.g.agents.map(func(a): return [a.x, a.y, a.z, a.role])
 func debug_names() -> Array:
 	return main.g.agents.map(func(a): return a.name)
+func debug_people() -> int:
+	return main.g.agents.filter(func(a): return a.isPlayer).size()
+func debug_who(s: int, b: int) -> String:
+	var v: Sim.Agent = main.g.agents[s]
+	var h: Sim.Agent = main.g.agents[b]
+	return "%s stun %.1f wood %s yaw %.2f tags %d, %s stun %.1f, %.2f m and %.2f m up" % [v.role, v.stun, v.onWood, v.yaw, v.tags, h.role, h.stun, Sim.dist2(v, h), h.y - v.y]
 func debug_voice() -> Array:
 	return voice.peers.values().map(func(p): return [p.got, p.get("peak", 0.0)])
 func debug_all(role: String) -> void:
@@ -355,10 +364,17 @@ func debug_hold() -> void:                     # nobody but the people acts
 func debug_face(s: int, b: int) -> void:       # s is a vampire with b, a human, standing before them
 	var v: Sim.Agent = main.g.agents[s]
 	var h: Sim.Agent = main.g.agents[b]
-	v.role = "vampire"; v.grace = 0.0; v.stun = 0.0; h.role = "human"; h.grace = 0.0
+	v.role = "vampire"; v.grace = 0.0; v.stun = 0.0; v.groundFree = 99.0; h.role = "human"; h.grace = 0.0
 	h.x = v.x + sin(v.yaw) * 0.9; h.z = v.z + cos(v.yaw) * 0.9; h.y = v.y
 	for w in main.g.weapons: w.holder = null
 	for a in main.g.agents: a.held.clear()
+
+## On the time out page: the microphone, and the way out. A guest who leaves the game leaves the room.
+func pause_buttons(box: VBoxContainer) -> void:
+	if voice != null and voice.on: main.menu.button(box, "Unmute my mic" if voice.muted else "Mute my mic", toggle_mic)
+	elif in_room() and Voice.available(): main.menu.button(box, "Turn voice on", voice_on)
+	if guesting(): main.menu.button(box, "Leave the game and the room", func(): leave())
+	else: main.menu.button(box, "End the game for everyone" if hosting() else "Leave the game", main.end_game)
 
 # =============================== the menu page ===============================
 
@@ -384,4 +400,4 @@ func _page(box: VBoxContainer) -> void:
 		elif Voice.available(): u.button(box, "Turn voice on", voice_on)
 		else: u.text(box, "This build has no voice in it.")
 		u.button(box, "Close the room" if room.role == "host" else "Leave the room", func(): leave())
-	if status != "": u.text(box, status)
+	if status != "": u.text(box, status, Look.VAMPIRE if bad else Look.TAPE)
