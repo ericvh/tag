@@ -1,5 +1,5 @@
 extends Node3D
-## Vampire Tag for a headset (Meta Quest, through OpenXR), with a keyboard-and-mouse mode for
+## Vampire Tag for a headset (Meta Quest or Steam Frame, through OpenXR), with a keyboard-and-mouse mode for
 ## trying it at a desk. Everything is built in code: the rules are sim/sim.gd, the playground is
 ## world/field_view.gd, the players are world/figure.gd. This file is the glue: the lobby, the
 ## controls, the events (sound, speech, words on screen) and the game loop.
@@ -228,6 +228,13 @@ func _lineup() -> void:
 	add_child(lamp)
 	cam.global_position = Vector3(0, 1.3, F.bz + 12.5)
 	cam.look_at(Vector3(0, 1.0, F.bz + 6.0))
+
+## Steam Frame controllers in the hands, here or through a PC: the buttons are not where a Quest has them.
+func frame_pads() -> bool:
+	if OS.has_feature("steam_frame"): return true
+	var t := XRServer.get_tracker(&"right_hand") as XRPositionalTracker
+	if t == null: return false
+	return "frame_controller" in t.profile
 
 # =============================== options ===============================
 
@@ -527,6 +534,8 @@ func _input_flat() -> Dictionary:
 ## tags, or invokes the cross in that hand. Grip picks up a weapon or drops the one held, and with an empty hand
 ## takes hold of anything solid, to climb by. X snatches, Y mesmerizes, B is Bat, aimed with the right hand, and
 ## the right stick clicked calls a count. An empty hand held before the face covers the eyes. Menu is a time out.
+## A Steam Frame has X, Y and Menu on the right hand and a d-pad on the left: "x_button", "y_button" and
+## "start_button" are those, bound for no other controller, and the d-pad's down and up stand in for X and Y.
 func _input_xr(dt: float) -> Dictionary:
 	var inp := {}
 	var head := cam.position
@@ -559,10 +568,10 @@ func _input_xr(dt: float) -> Dictionary:
 	if d.length() > 0.5: d = Vector3.ZERO
 	inp.rdx = d.x; inp.rdz = d.z
 	if _pressed("jump", hands[1].is_button_pressed("ax_button")): pending.jump = true
-	if _pressed("menu", hands[0].is_button_pressed("menu_button")): time_out()
+	if _pressed("menu", hands[0].is_button_pressed("menu_button") or hands[1].is_button_pressed("start_button")): time_out()
 	if _pressed("bat", hands[1].is_button_pressed("by_button")): pending.bat = bat_aim()
-	if _pressed("snatch", hands[0].is_button_pressed("ax_button")): pending.snatch = true
-	if _pressed("mes", hands[0].is_button_pressed("by_button")): pending.mes = true
+	if _pressed("snatch", hands[0].is_button_pressed("ax_button") or hands[1].is_button_pressed("x_button")): pending.snatch = true
+	if _pressed("mes", hands[0].is_button_pressed("by_button") or hands[1].is_button_pressed("y_button")): pending.mes = true
 	if _pressed("count", hands[1].is_button_pressed("primary_click")): pending.count = true
 	inp.shield = false
 	var tips := []
@@ -760,7 +769,7 @@ func _lobby(dt: float) -> void:
 			origin.rotation.y = -atan2(-f.x, -f.z)
 			origin.global_position = at - origin.global_basis * Vector3(cam.position.x, 0, cam.position.z)
 			menu.recenter()
-		if _pressed("menu", hands[0].is_button_pressed("menu_button")): menu.recenter()
+		if _pressed("menu", hands[0].is_button_pressed("menu_button") or hands[1].is_button_pressed("start_button")): menu.recenter()
 	else:
 		orbit += dt * 0.12
 		var dist: float = F.bz + 14.0
