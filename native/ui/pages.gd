@@ -82,16 +82,16 @@ func _controls(box: VBoxContainer) -> void:
 	var rows := [
 		["Move", "Left stick. Push it less than half way to sneak; click it in to run.", "W A S D and the mouse. Shift runs, Z sneaks."],
 		["Turn", "Turn round, or right stick left and right.", "Mouse"],
-		["Hidden and ready", "Trigger, or B or Y", "R"],
+		["Hidden and ready", "Trigger", "R"],
 		["Jump, climb a ledge", "A", "Space"],
-		["Get down, get up", "Really crouch or lie down, or right stick down and up. The same for hatches.", "X, and Space to rise"],
+		["Get down, get up", "Really crouch or lie down, or right stick down and up. The same to use a hatch.", "X, and Space to rise"],
 		["Climb", "Grip a deck, rail or rung and pull. Let go mid-swing to fling yourself.", "Space, facing it"],
-		["Pick up a weapon", "Grip, near it. B or Y drops what that hand holds.", "E"],
+		["Pick up a weapon", "Grip, near it. Grip again with that hand to drop it.", "E"],
 		["Stab, wave, tag", "Do it with your hand, or pull a trigger.", "Click, or F"],
-		["Invoke the cross", "Trigger, or B with an empty right hand", "V"],
-		["Cover your eyes", "Hold an empty hand in front of your face, or X", "Q"],
-		["Bat, Snatch, Mesmerize", "Click the right stick; X; B", "1, 2, 3"],
-		["Call a count", "Y with an empty left hand", "C"],
+		["Invoke the cross", "Trigger, with the cross in hand", "V"],
+		["Cover your eyes", "Hold an empty hand in front of your face", "Q"],
+		["Bat, Snatch, Mesmerize", "B, aimed with the right hand; X; Y", "1, 2, 3"],
+		["Call a count", "Click the right stick", "C"],
 		["Time out", "Menu button, left hand", "Esc"],
 	]
 	var grid := GridContainer.new()

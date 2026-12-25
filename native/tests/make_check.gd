@@ -132,7 +132,7 @@ func _cast() -> void:
 	await press("Deal the cards"); await frames(3)
 	check("and is dealt in", main.mode == "play" and main.chars[0].id == c.id and main.chars[1] != null and main.chars[2] == null)
 	main.say_line("gotWeapon", main.me, 20.0, false)
-	check("the recording is what is heard", main.players3d.any(func(p): return p.stream == S.clip(c.id, "gotWeapon", 0)))
+	check("the recording is what is heard", main.sounds.playing(S.clip(c.id, "gotWeapon", 0)))
 	main.end_game(); await frames(2)
 	var T := CastStore.new(); T.load_all()
 	check("all of it is there next time", T.people("Night shift").size() == 2 and T.find(c.id).lines.gotWeapon[0] == "Mine, chief." and T.me_index("Night shift") == S.me_index("Night shift"))

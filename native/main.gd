@@ -16,9 +16,6 @@ const STEP_DT := 1.0 / 60
 const PLAYER_SPEED := 3.5
 const SNAP := PI / 6
 const FOG_END := { moonlit = 30.0, dark = 21.0, pitch = 14.0 }
-const SAY := {      # speech styles: [pitch, rate] for the device's own text-to-speech
-  price = [0.45, 0.7], vamp = [0.5, 0.75], human = [1.5, 1.3], ghost = [1.6, 0.9], hero = [0.95, 0.95], scream = [1.6, 1.25], plain = [1.0, 1.1],
-}
 const SAID := { "Stake up!": "stakeUp", "Cross up!": "crossUp", "Touch this.": "touch" }
 
 # ---- what the lobby chooses ----
@@ -62,7 +59,7 @@ var g := {}
 var me: Sim.Agent
 var chars: Array = []        # the cast member each agent is, or null
 var figures: Array[Figure] = []
-var weapon_nodes: Array[Node3D] = []
+var weapon_nodes: Array[WeaponModel] = []
 var acc := 0.0
 var slow := 0.0
 var pending := {}            # one-shot inputs, used by the next step and then forgotten
@@ -79,13 +76,16 @@ var origin: XROrigin3D
 var cam: XRCamera3D
 var hands: Array[XRController3D] = []
 var xr := false
-var hud: Label3D
-var wrist: Label3D
-var flat_hud: Label
+var hud: Hud
+var card: DealtCard
+var markers: Markers
+var gloves: Array[Hand] = []
+var sounds: Sounds
+var voice: Speech
 var yaw := 0.0
 var pitch := 0.0
 var sneak := false
-var duck_steps := 0          # crouching asked for with the stick or a key, on top of whatever the head is doing
+var duck_steps := 0          # how low the right stick has asked for: 0 standing, 1 crouched, 2 on the belly
 var stand_h := 1.6           # the wearer's standing head height, learned as they play
 var last_head := Vector3.ZERO
 var grip := [false, false]
@@ -93,9 +93,11 @@ var grip_at := [Vector3.ZERO, Vector3.ZERO]
 var grip_vel := [Vector3.ZERO, Vector3.ZERO]
 var was := {}                # last frame's buttons, to catch presses
 var orbit := 0.0
-var sfx := {}
-var players3d: Array[AudioStreamPlayer3D] = []
-var tts_voice := ""
+var count_line := ""         # "Vampire count: 1 2 3"
+var wood_at = null           # where to go after a count on the ground, or null
+var _bat_t := 0.0
+var _phys := 0               # how low the head really is: 0 standing, 1 crouched, 2 lying down
+var _vel := Vector3.ZERO     # how fast a climbing pull is moving you, for the fling when you let go
 var auto := false
 var auto_secs := 6.0
 var auto_shot := ""
@@ -107,16 +109,24 @@ func _ready() -> void:
 	cast = JSON.parse_string(FileAccess.get_file_as_string("res://data/cast.json"))
 	Figure.load_data()
 	var args := OS.get_cmdline_user_args()
+	_checking = args.has("--autoplay") or args.has("--check")      # neither reads nor keeps your settings
 	store = CastStore.new()
-	store.keep = not args.has("--autoplay")
+	store.keep = not _checking
 	store.load_all()
 	team_on = team_on
-	if not args.has("--autoplay"): _load_settings()
+	if not _checking: _load_settings()
 	_build_rig()
-	_build_sounds()
+	sounds = Sounds.new()
+	add_child(sounds)
+	voice = Speech.new()
+	voice.sounds = sounds
+	add_child(voice)
 	menu = Menu.new()
 	add_child(menu)
 	menu.setup(self, xr or args.has("--panel"))
+	hud = Hud.new()
+	add_child(hud)
+	hud.setup(self, xr or args.has("--panel"))
 	pages = GamePages.new()
 	pages.setup(self)
 	for path in PARTS:
@@ -148,23 +158,19 @@ func _ready() -> void:
 func _build_rig() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("050a18")
+	env.background_color = Color("070c1c")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("6f7fa8")
+	env.ambient_light_color = Color("7a8bb8")
 	env.ambient_light_energy = 0.55
 	env.fog_enabled = true
-	env.fog_light_color = Color("050a18")
+	env.fog_light_color = Color("070c1c")
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 1.5
 	env.fog_depth_end = 60.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var moon := DirectionalLight3D.new()
-	moon.light_color = Color("aebfe6")
-	moon.light_energy = 0.7
-	moon.rotation = Vector3(-0.9, 0.7, 0)
-	add_child(moon)
+	add_child(Scenery.new())
 	field_view = FieldView.new()
 	add_child(field_view)
 
@@ -172,7 +178,7 @@ func _build_rig() -> void:
 	add_child(origin)
 	cam = XRCamera3D.new()
 	cam.near = 0.05
-	cam.far = 120.0
+	cam.far = 200.0
 	origin.add_child(cam)
 	for i in 2:
 		var h := XRController3D.new()
@@ -185,15 +191,9 @@ func _build_rig() -> void:
 		aim.pose = &"aim"
 		origin.add_child(aim)
 		aims.append(aim)
-		# a plain glove, so you can see where your hands are
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.07, 0.03, 0.12)
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color("26262c")
-		bm.material = m
-		mi.mesh = bm
-		h.add_child(mi)
+		var glove := Hand.make(i)
+		h.add_child(glove)
+		gloves.append(glove)
 
 	var iface := XRServer.find_interface("OpenXR")
 	if iface != null and iface.is_initialized():
@@ -204,41 +204,8 @@ func _build_rig() -> void:
 	else:
 		for h in hands: h.visible = false
 
-	hud = Label3D.new()
-	hud.font_size = 40
-	hud.pixel_size = 0.0011
-	hud.outline_size = 10
-	hud.no_depth_test = true
-	hud.render_priority = 10
-	hud.width = 900
-	hud.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hud.position = Vector3(0, -0.2, -1.0)
-	cam.add_child(hud)
-	wrist = Label3D.new()
-	wrist.font_size = 32
-	wrist.pixel_size = 0.0007
-	wrist.outline_size = 8
-	wrist.width = 520
-	wrist.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	wrist.position = Vector3(0, 0.07, 0.02)
-	wrist.rotation = Vector3(-1.1, 0, 0)
-	hands[0].add_child(wrist)
-	wrist.visible = xr
-	if not xr:
-		hud.visible = false
-		var layer := CanvasLayer.new()
-		add_child(layer)
-		flat_hud = Label.new()
-		flat_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
-		flat_hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		flat_hud.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		flat_hud.add_theme_font_size_override("font_size", 20)
-		flat_hud.add_theme_constant_override("outline_size", 6)
-		flat_hud.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		layer.add_child(flat_hud)
-	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		var vs := DisplayServer.tts_get_voices_for_language("en")
-		if vs.size(): tts_voice = vs[0]
+	markers = Markers.new()
+	add_child(markers)
 
 ## For looking the cast over: everyone in a row beside the field, lit, with the camera in front of them.
 func _lineup() -> void:
@@ -273,8 +240,11 @@ func _load_settings() -> void:
 	field_i = clampi(field_i, 0, fields.size() - 1)
 	players = clampi(players, 5, 14)
 
+var _checking := false
 var _field_was := ""
+
 func save_settings() -> void:
+	if _checking: return
 	var d := {}
 	for k in KEEP: d[k] = get(k)
 	d.field = _field().name
@@ -322,49 +292,8 @@ func _show_field() -> void:
 
 # =============================== sound and speech ===============================
 
-func _tone(dur: float, fn: Callable) -> AudioStreamWAV:
-	var rate := 22050
-	var n := int(dur * rate)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	for i in n:
-		var v: float = clampf(fn.call(float(i) / rate), -1.0, 1.0)
-		data.encode_s16(i * 2, int(v * 32000))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = rate
-	w.data = data
-	return w
-
-func _build_sounds() -> void:
-	# a wolf's howl: the pitch climbs, holds with a waver, and falls away
-	var pts := [[0.0, 175.0], [0.5, 330.0], [0.95, 425.0], [1.5, 440.0], [2.1, 452.0], [2.7, 380.0], [3.2, 270.0], [3.6, 205.0]]
-	var ph := [0.0]
-	sfx.howl = _tone(3.6, func(t: float) -> float:
-		var f := 205.0
-		for i in range(1, pts.size()):
-			if t <= pts[i][0]:
-				f = lerpf(pts[i - 1][1], pts[i][1], (t - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0])); break
-		f *= 1.0 + sin(t * 31.0) * 0.012
-		ph[0] += f / 22050.0 * TAU
-		var e := minf(1.0, t / 0.35) * minf(1.0, (3.6 - t) / 0.9)
-		return (sin(ph[0]) * 0.6 + sin(ph[0] * 2.0) * 0.22 + sin(ph[0] * 3.0) * 0.1) * e * 0.8)
-	sfx.thunk = _tone(0.22, func(t: float) -> float: return sin(t * TAU * (90.0 + 60.0 * exp(-t * 30.0))) * exp(-t * 18.0))
-	sfx.blip = _tone(0.15, func(t: float) -> float: return sin(t * TAU * 700.0) * exp(-t * 20.0) * 0.5)
-	sfx.buzz = _tone(0.5, func(t: float) -> float: return signf(sin(t * TAU * 110.0)) * exp(-t * 5.0) * 0.3)
-	sfx.chime = _tone(0.9, func(t: float) -> float: return (sin(t * TAU * 880.0) + sin(t * TAU * 1320.0) * 0.5) * exp(-t * 4.0) * 0.35)
-	sfx.whoosh = _tone(0.5, func(t: float) -> float: return (randf() * 2.0 - 1.0) * sin(t / 0.5 * PI) * 0.35)
-	for i in 8:
-		var p := AudioStreamPlayer3D.new()
-		p.unit_size = 6.0
-		p.max_distance = 60.0
-		add_child(p)
-		players3d.append(p)
-
-func play_at(sound: String, at: Vector3) -> void:
-	for p in players3d:
-		if not p.playing:
-			p.stream = sfx[sound]; p.global_position = at; p.play(); return
+func play_at(sound: String, at: Vector3, vol := 1.0) -> void:
+	sounds.play(sound, at, vol)
 
 func _far(a: Sim.Agent) -> float:
 	return Sim.hyp(a.x - me.x, a.z - me.z) if me != null else 0.0
@@ -382,28 +311,26 @@ func _style(key: String) -> String:
 	return "plain"
 
 ## One of a player's lines, out loud if they are near enough. False if nothing here can speak.
-func say_line(key: String, a: Sim.Agent, rng: float, bubble := true, everywhere := false) -> bool:
+func say_line(key: String, a: Sim.Agent, rng: float, bubble := true, everywhere := false, prio := 1, color := Look.MOON, secs := 2.4) -> bool:
 	var list := _lines_for(a, key)
 	if list.is_empty(): return false
-	var n := randi() % list.size()
-	var text: String = list[n]
+	return say_text(list[randi() % list.size()], key, a, rng, bubble, everywhere, prio, color, secs)
+
+func say_text(text: String, key: String, a: Sim.Agent, rng: float, bubble := true, everywhere := false, prio := 1, color := Look.MOON, secs := 2.4) -> bool:
 	var d := 0.0 if everywhere else _far(a)
-	if bubble and d <= rng * 1.5: figures[a.id].say(text, Color("e4e9f5"), 2.4, now)
+	if bubble and d <= rng * 1.5: figures[a.id].say(text, color, secs, now)
 	if d > rng: return false
 	var ch = chars[a.id] if a.id < chars.size() else null
-	var clip: AudioStreamWAV = store.clip(ch.id, key, n) if (spoken and ch != null and ch.get("id", "") != "") else null
-	if clip != null:                       # someone recorded this one
-		for p in players3d:
-			if p.playing: continue
-			p.stream = clip; p.global_position = Vector3(me.x, me.y + 1.6, me.z) if everywhere else Vector3(a.x, a.y + 1.5, a.z); p.play()
+	if spoken and ch != null and ch.get("id", "") != "":
+		var clip := store.clip(ch.id, key, _lines_for(a, key).find(text))
+		if clip != null:                       # someone recorded this one
+			sounds.clip(clip, Vector3(me.x, me.y + 1.6, me.z) if everywhere else Vector3(a.x, a.y + 1.5, a.z))
 			return true
-	return speak("The game, is afoot!" if key == "call" else text, _style(key), 1.0 - d / (rng * 1.2))
+	return speak("The game, is afoot!" if key == "call" else text, _style(key), 1.0 if rng > 30 else maxf(0.15, 1.0 - d / rng), a, prio, everywhere)
 
-func speak(text: String, style: String, vol: float) -> bool:
-	if tts_voice == "" or not spoken: return false
-	var s: Array = SAY.get(style, SAY.plain)
-	DisplayServer.tts_speak(text, tts_voice, int(clampf(vol, 0.2, 1.0) * 100), s[0], s[1])
-	return true
+func speak(text: String, style: String, vol: float, a: Sim.Agent = null, prio := 1, near_ear := false, bare := false) -> bool:
+	voice.on = spoken
+	return voice.say(text, style, a.id if a != null else 0, vol, null if (a == null or a == me or near_ear) else Vector3(a.x, a.y + 1.5, a.z), prio, bare)
 
 ## Something in character, unprompted by the rules. Only people from the cast do this, and not all the time.
 func quip(key: String, a: Sim.Agent, rng: float, chance: float) -> void:
@@ -463,10 +390,11 @@ func enter_game(game: Dictionary, my_id: int) -> void:
 		add_child(f)
 		figures.append(f)
 	figures[my_id].visible = false           # you do not see your own body
+	_dress_hands()
 	for w in weapon_nodes: w.queue_free()
 	weapon_nodes.clear()
 	for w in g.weapons:
-		var n := _weapon_node(w.kind)
+		var n := WeaponModel.make(w.kind)
 		add_child(n)
 		weapon_nodes.append(n)
 	env.fog_depth_end = FOG_END.get(g.opts.get("dark", "dark"), 21.0)
@@ -474,7 +402,8 @@ func enter_game(game: Dictionary, my_id: int) -> void:
 	can_pause = rooms.room == null               # nobody stops the game for a whole room
 	paused = false; howls = 0; over_info = {}
 	mode = "play"; acc = 0.0; slow = 0.0; pending.clear(); line_t.clear(); log_lines.clear(); duck_steps = 0; sneak = false
-	grip = [false, false]
+	grip = [false, false]; count_line = ""; wood_at = null; _vel = Vector3.ZERO; banner_until = 0.0
+	sounds.new_game()
 	face_player()
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not xr and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -488,8 +417,10 @@ func face_player() -> void:
 		last_head = cam.position
 
 func show_card() -> void:
-	var vamp: bool = g.head == me.id
-	banner("You drew %s. %s" % ["the ACE: you are the vampire" if vamp else "a plain card: you are human", "Nobody knows yet." if vamp else "One of the other %d is not." % (g.N - 1)], 6.0)
+	if card != null: card.queue_free()
+	card = DealtCard.new()
+	cam.add_child(card)
+	card.deal(g.head == me.id, me.num, g.N - 1)
 	note("You are number %d%s." % [me.num, (", " + me.name) if me.name != "" else ""])
 
 ## The menu button: stop everything (or, in a room, only yourself) and offer the way out.
@@ -511,33 +442,30 @@ func end_game() -> void:
 	for w in weapon_nodes: w.queue_free()
 	weapon_nodes.clear()
 	g = {}; me = null
+	voice.stop(); markers.clear(); hud.hide_all(); wood_at = null
+	if card != null: card.queue_free(); card = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	env.fog_depth_end = 90.0
 	if xr: origin.rotation.y = 0.0
 	if rooms != null: rooms.game_left()
 	menu.open("game")
 
-func _weapon_node(kind: String) -> Node3D:
-	var n := Node3D.new()
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("c9ae7a") if kind == "stake" else Color("d8d6cc")
-	wood.emission_enabled = true
-	wood.emission = wood.albedo_color
-	wood.emission_energy_multiplier = 0.25        # they glint a little, so they can be found in the dark
-	var parts := [[Vector3(0, 0.17, 0), Vector3(0.035, 0.34, 0.035)]] if kind == "stake" else [[Vector3(0, 0.17, 0), Vector3(0.03, 0.34, 0.03)], [Vector3(0, 0.24, 0), Vector3(0.2, 0.03, 0.03)]]
-	for p in parts:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = p[1]; bm.material = wood
-		mi.mesh = bm; mi.position = p[0]
-		n.add_child(mi)
-	if kind == "stake":
-		var tip := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.0; cm.bottom_radius = 0.025; cm.height = 0.1; cm.radial_segments = 4; cm.material = wood
-		tip.mesh = cm; tip.position = Vector3(0, 0.39, 0)
-		n.add_child(tip)
-	return n
+## Hands to match the player: skin or fur, bare arms or sleeves, gloves on someone wearing everything they own.
+func _dress_hands() -> void:
+	var look: Dictionary = {}
+	if chars[me.id] != null: look = chars[me.id].get("look", {})
+	elif cast.strangers.size(): look = cast.strangers[me.num % cast.strangers.size()]
+	var skins: Array = cast.skin
+	var col := Color.hex((int(skins[int(look.get("skin", 0)) % skins.size()]) << 8) | 0xFF)
+	var fur: Array = cast.get("fur", [])
+	if look.get("creature", "none") != "none" and fur.size(): col = Color.hex((int(fur[int(look.get("fur", 0)) % fur.size()]) << 8) | 0xFF)
+	if look.get("outfit", "") == "layers": col = Color("17171b")
+	for h in gloves: h.dress(col, col if look.get("outfit", "") in ["none", "tank", "tee"] else Color("131318"))
+
+func _buzz(hand: int, strength := 0.5, secs := 0.08) -> void:
+	if not xr: return
+	for i in 2:
+		if hand < 0 or hand == i: hands[i].trigger_haptic_pulse("haptic", 0.0, strength, secs, 0.0)
 
 # =============================== input ===============================
 
@@ -559,6 +487,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		else: time_out()
 		return
 	if menu.is_open: return
+	if g.phase == "deal" and card != null and (k == KEY_SPACE or k == KEY_ENTER): card.put_away()
 	match k:
 		KEY_SPACE: pending.jump = true
 		KEY_X: pending.lower = true
@@ -588,17 +517,16 @@ func _input_flat() -> Dictionary:
 		run = Input.is_physical_key_pressed(KEY_SHIFT), sneak = sneak, shield = Input.is_physical_key_pressed(KEY_Q) }
 	return inp
 
-## This frame's input for the rules, from the headset and its controllers.
-## Left stick moves (push it less than half way to creep), click it to run. Right stick turns, and
-## down or up on it ducks or rises for anyone playing seated. Triggers use what is in the hand.
-## Grips take hold: of a weapon within reach, or of anything solid, to climb by. A jumps. B and Y say
-## ready before the call; after it they drop what that hand holds, or with the hand empty, Y calls a
-## count and B invokes the cross (or, for a vampire, mesmerizes). X is the shield (or snatch). Click the
-## right stick to go as a bat. The menu button leaves the game.
+## This frame's input for the rules, from the headset and its controllers. The layout is the web game's.
+## Left stick moves (less than half way sneaks, clicked in runs). Right stick turns; down on it gets lower (or
+## goes down a hatch), up on it rises (or goes up one, or jumps). A jumps. A trigger says you are ready, stabs,
+## tags, or invokes the cross in that hand. Grip picks up a weapon or drops the one held, and with an empty hand
+## takes hold of anything solid, to climb by. X snatches, Y mesmerizes, B is Bat, aimed with the right hand, and
+## the right stick clicked calls a count. An empty hand held before the face covers the eyes. Menu is a time out.
 func _input_xr(dt: float) -> Dictionary:
 	var inp := {}
 	var head := cam.position
-	stand_h = maxf(stand_h * 0.9995, head.y)                       # the tallest they have stood lately
+	stand_h = maxf(stand_h - dt * 0.004, head.y)                   # the tallest they have stood lately
 	var fwd := -cam.global_basis.z
 	yaw = atan2(fwd.x, fwd.z)
 	inp.yaw = yaw
@@ -610,66 +538,89 @@ func _input_xr(dt: float) -> Dictionary:
 	inp.run = hands[0].is_button_pressed("primary_click")
 	if _pressed("turn+", r.x > 0.6): _snap(-SNAP)
 	if _pressed("turn-", r.x < -0.6): _snap(SNAP)
-	if _pressed("duck", r.y < -0.7): duck_steps = mini(2, duck_steps + 1)
-	if _pressed("rise", r.y > 0.7): duck_steps = maxi(0, duck_steps - 1)
-	# posture comes from how high the head is, and from the stick for anyone who would rather not get down on the floor
+	# posture comes from how high the head is; the stick can take you lower still
 	var frac := head.y / maxf(1.0, stand_h)
-	inp.post = mini(2, (0 if frac > 0.72 else (1 if frac > 0.42 else 2)) + duck_steps)
+	_phys = 0 if frac > 0.72 else (1 if frac > 0.42 else 2)
+	if _pressed("duck", r.y < -0.7):
+		pending.lower = true; duck_steps = mini(2, maxi(duck_steps, _phys) + 1)
+	if _pressed("rise", r.y > 0.7):
+		if duck_steps > 0 and not _on_hatch(): duck_steps -= 1
+		else: pending.jump = true
+	inp.post = maxi(duck_steps, _phys)
 	# steps taken in the room
 	var d := origin.global_basis * (head - last_head)
 	last_head = head
-	inp.rdx = clampf(d.x, -0.5, 0.5); inp.rdz = clampf(d.z, -0.5, 0.5)
+	if d.length() > 0.5: d = Vector3.ZERO
+	inp.rdx = d.x; inp.rdz = d.z
 	if _pressed("jump", hands[1].is_button_pressed("ax_button")): pending.jump = true
 	if _pressed("menu", hands[0].is_button_pressed("menu_button")): time_out()
-	if _pressed("bat", hands[1].is_button_pressed("primary_click")): pending.bat = yaw
-	inp.shield = hands[0].is_button_pressed("ax_button") and me.role == "human"
-	if _pressed("snatch", hands[0].is_button_pressed("ax_button")) and me.role == "vampire": pending.snatch = true
+	if _pressed("bat", hands[1].is_button_pressed("by_button")): pending.bat = bat_aim()
+	if _pressed("snatch", hands[0].is_button_pressed("ax_button")): pending.snatch = true
+	if _pressed("mes", hands[0].is_button_pressed("by_button")): pending.mes = true
+	if _pressed("count", hands[1].is_button_pressed("primary_click")): pending.count = true
+	inp.shield = false
 	var tips := []
 	var palms := []
 	for i in 2:
 		var h := hands[i]
+		var squeezing := h.get_float("grip") > 0.6
+		var pulled := h.get_float("trigger") > 0.6
+		if not h.get_has_tracking_data():
+			grip[i] = false; continue
 		var at := h.global_position
 		palms.append({ x = at.x, y = at.y, z = at.z })
 		var held: Sim.Weapon = null
 		for w in me.held:
 			if w.hand == i: held = w
 		if held != null and held.kind == "stake":
-			var tip := at - h.global_basis.z * 0.3
+			var tip := at - h.global_basis.z * WeaponModel.TIP
 			tips.append({ x = tip.x, y = tip.y, z = tip.z })
-		if _pressed("trig%d" % i, h.get_float("trigger") > 0.6): pending.use = true
-		if _pressed("by%d" % i, h.is_button_pressed("by_button")):
-			if g.phase == "place": pending.ready = true
-			elif held != null: pending.grab = i
-			elif i == 0: pending.count = true
-			elif me.role == "vampire": pending.mes = true
-			else: pending.invoke = true
-		var squeezing := h.get_float("grip") > 0.6
+		if held == null and me.role == "human" and at.distance_to(cam.global_position) < 0.28: inp.shield = true
+		if _pressed("trig%d" % i, pulled):
+			if g.phase == "deal" and card != null: card.put_away()
+			elif g.phase == "place": pending.ready = true
+			else:
+				pending.use = true
+				var w := Sim.functional(me)
+				if w != null and w.kind == "cross": pending.invoke = true      # the waving you do yourself
 		if _pressed("grip%d" % i, squeezing):
-			var near: Sim.Weapon = null
+			var near := false
 			for w: Sim.Weapon in g.weapons:
-				if w.holder == null and w.fly == null and at.distance_to(Vector3(w.x, w.y + 0.1, w.z)) < 0.7: near = w
-			if near != null and held == null and me.role == "human" and g.phase == "play": pending.grab = i
-			elif Sim.handTouch(F, at.x, at.y, at.z, 0.12):
-				grip[i] = true; grip_at[i] = h.position; grip_vel[i] = Vector3.ZERO
-		if grip[i] and not squeezing:
-			grip[i] = false
-			if not grip[1 - i]: inp.fling = { x = -grip_vel[i].x, y = -grip_vel[i].y, z = -grip_vel[i].z }
+				if w.holder == null and w.fly == null and at.distance_to(Vector3(w.x, w.y, w.z)) < 0.7: near = true
+			if held == null and not (near and me.role == "human") and me.stun <= 0 and Sim.handTouch(F, at.x, at.y, at.z, 0.1):
+				grip[i] = true; grip_at[i] = at; _buzz(i, 0.3, 0.04)
+			else: pending.grab = i
+		if grip[i] and (not squeezing or me.stun > 0): grip[i] = false
 	# climbing: the body goes wherever the gripping hands push it
 	var pull := Vector3.ZERO
 	var n := 0
 	for i in 2:
-		if not grip[i]: continue
-		var move: Vector3 = origin.global_basis * (hands[i].position - grip_at[i])
-		grip_at[i] = hands[i].position
-		grip_vel[i] = grip_vel[i].lerp(move / maxf(dt, 0.001), 0.5)
-		pull -= move; n += 1
+		if grip[i]: pull += grip_at[i] - hands[i].global_position; n += 1
 	if n:
+		pull /= n
 		inp.hang = true
-		inp.pull = { x = pull.x / n, y = pull.y / n, z = pull.z / n }
-	inp.autoHang = false
+		inp.pull = { x = pull.x, y = pull.y, z = pull.z }
+		_vel = _vel.lerp(pull / maxf(dt, 1.0 / 120), 0.45)
+		_was_hang = true
+	else:
+		if _was_hang: pending.fling = { x = _vel.x * 1.1, y = _vel.y * 1.1, z = _vel.z * 1.1 }    # let go mid-swing and you keep going
+		_vel = Vector3.ZERO; _was_hang = false
+	inp.autoHang = false                                           # with controllers the monkey bars are yours to grab
 	if tips.size(): inp.tips = tips
-	if me.role == "vampire": inp.hands = palms
+	inp.hands = palms
 	return inp
+
+var _was_hang := false
+
+func _on_hatch() -> bool:
+	var c := Sim.cellAt(F, me.x, me.z)
+	return c >= 0 and F.hatch[c] and me.layer >= 0 and Sim.hyp(me.x - Sim.cellX(F, c), me.z - Sim.cellZ(F, c)) < 0.6
+
+## Which way Bat would go: where the right hand points, or at a desk where you look.
+func bat_aim() -> float:
+	if not xr: return yaw
+	var d := -aims[1].global_basis.z
+	return atan2(d.x, d.z)
 
 func _snap(turn: float) -> void:
 	# turn the room about the head, so the wearer stays where they are
@@ -716,6 +667,7 @@ func _process(dt: float) -> void:
 		rooms.host_frame()
 		_events()
 	if mode != "play": return
+	if not paused and g.phase != "over": sounds.footsteps(g, me)
 	# everyone where the rules put them
 	for a: Sim.Agent in g.agents:
 		figures[a.id].pose(a, dt, g.t, not g.opts.conceal, a == me)
@@ -727,22 +679,53 @@ func _process(dt: float) -> void:
 			if w.holder == me: parent = hands[w.hand] if xr else cam
 			else: parent = figures[w.holder.id].joints["hold1" if w.holder.held.find(w) == 0 else "hold0"]
 		if n.get_parent() != parent: n.reparent(parent, false)
-		if parent == self:
-			n.position = Vector3(w.x, w.y + (0.0 if w.fly != null else 0.06), w.z)
-			n.rotation = Vector3(g.t * 14 if w.fly != null else 0.0, i * 1.3, g.t * 5 if w.fly != null else PI / 2 - 0.12)
-		elif w.holder == me:
-			n.position = Vector3.ZERO if xr else Vector3(0.22 if w.hand == 0 else -0.22, -0.22, -0.45)
-			n.rotation = Vector3(-PI / 2, 0, 0) if xr else Vector3(-0.3, 0, 0)
-		else:
-			n.position = Vector3.ZERO; n.rotation = Vector3.ZERO
+		if parent == self: n.lie(Vector3(w.x, w.y, w.z), w.fly != null, g.t, i)
+		elif w.holder != me: n.seat_in_fist()
+		elif xr: n.seat_in_hand()
+		else: n.seat_at_desk(me, g.t)
+	_look_after(dt)
 	# the wearer's eyes
 	if xr:
-		origin.global_position = Vector3(me.x, me.y - duck_steps * 0.45, me.z) - origin.global_basis * Vector3(cam.position.x, 0, cam.position.z)
+		# ducked with the stick rather than your knees: the whole room sinks so your eyes are where they should be
+		var sink := minf(0.0, Sim.POST_EYE[me.post] - cam.position.y) if duck_steps > _phys else 0.0
+		_sink += (sink - _sink) * minf(1.0, dt * 10)
+		origin.global_position = Vector3(me.x, me.y + _sink, me.z) - origin.global_basis * Vector3(cam.position.x, 0, cam.position.z)
 	else:
 		cam.global_position = Vector3(me.x, me.y + Sim.POST_EYE[me.post] + (-0.95 if me.cling != null else 0.0) + (0.35 if me.ghost else 0.0), me.z)
 		if me.cling != null: cam.global_position.y = me.cling.lip + 0.1
 		cam.rotation = Vector3(pitch, yaw + PI, 0)
-	_hud()
+	hud.update(dt)
+
+var _sink := 0.0
+
+## The things that follow the game along from frame to frame: the card, the markers, your hands, the dark.
+func _look_after(dt: float) -> void:
+	if card != null:
+		if g.phase != "deal": card.put_away()
+		if not paused and not card.step(dt): card.queue_free(); card = null
+	for i in 2:
+		if not xr: break
+		var holding := false
+		for w in me.held:
+			if w.hand == i: holding = true
+		gloves[i].pose(hands[i].get_float("trigger"), hands[i].get_float("grip"), holding)
+	_bat_t -= dt
+	if _bat_t <= 0:
+		_bat_t = 0.15
+		var at = null
+		if me.role == "vampire" and me.powers.bat and g.phase == "play" and me.stun <= 0 and me.bat == null and not me.ghost: at = Sim.batLanding(g, me, bat_aim())
+		markers.bat.visible = at != null
+		if at != null: markers.bat.position = Vector3(at.x, at.y + 0.06, at.z)
+	# after a count on the ground, a marker on the nearest wood
+	if me.onWood or me.ghost or me.grace > 0 or g.phase != "play": wood_at = null
+	elif me.stun > 0 and wood_at == null and me.grounded:
+		var e = Sim.nearestWood(F, me.x, me.z)
+		if e != null: wood_at = Vector3(e.wx, F.nodes[e.node].y, e.wz)
+	markers.wood.visible = wood_at != null
+	if wood_at != null: markers.wood.position = wood_at
+	# darker still down in the catacombs
+	var reach: float = FOG_END.get(g.opts.get("dark", "dark"), 21.0) * (0.66 if (me.layer >= 0 and not me.ghost) else 1.0)
+	env.fog_depth_end = lerpf(env.fog_depth_end, reach, minf(1.0, dt * 4))
 
 var _faced := false          # the room has been turned so that the wearer looks at the field
 
@@ -763,37 +746,11 @@ func _lobby(dt: float) -> void:
 		cam.global_position = Vector3(sin(orbit) * dist, 13.0, cos(orbit) * dist)
 		cam.look_at(Vector3(0, 1.2, 0))
 		menu.recenter()
-	_show("")
-
-func _show(text: String) -> void:
-	if xr: hud.text = text
-	else: flat_hud.text = text
-
-func _hud() -> void:
-	var lines := PackedStringArray()
-	if g.phase == "over":
-		pass
-	else:
-		if now < banner_until: lines.append(banner_text + "\n")
-		if me.stun > 0: lines.append("%d one-thousand. You touched the ground: rooted until ten." % mini(10, floori(10 - me.stun) + 1))
-		elif me.toWood != null: lines.append("Straight to the nearest wood.")
-		var held := ", ".join(me.held.map(func(w): return w.kind))
-		var st := "%s  ·  %s" % ["Ghost" if me.ghost else me.role.capitalize(), ("holding the " + held) if held != "" else ("hide" if g.phase == "place" else "")]
-		if g.phase == "place": st += "  ·  " + ("waiting for the call" if me.ready else "say when you are ready (R, or B)")
-		if me.stam < 0.995 or me.running: st += "  ·  breath %d%%%s" % [int(me.stam * 100), " (winded)" if me.winded else ""]
-		if me.sneak: st += "  ·  sneaking"
-		lines.append(st)
-	while log_lines.size() and log_lines[0][1] < now: log_lines.pop_front()
-	var logt := "\n".join(log_lines.map(func(l): return l[0]))
-	if xr:
-		hud.text = "\n".join(lines) if (now < banner_until or g.phase == "over" or me.stun > 0) else ""
-		wrist.text = "\n".join(lines) + "\n" + logt
-	else:
-		flat_hud.text = logt + "\n\n" + "\n".join(lines) + "\n"
-
 func whereabouts(a: Sim.Agent) -> String:
 	var d := _far(a)
-	return "close by" if d < 6 else ("not far off" if d < 14 else "across the field")
+	var rel := Sim.angDiff(atan2(a.x - me.x, a.z - me.z), me.yaw)
+	var dir := "ahead of you" if absf(rel) < 0.6 else ("behind you" if absf(rel) > 2.5 else ("to your left" if rel > 0 else "to your right"))
+	return ("close " if d < 7 else ("far off " if d > 18 else "")) + dir
 
 # =============================== what happened ===============================
 
@@ -805,91 +762,123 @@ func _events() -> void:
 		var at := Vector3(a.x, a.y + 1.4, a.z) if a != null else Vector3.ZERO
 		match e.type:
 			"place": banner("Go and hide. Nobody touches a weapon until the game is afoot.", 6.0)
-			"ready":
-				if a == me: note("Ready. Waiting for the call.")
+			"ready": note("You are ready." if a == me else "%s is ready." % tag(a))
 			"gameon":
-				banner("THE GAME IS AFOOT", 4.0)
-				if not say_line("call", a, 99.0, false, true): play_at("chime", at)
-			"live": play_at("blip", Vector3(me.x, me.y + 1.5, me.z))
+				banner("The game is afoot. You are the vampire." if g.head == me.id else "The game is afoot.", 3.5)
+				if a != me: figures[a.id].say("THE GAME IS AFOOT!", Look.TAPE, 3.0, now)
+				if not say_line("call", a, 99.0, false, true, 3):
+					play_at("gameon", Vector3(me.x, me.y + 1.5, me.z))
+					if a != me: play_at("shout0", at)
+			"live":
+				play_at("blip", Vector3(me.x, me.y + 1.5, me.z), 0.5)
+				if me.role == "human": note("Weapons are live.")
 			"towercall":
-				figures[a.id].say("WHO WANTS TO FORM A TOWER?", Color("d6ee58"), 3.4, now); say_line("tower", a, 99.0, false, true); note("%s wants to form a tower." % tag(a))
+				figures[a.id].say("WHO WANTS TO FORM A TOWER?", Look.TAPE, 3.4, now)
+				if not say_line("tower", a, 99.0, false, true, 3): play_at("shout0", at)
+				note("%s screams %s: who wants to form a tower?" % [tag(a), whereabouts(a)])
 			"toweryes":
-				figures[a.id].say("I DO!", Color("d6ee58"), 2.4, now); say_line("towerYes", a, 99.0, false, true)
+				figures[a.id].say("I DO!", Look.TAPE, 2.2, now)
+				if not say_line("towerYes", a, 99.0, false, true, 3): play_at("shout1", at)
 			"hightower":
-				if e.hit: note("%s and %s raised a tower. One of them drew the ace: both are vampires now." % [tag(a), tag(b)])
-				else:
-					note("%s and %s raised a tower. Both human." % [tag(a), tag(b)]); say_line("awkward", a, 16.0)
+				if a == me or b == me: note("Hightower: one of you drew the vampire card. Now you both have it." if e.hit else "Hightower: neither of you drew the vampire card.")
+				elif me.know[a.id] and me.know[b.id]: note("Hightower: %s and %s are both vampires." % [tag(a), tag(b)] if e.hit else "The tower was for nothing: %s and %s are both human." % [tag(a), tag(b)])
+				if not e.hit:
+					say_line("awkward", a, 16.0, true, false, 1, Look.MOON, 2.6); figures[b.id].say("...", Look.MOON, 2.0, now)
 			"howl":
 				howls += 1
+				# most people howl; a few have something of their own to say instead, and say it just as loudly
 				var own := _lines_for(a, "turned")
-				if own.is_empty() or not say_line("turned", a, 40.0):
-					if own.is_empty(): figures[a.id].say("Awoooo!", Color("ff8d84"), 2.6, now)
-					play_at("howl", at)
-				if a == me: banner("You have been turned. You are a vampire now.", 4.0)
-				elif me.know[a.id] == 2: note("%s howls %s: turned." % [tag(a), whereabouts(a)])
-				else: note("A howl %s. Someone has been turned." % whereabouts(a))
+				var cry: String = own[randi() % own.size()] if own.size() else ""
+				if cry == "":
+					figures[a.id].say("Awoooo!", Look.VAMPIRE, 2.6, now); play_at("howl", at, 1.6)
+				elif not say_text(cry, "turned", a, 40.0, true, false, 2, Look.VAMPIRE, 2.6): play_at("howl", at, 1.6)
+				if a == me:
+					banner("You have been turned. You are a vampire now.", 4.0); _buzz(-1, 0.9, 0.4)
+				elif me.know[a.id] == 2: note("%s %s: \"%s\" Turned." % [tag(a), whereabouts(a), cry] if cry != "" else "%s howls %s: turned." % [tag(a), whereabouts(a)])
+				else: note("\"%s\" %s. Someone has been turned." % [cry, whereabouts(a)] if cry != "" else "A howl %s. Someone has been turned." % whereabouts(a))
 				if e.by >= 0 and A[e.by] != me:
 					var biter: Sim.Agent = A[e.by]
-					_later(1.6, quip.bind("tagged", biter, 7.0, 0.8))
+					_later(1.6, quip.bind("tagged", biter, 7.0, 0.8))      # said low, to the one just bitten
 			"thanks":
-				figures[a.id].say("Thank you, blessed mortal.", Color("bfe0ff"), 3.2, now); play_at("thunk", at); say_line("thanks", a, 20.0, false)
-				if a == me: banner("Staked. You are human again.", 4.0)
-				else: note("%s is human again." % tag(a))
+				figures[a.id].say("Thank you, blessed mortal.", Look.HUMAN, 3.2, now); play_at("thunk", at); say_line("thanks", a, 20.0, false, false, 2)
 				if e.by >= 0:
 					var saver: Sim.Agent = A[e.by]
 					_later(2.6, quip.bind("staked", saver, 14.0, 0.9))
+				if a == me:
+					banner("Staked. \"Thank you, blessed mortal.\" You are human again.", 4.5); _buzz(-1, 0.9, 0.3)
+				elif e.by == me.id:
+					note("%s: \"Thank you, blessed mortal.\" Human again. Stake up: you threw it over your shoulder, and it will land on wood somewhere." % tag(a)); _buzz(-1, 0.7, 0.15)
+				elif me.know[a.id] == 1: note("%s was staked %s and is human again." % [tag(a), whereabouts(a)])
 			"stun":
 				if a == me:
-					play_at("buzz", at)
+					play_at("buzz", at); _buzz(-1, 0.6, 0.25)
 					if e.again: note("That was not the way to the nearest wood. Count again.")
 				if not e.again and g.phase == "play": quip("stunned", a, 12.0, 0.6)
+			"blocked":
+				if a == me: note("You cannot reach round the stake. Come from behind.")
+				if b == me:
+					note("%s reached for you and met the stake: vampire." % tag(a)); _buzz(-1, 0.5, 0.1)
+			"side":
+				if a == me: note("The sides do not count. Front or back of the torso.")
 			"ghosted":
-				say_line("ghost", a, 20.0); play_at("thunk", at)
+				say_line("ghost", a, 20.0, true, false, 2, Color.WHITE, 3.0); play_at("thunk", at)
 				if a == me: banner("You were human. Now you are a ghost.", 5.0)
-				else: note("%s was human. A ghost now, and it follows %s." % [tag(a), tag(A[e.by])])
+				elif e.by == me.id: banner("%s was human. They are a ghost now, and they will follow you." % tag(a), 5.0)
 			"invoke":
-				figures[a.id].say("Flee, evil hellspawn!", Color("bfe0ff"), 2.6, now)
-				if not say_line("flee", a, 30.0, false): play_at("chime", at)
-				if me.role == "vampire" and me.flee > 0: banner("The cross! You must flee for ten seconds.", 3.0)
+				figures[a.id].say("Flee, evil hellspawn!", Look.TAPE, 2.6, now)
+				if not say_line("flee", a, 30.0, false, false, 2): play_at("chime", at)
+				if me.role == "vampire" and me.flee > 0: banner("The cross drives you off. Ten seconds.", 3.0)
+				elif a == me: note("%d vampire%s sent running. Cross up: you threw it away." % [e.n, "s" if e.n > 1 else ""] if e.n else "No vampire in sight. The cross is gone all the same.")
 			"say":
-				figures[a.id].say(e.text, Color("e4e9f5"), 1.8, now)
+				figures[a.id].say(e.text, Look.MOON, 1.8, now)
 				if SAID.has(e.text): say_line(SAID[e.text], a, 14.0, false)
+				elif _far(a) < 14: speak(e.text, "human", 1.0 - _far(a) / 14.0, a)
+			"toss":
+				if _far(a) < 14: play_at("whoosh", at)
+			"land":
+				var w: Sim.Weapon = g.weapons[e.w]
+				play_at("thunk", Vector3(w.x, w.y, w.z), 0.7)
 			"pickup":
 				if g.phase == "play" and not e.two: quip("gotWeapon", a, 11.0, 0.7)
 				if a == me:
-					play_at("blip", at); note("You have the %s.%s" % [e.kind, " Two weapons: neither works." if e.two else ""])
+					play_at("blip", at, 0.6); note("Two weapons in your hands: neither works until you drop one." if e.two else "You have the %s." % e.kind)
+					if me.held.size(): _buzz(me.held[-1].hand, 0.5, 0.08)
 			"drop":
 				if a == me: note("Dropped the %s." % e.kind)
-			"toss": play_at("whoosh", at)
-			"land":
-				var w: Sim.Weapon = g.weapons[e.w]
-				play_at("thunk", Vector3(w.x, w.y, w.z))
 			"meswarn":
-				figures[a.id].say("Throw it.", Color("ff8d84"), 1.6, now); say_line("throwIt", a, 16.0, false)
-				if b == me: banner("A vampire is staring you down. Cover your eyes!", 1.2)
+				if b == me:
+					banner("A voice in your head. Cover your eyes!", 1.6); _buzz(-1, 0.4, 0.3)
+				if a == me: note("You fix %s with a stare..." % tag(b))
+				figures[a.id].say("Throw it.", Look.VAMPIRE, 1.6, now); say_line("throwIt", a, 16.0, false, false, 2)
 			"mes":
-				if b == me: note("Mesmerized: you threw your weapons away." if e.ok else "You kept hold.")
-				elif a == me: note("They threw their weapons." if e.ok else "It did not take.")
+				if e.ok:
+					figures[b.id].say("...", Look.MOON, 1.2, now)
+					if b == me: note("Mesmerized. You threw your weapons away.")
+					if a == me: note("%s throws it away." % tag(b))
+				else:
+					if a == me: note("%s looked away in time. Mesmerize is not used up." % tag(b))
+					if b == me: note("You broke the stare.")
 			"bat":
-				play_at("whoosh", at); say_line("bat", a, 16.0, false)
+				figures[a.id].say("Bat!", Look.VAMPIRE, 1.4, now); play_at("whoosh", at); say_line("bat", a, 16.0, false)
 			"snatch":
-				figures[a.id].say("Snatch!", Color("ff8d84"), 1.6, now); say_line("snatch", a, 16.0, false)
-			"blocked":
-				if a == me: note("Blocked by a stake.")
-				elif b == me: note("You held %s off with the stake." % tag(a))
-			"side":
-				if a == me: note("That was the side. Front or back of the torso only.")
+				figures[a.id].say("Snatch!", Look.VAMPIRE, 1.6, now); say_line("snatch", a, 16.0, false, false, 2)
+				if b == me: note("%s snatched your arm." % tag(a))
 			"vshake":
-				if a == me or b == me: note("%s is a vampire too." % tag(b if a == me else a))
+				if a == me or b == me: note("Vampire handshake with %s." % tag(b if a == me else a))
 			"hshake":
-				if a == me or b == me: note(("%s touched it: human." if e.ok else "%s would not touch it: vampire!") % tag(b if a == me else a))
+				if a == me: note("%s touches your %s: human." % [tag(b), me.held[0].kind if me.held.size() else "weapon"] if e.ok else "%s will not touch it: vampire!" % tag(b))
+				elif b == me: note("You touch %s's %s. They know you are human." % [tag(a), a.held[0].kind if a.held.size() else "weapon"] if e.ok else "%s held out a weapon and you could not touch it. They know." % tag(a))
 			"hint":
 				if a == me: note(e.text)
 			"countcall":
-				figures[a.id].say("%s count!" % e.kind.capitalize(), Color("d6ee58"), 2.0, now); note("%s calls a %s count." % [tag(a), e.kind]); speak("%s count!" % e.kind, "scream", 0.8)
+				count_line = "%s count:" % e.kind.capitalize()
+				banner("%s a %s count." % ["You call" if a == me else tag(a) + " calls", e.kind], 2.5); speak("%s count!" % e.kind.capitalize(), "plain", 1.0, a, 2, true)
 			"countsay":
-				figures[a.id].say(str(e.n), Color("d6ee58"), 0.9, now)
-			"countstop": note("The count stopped at %d. Not everyone is a %s." % [e.n, e.kind])
+				count_line += " %d" % e.n
+				figures[a.id].say("%d!" % e.n, Look.TAPE, 0.9, now)
+				if not speak("%d!" % e.n, "vamp" if count_line.begins_with("Vampire") else "human", 1.0, a, 0, true, true): sounds.play("blip", at, 0.8, (300.0 + e.n * 35) / 700.0)
+			"countstop":
+				banner("The count stops at %d. Someone is still out there." % e.n, 3.5); note(count_line + " ... silence."); count_line = ""
 			"over": _over(e)
 	g.events.clear()
 
@@ -911,3 +900,17 @@ func _over(o: Dictionary) -> void:
 	over_info = { title = title, text = text, stats = [["%d:%02d" % [int(played / 60), int(played) % 60], "game length"], [me.tags, "humans you turned"], [me.stakes, "vampires you staked"], [howls, "howls in all"]] }
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	menu.open("over")
+	_last_words(o)
+
+## At the end, the nearest cast member on each side gets a word in.
+func _last_words(o: Dictionary) -> void:
+	var near: Array = g.agents.filter(func(a): return chars[a.id] != null and not a.ghost and a != me)
+	near.sort_custom(func(p, q): return _far(p) < _far(q))
+	var w = null
+	var l = null
+	for a in near:
+		var won: bool = a.id == o.agent if o.result == "sunrise" else true
+		if won and w == null: w = a
+		if not won and l == null: l = a
+	if w != null: _later(1.8, func() -> void: say_line("win", w, 40.0))
+	if l != null: _later(4.0, func() -> void: say_line("lose", l, 40.0))
