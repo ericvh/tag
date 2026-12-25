@@ -97,7 +97,7 @@ async function nativeHosts() {
   }
   // everyone is a vampire: the count ends it, for all three
   await H.x('rooms.debug_all("vampire")'); await H.x('main.pending.merge({"count": true})');
-  ok(T + 'the game ends for everyone', await until(() => N.x('g.phase == "over" and main.over_text != ""'), 22000) && await until(() => W.evaluate(() => !document.getElementById('over').hidden)), await N.x('main.over_text'));
+  ok(T + 'the game ends for everyone', await until(() => N.x('g.phase == "over" and main.over_info.get("text", "") != ""'), 22000) && await until(() => W.evaluate(() => !document.getElementById('over').hidden)), await N.x('main.over_info.get("text", "")'));
   await H.x('main.end_game()'); await H.x('main.start_game()');
   ok(T + 'the host deals again and both are back in', await until(() => N.x('rooms.guesting() and g.phase != "over" and not g.fresh')) && await until(() => W.evaluate(() => window.__vt.S.g.guest && window.__vt.S.g.phase !== 'over')));
   await N.x('rooms.leave()');
@@ -139,7 +139,7 @@ async function webHosts() {
   const b1 = (await pos(N))[1], bh = (await webPos(H))[1];
   ok(T + 'the bat carries the guest, and both agree where to', flew && Math.hypot(b1[0] - b0[0], b1[2] - b0[2]) > 2 && Math.hypot(b1[0] - bh[0], b1[2] - bh[2]) < 0.2, { from: b0, to: b1, host: bh });
   await H.evaluate(() => { const g = window.__vt.S.g; for (const a of g.agents) { a.role = 'vampire'; a.stun = 0; } }); await H.keyboard.press('KeyC');
-  ok(T + 'the game ends for the guest too', await until(() => N.x('g.phase == "over" and main.over_text != ""'), 22000));
+  ok(T + 'the game ends for the guest too', await until(() => N.x('g.phase == "over" and main.over_info.get("text", "") != ""'), 22000));
   await H.evaluate(() => document.getElementById('btnLeave').click()); await H.click('#btnLeaveRoom');
   ok(T + 'closing the room sends the guest to the lobby', await until(() => N.x('rooms.room == null and main.mode == "lobby"')), await N.x('rooms.status'));
   await H.context().close(); N.x('main.get_tree().quit()').catch(() => {});
