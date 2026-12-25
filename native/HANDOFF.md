@@ -4,10 +4,9 @@ This folder is a Godot 4 project (made and checked with **Godot 4.8 stable**) th
 game in `../site/` into a native app for **Meta Quest** (Pro, 3, 3S) through OpenXR. It also runs
 at a desk with a keyboard and mouse, which is how most of it was checked.
 
-It was written in a cloud session that had Godot but no headset, no Android SDK and no sound.
-So: the rules are proven, the picture has been looked at, and **nothing here has ever run on a
-headset or been built into an APK.** The first job on a real computer is to do that and fix
-what it shows up.
+It was written in cloud sessions that had Godot but no headset and no sound. The rules are proven,
+the picture has been looked at, and GitHub builds an APK from it, but **nothing here has ever run on
+a headset.** The first job is to install that APK (see [INSTALL.md](INSTALL.md)) and fix what it shows up.
 
 ## What is here
 
@@ -107,6 +106,7 @@ platform 36, build-tools 36.1.0 and NDK 29.0.14206865, with Editor Settings > Ex
 pointed at the JDK and the SDK. Then, from the repository root:
 
     sh native/tools/get-addons.sh          # the vendors plugin, at the version Godot 4.8 names; not committed
+    sh native/tools/get-webrtc.sh          # voice in rooms; not committed
     mkdir -p native/build
     godot --headless --path native --import
     godot --headless --path native --install-android-build-template --export-debug "Meta Quest" build/VampireTag.apk
