@@ -58,11 +58,14 @@ static func _pick(letters: String, n: int) -> String:
 	for i in n: out += letters[randi() % letters.length()]
 	return out
 
-static func clean_name(s) -> String:
+static func clean_text(s, n: int) -> String:
 	var out := ""
 	for ch in str(s if s != null else ""):
 		if ch.unicode_at(0) >= 32 and ch != "<" and ch != ">": out += ch
-	out = out.strip_edges().left(16)
+	return out.strip_edges().left(n)
+
+static func clean_name(s) -> String:
+	var out := clean_text(s, 16)
 	return out if out != "" else "Player"
 
 func open(url: String, token: String, room: String, my_name: String, host: bool) -> void:
@@ -252,7 +255,7 @@ static func make_guest_game(F: Dictionary, m: Dictionary, my_id: int) -> Diction
 		var v = m.agents[i]
 		if not (v is Array and v.size() >= 3): return {}
 		var a := Sim.Agent.new()
-		a.id = i; a.num = _int(v[0], i + 1); a.name = clean_name(v[1]) if (v[1] is String and v[1] != "") else ""; a.isPlayer = _truthy(v[2])
+		a.id = i; a.num = _int(v[0], i + 1); a.name = clean_text(v[1], 18) if v[1] is String else ""; a.isPlayer = _truthy(v[2])
 		a.know = PackedByteArray(); a.know.resize(n)
 		a.extra = { i0 = Vector3.ZERO, i1 = Vector3.ZERO, y0 = 0.0, y1 = 0.0, it = 0 }
 		g.agents.append(a)
@@ -370,7 +373,7 @@ static func clean_events(g: Dictionary, list: Array) -> Array:
 			if (k == "a" or k == "b" or k == "agent") and not (v is int and v >= 0 and v < g.agents.size()): good = false
 			if k == "by" and not (v is int and v < g.agents.size()): v = -1
 			if k == "w" and not (v is int and v >= 0 and v < g.weapons.size()): good = false
-			if k == "text": v = str(v).left(120)
+			if k == "text": v = clean_text(v, 120)
 			c[k] = v
 		if good and _whole(c): out.append(c)
 	return out
