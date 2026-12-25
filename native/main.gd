@@ -7,6 +7,7 @@ extends Node3D
 ## Features that live in files of their own. Each is made with .new(), added to the tree if it is a Node that
 ## has no parent yet, and given setup(main). A file that is not there is passed over.
 const PARTS: Array[String] = [
+	"res://ui/fields_page.gd",
 ]
 
 const STEP_DT := 1.0 / 60
@@ -110,6 +111,8 @@ func _ready() -> void:
 		parts.append(part)
 		part.setup(self)
 		if part is Node and part.get_parent() == null: add_child(part)
+	for i in fields.size():                # the designer adds fields, so the one chosen last time is found by name
+		if _field_was != "" and fields[i].name == _field_was: field_i = i
 	_show_field()
 	menu.open("game")
 	# for checking without a person: `-- --autoplay [seconds] [--shot=file.png]` starts a game, wanders about, and quits
@@ -252,12 +255,15 @@ func _load_settings() -> void:
 		var v = d[k]
 		if get(k) is int and v is float: v = int(v)
 		if typeof(v) == typeof(get(k)): set(k, v)
+	_field_was = str(d.get("field", ""))
 	field_i = clampi(field_i, 0, fields.size() - 1)
 	players = clampi(players, 5, 14)
 
+var _field_was := ""
 func save_settings() -> void:
 	var d := {}
 	for k in KEEP: d[k] = get(k)
+	d.field = _field().name
 	var f := FileAccess.open("user://settings.json", FileAccess.WRITE)
 	if f != null: f.store_string(JSON.stringify(d))
 
