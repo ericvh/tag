@@ -45,7 +45,8 @@ class Exporter extends EditorExportPlugin:
 		var alias := text.find("<activity-alias", close)
 		if open < 0 or body <= 0 or close < 0 or alias < 0: return ""
 		var tag := text.substr(open, body - open).replace("android:exported=\"false\"", "android:exported=\"true\"")
-		if not "android:exported=\"true\"" in tag: return ""
+		tag = tag.replace("tools:replace=\"", "tools:replace=\"android:exported,")          # over the template's own
+		if not ("android:exported=\"true\"" in tag and "tools:replace=\"android:exported," in tag): return ""
 		var filter := "\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                %s\n            </intent-filter>\n" % CATEGORY
 		var rest := RegEx.create_from_string("<category\\s+android:name\\s*=\\s*\"android\\.intent\\.category\\.LAUNCHER\"\\s*/>").sub(text.substr(alias), "", true)
 		return text.left(open) + tag + filter + text.substr(body, alias - body) + rest
