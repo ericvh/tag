@@ -7,6 +7,8 @@ extends Node3D
 ## Features that live in files of their own. Each is made with .new(), added to the tree if it is a Node that
 ## has no parent yet, and given setup(main). A file that is not there is passed over.
 const PARTS: Array[String] = [
+	"res://net/rooms.gd",
+	"res://ui/fields_page.gd",
 ]
 
 const STEP_DT := 1.0 / 60
@@ -91,6 +93,7 @@ var _vel := Vector3.ZERO     # how fast a climbing pull is moving you, for the f
 var auto := false
 var auto_secs := 6.0
 var auto_shot := ""
+var rooms: Node               # playing together: net/rooms.gd, which puts itself here
 
 func _ready() -> void:
 	var fd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/fields.json"))
@@ -120,6 +123,8 @@ func _ready() -> void:
 		parts.append(part)
 		part.setup(self)
 		if part is Node and part.get_parent() == null: add_child(part)
+	for i in fields.size():                # the designer adds fields, so the one chosen last time is found by name
+		if _field_was != "" and fields[i].name == _field_was: field_i = i
 	_show_field()
 	menu.open("game")
 	# for checking without a person: `-- --autoplay [seconds] [--shot=file.png]` starts a game, wanders about, and quits
@@ -219,15 +224,18 @@ func _load_settings() -> void:
 		var v = d[k]
 		if get(k) is int and v is float: v = int(v)
 		if typeof(v) == typeof(get(k)): set(k, v)
+	_field_was = str(d.get("field", ""))
 	field_i = clampi(field_i, 0, fields.size() - 1)
 	players = clampi(players, 5, 14)
 
 var _checking := false
+var _field_was := ""
 
 func save_settings() -> void:
 	if _checking: return
 	var d := {}
 	for k in KEEP: d[k] = get(k)
+	d.field = _field().name
 	var f := FileAccess.open("user://settings.json", FileAccess.WRITE)
 	if f != null: f.store_string(JSON.stringify(d))
 
@@ -323,6 +331,7 @@ func _team() -> Array:
 	return cast.teams[0].members if (team_on and cast.teams.size()) else []
 
 func start_game() -> void:
+	if rooms != null and not rooms.may_deal(): return              # in someone else's room, only the host deals
 	var o := game_opts()
 	var team := _team()
 	var mine = team[me_i] if (me_i >= 0 and me_i < team.size()) else null
@@ -334,16 +343,24 @@ func start_game() -> void:
 	chars = [mine]
 	for i in range(1, players): chars.append(others[i - 1] if i - 1 < others.size() else null)
 	o.names = chars.map(func(c): return c.name if c != null else "")
-	g = Sim.createGame(F, o, randi())
-	me = g.agents[0]
+	rooms.seat(o)
+	var game := Sim.createGame(F, o, randi())
+	rooms.dealt(game)
+	enter_game(game, 0)
+	show_card()
+
+## Put this player into a game: a real one, or a guest's copy of the host's (see net/rooms.gd).
+func enter_game(game: Dictionary, my_id: int) -> void:
+	g = game
+	me = g.agents[my_id]
 	for f in figures: f.queue_free()
 	figures.clear()
 	for a in g.agents:
 		var ch = chars[a.id]
-		var f := Figure.create(ch.id if ch != null else "", a.num)
+		var f := Figure.from_look(ch.look if ch != null else null, a.num)
 		add_child(f)
 		figures.append(f)
-	figures[0].visible = false           # you do not see your own body
+	figures[my_id].visible = false           # you do not see your own body
 	_dress_hands()
 	for w in weapon_nodes: w.queue_free()
 	weapon_nodes.clear()
@@ -351,12 +368,17 @@ func start_game() -> void:
 		var n := WeaponModel.make(w.kind)
 		add_child(n)
 		weapon_nodes.append(n)
-	env.fog_depth_end = FOG_END.get(dark, 21.0)
+	env.fog_depth_end = FOG_END.get(g.opts.get("dark", "dark"), 21.0)
 	menu.close()
+	can_pause = rooms.room == null               # nobody stops the game for a whole room
 	paused = false; howls = 0; over_info = {}
 	mode = "play"; acc = 0.0; slow = 0.0; pending.clear(); line_t.clear(); log_lines.clear(); duck_steps = 0; sneak = false
-	grip = [false, false]; count_line = ""; wood_at = null; _vel = Vector3.ZERO
+	grip = [false, false]; count_line = ""; wood_at = null; _vel = Vector3.ZERO; banner_until = 0.0
 	sounds.new_game()
+	face_player()
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not xr and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func face_player() -> void:
 	yaw = me.yaw; pitch = 0.0
 	if xr:
 		# turn the room so that the wearer faces the way their player does
@@ -364,13 +386,13 @@ func start_game() -> void:
 		var head_yaw := atan2(-cam.global_basis.z.x, -cam.global_basis.z.z)
 		origin.rotation.y = me.yaw - head_yaw
 		last_head = cam.position
-	banner_until = 0.0
+
+func show_card() -> void:
 	if card != null: card.queue_free()
 	card = DealtCard.new()
 	cam.add_child(card)
-	card.deal(g.head == 0, me.num, g.N - 1)
+	card.deal(g.head == me.id, me.num, g.N - 1)
 	note("You are number %d%s." % [me.num, (", " + me.name) if me.name != "" else ""])
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not xr and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 ## The menu button: stop everything (or, in a room, only yourself) and offer the way out.
 func time_out() -> void:
@@ -396,6 +418,7 @@ func end_game() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	env.fog_depth_end = 90.0
 	if xr: origin.rotation.y = 0.0
+	if rooms != null: rooms.game_left()
 	menu.open("game")
 
 ## Hands to match the player: skin or fur, bare arms or sleeves, gloves on someone wearing everything they own.
@@ -596,24 +619,26 @@ func _process(dt: float) -> void:
 	if mode != "play": return
 	if menu.is_open and not paused: pending.clear(); inp = { yaw = yaw }      # in a room, busy with the menu
 	if paused: acc = 0.0; pending.clear()
+	elif rooms.guesting(): rooms.guest_frame(dt, inp)
 	elif g.phase != "over":
 		acc = minf(acc + dt, 0.1)
 		var first := true
 		while acc >= STEP_DT:
 			acc -= STEP_DT
 			var step := inp.duplicate()
+			var fresh := first
 			if first:
 				step.merge(pending, true); pending.clear(); first = false
 			else:
 				step.erase("rdx"); step.erase("rdz"); step.erase("pull"); step.erase("fling")
-			Sim.stepGame(g, STEP_DT, step)
+			Sim.stepGame(g, STEP_DT, rooms.inputs(step, fresh))
 		slow += dt
 		if slow > 2.0:
 			slow = 0.0; Sim.botCounts(g)
+		rooms.host_frame()
 		_events()
-		if mode != "play": return
-		sounds.footsteps(g, me)
 	if mode != "play": return
+	if not paused and g.phase != "over": sounds.footsteps(g, me)
 	# everyone where the rules put them
 	for a: Sim.Agent in g.agents:
 		figures[a.id].pose(a, dt, g.t, not g.opts.conceal, a == me)
@@ -670,7 +695,7 @@ func _look_after(dt: float) -> void:
 	markers.wood.visible = wood_at != null
 	if wood_at != null: markers.wood.position = wood_at
 	# darker still down in the catacombs
-	var reach: float = FOG_END.get(dark, 21.0) * (0.66 if (me.layer >= 0 and not me.ghost) else 1.0)
+	var reach: float = FOG_END.get(g.opts.get("dark", "dark"), 21.0) * (0.66 if (me.layer >= 0 and not me.ghost) else 1.0)
 	env.fog_depth_end = lerpf(env.fog_depth_end, reach, minf(1.0, dt * 4))
 
 var _faced := false          # the room has been turned so that the wearer looks at the field

@@ -51,7 +51,7 @@ func _run() -> void:
 	me.held.clear(); main.g.weapons[0].holder = null
 	Sim.ev(main.g, "stun", { a = 0, again = false }); me.stun = 6.0; await frames(2); await shot("stunned")
 	me.stun = 0.0; Sim.turn(main.g, me, "vampire", other); me.grace = 0.0; me.powers.snatch = false
-	await frames(3); print("  prompt: ", main.hud.prompt(), " | role ", me.role, " grace ", me.grace, " stun ", me.stun, " count ", main.g.count); check("a vampire's prompt", main.hud.prompt() != "")
+	await frames(3); check("a vampire's prompt", main.hud.prompt() != "")
 	await shot("vampire")
 	Sim.ev(main.g, "over", { result = "vampires", t = main.g.t }); main.g.phase = "over"
 	main._events(); await frames(3); check("the end", main.menu.current == "over" and main.over_info.stats.size() == 4)

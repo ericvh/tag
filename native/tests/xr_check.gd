@@ -10,6 +10,10 @@ func _init() -> void: _run.call_deferred()
 func frames(n: int) -> void:
 	for i in n: await process_frame
 
+func secs(t: float) -> void:
+	var until: float = main.now + t
+	while main.now < until: await process_frame
+
 func check(what: String, ok: bool) -> void:
 	print("ok   " if ok else "FAIL ", what)
 	if not ok: bad += 1
@@ -48,6 +52,8 @@ func _run() -> void:
 		c.type = XRServer.TRACKER_CONTROLLER
 		c.hand = XRPositionalTracker.TRACKER_HAND_LEFT if i == 0 else XRPositionalTracker.TRACKER_HAND_RIGHT
 		XRServer.add_tracker(c); ctl.append(c)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="): seed(int(a.get_slice("=", 1)))
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	main.xr = true
@@ -61,7 +67,7 @@ func _run() -> void:
 		var F: Dictionary = Sim.compileField(Sim.decodeField(main.fields[i].code))
 		if (F.hatch as PackedByteArray).has(1): main.field_i = i; break
 	main._show_field(); main.dark = "moonlit"; main.start_as = "human"
-	main.start_game(); await frames(30)
+	main.start_game(); await secs(0.4)
 	await shot("xr-card")
 	await press(1, "trigger"); main.g.t = Sim.DEAL_T; await frames(3)
 	check("hiding", main.g.phase == "place")
@@ -69,21 +75,21 @@ func _run() -> void:
 	var me: Sim.Agent = main.me
 	var x0 := me.x; var z0 := me.z; var y0: float = main.yaw
 	await stick(1, Vector2(1, 0)); check("the right stick turns by 30 degrees", absf(absf(Sim.angDiff(main.yaw, y0)) - PI / 6) < 0.02)
-	ctl[0].set_input("primary", Vector2(0, 1)); await frames(20); ctl[0].set_input("primary", Vector2.ZERO); await frames(2)
+	ctl[0].set_input("primary", Vector2(0, 1)); await secs(0.4); ctl[0].set_input("primary", Vector2.ZERO); await frames(2)
 	check("the left stick walks", Sim.hyp(me.x - x0, me.z - z0) > 0.3 or me.stun > 0)
 	# a hatch, down and up again
 	var hc: int = (main.F.hatch as PackedByteArray).find(1)
 	put(hc); await frames(4)
-	await stick(1, Vector2(0, -1)); await frames(90)
+	await stick(1, Vector2(0, -1)); await secs(1.4)
 	check("right stick down goes down a hatch", me.layer >= 0)
 	await shot("xr-catacomb")
 	for i in 3:
-		if me.layer >= 0: await stick(1, Vector2(0, 1)); await frames(90)
+		if me.layer >= 0: await stick(1, Vector2(0, 1)); await secs(1.4)
 	check("right stick up comes back up", me.layer < 0)
 	# crouching for real
 	put(hc); await frames(3)
-	main.cam.position.y = 0.95; await frames(30); check("a real crouch is a crouch", me.post == 1)
-	main.cam.position.y = 1.65; await frames(30); check("and standing up is standing", me.post == 0)
+	main.cam.position.y = 0.95; await secs(0.4); check("a real crouch is a crouch", me.post == 1)
+	main.cam.position.y = 1.65; await secs(0.4); check("and standing up is standing", me.post == 0)
 	# play begins
 	for a: Sim.Agent in main.g.agents:
 		if a != me: a.stun = 9999.0; a.x = 12.0 + a.id * 1.5; a.z = 16          # keep the others out of the way
@@ -94,7 +100,6 @@ func _run() -> void:
 		if q.kind == "stake" and w == null: w = q
 	put(hc); w.x = me.x + 0.3; w.z = me.z; w.y = me.y; w.holder = null; w.fly = null; await frames(2)
 	world_hand(1, Vector3(w.x, w.y + 0.3, w.z)); await press(1, "grip")
-	print("  me ", me.role, " stun ", me.stun, " y ", me.y, " w ", Vector3(w.x, w.y, w.z), " hand ", main.hands[1].global_position, " log ", main.log_lines.slice(-2), " held ", me.held.size(), " ghost ", me.ghost, " climb ", me.climb)
 	check("grip picks up the stake", me.held.has(w) and w.hand == 1)
 	hand(0, Vector3(-0.18, 1.45, -0.45)); hand(1, Vector3(0.18, 1.42, -0.45), Vector3(0.0, 1.0, -1.0)); await frames(10); await shot("xr-stake")
 	# stab with the visible point
@@ -103,7 +108,8 @@ func _run() -> void:
 	for k in 30:
 		if foe.role == "human": break
 		var tip: Vector3 = main.hands[1].global_position - main.hands[1].global_basis.z * WeaponModel.TIP
-		foe.x = tip.x; foe.z = tip.z; foe.y = tip.y - 1.2; foe.yaw = atan2(me.x - foe.x, me.z - foe.z); foe.stun = 0.0
+		var away := Vector2(tip.x - me.x, tip.z - me.z).normalized() * 0.2       # chest towards you, the point against it
+		foe.x = tip.x + away.x; foe.z = tip.z + away.y; foe.y = tip.y - 1.2; foe.yaw = atan2(-away.x, -away.y); foe.stun = 0.0; me.tipCd = 0.0
 		await frames(1)
 	check("touching with the padded end stakes a vampire", foe.role == "human")
 	check("and the stake has gone", not me.held.has(w))
@@ -115,15 +121,16 @@ func _run() -> void:
 	var c2 := -1
 	for c in main.F.n:
 		if main.F.t[c] == Sim.T.DECK and main.F.l[c] >= 2 and main.F.fl[c] == null: c2 = c; break
+	for q in main.g.weapons: q.x = 14.0; q.z = 14.0; q.fly = null
 	if c2 >= 0:
 		put(c2); await frames(3)
 		var hold := Vector3(me.x, Sim.surfH(main.F, me.x, me.z), me.z)
-		world_hand(1, hold); await frames(1)
+		world_hand(1, hold); await secs(0.05); world_hand(1, hold); await frames(1)
 		ctl[1].set_input("grip", 1.0); await frames(2)
 		check("grip takes hold of a deck", main.grip[1])
 		var y1 := me.y
 		for k in 12:
-			hand(1, ctl[1].get_pose("grip").transform.origin + Vector3(0, -0.03, 0)); await frames(1)
+			hand(1, ctl[1].get_pose("grip").transform.origin + Vector3(0, -0.03, 0)); await secs(0.03)
 		check("pulling down lifts you", me.y > y1 + 0.2)
 		ctl[1].set_input("grip", 0.0); await frames(3); check("letting go lets go", not main.grip[1])
 	# a vampire's powers
@@ -131,7 +138,7 @@ func _run() -> void:
 	put(hc); await frames(3)
 	await press(1, "primary_click"); check("the right stick clicked calls a count", main.g.count != null or main.g.phase == "over" or main.log_lines.size() > 0)
 	await press(0, "ax_button"); check("X tries to snatch", main.log_lines.any(func(q): return "snatch" in q[0].to_lower()) or not me.powers.snatch)
-	await press(0, "menu_button"); print("  phase ", main.g.phase, " role ", me.role, " grace ", me.grace, " log ", main.log_lines); check("the menu button is a time out", main.paused and main.menu.is_open)
+	await press(0, "menu_button"); check("the menu button is a time out", main.paused and main.menu.is_open)
 	hand(1, Vector3(0.15, 1.35, -0.2), Vector3(0.0, 0.0, -1)); await frames(4)
 	await shot("xr-pause")
 	main.resume(); await frames(3)
