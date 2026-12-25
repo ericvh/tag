@@ -60,6 +60,29 @@ Run these from the repository root. `GODOT` is the path to the Godot 4.8 binary.
 **Not checked at all:** anything in a headset (tracking, controllers, the climbing, comfort,
 frame rate), sound and speech (there was no audio device), the Android export.
 
+## Rooms and voice
+
+`net/nats.gd` is a small NATS client over a WebSocket, `net/room.gd` is a port of `../site/net.js`
+(same messages, so browsers and headsets share a room), `net/voice.gd` is the voice, and
+`net/rooms.gd` ties them to the game and brings the "Play together" page of the menu.
+
+- **Voice.** Godot's WebRTC (github.com/godotengine/webrtc-native, fetched by
+  `sh native/tools/get-webrtc.sh`) carries data channels only, no audio tracks. So the app sends
+  sound over a data channel, as 16 kHz mu-law, and `site/voice.js` answers in kind when the other
+  end is the app. Browsers still use ordinary audio tracks with each other. **The published web
+  page has to be the version with that change before a browser and a headset can hear each other;**
+  rooms themselves work with the older page. Without the extension the app runs and only voice is missing.
+- **Checking it.** `GODOT=... NATS=/path/to/nats-server node test/rooms-native.mjs` starts a relay on
+  this machine and plays two rooms at once: a native host with a browser and another native player,
+  and a browser host with a native guest. Joining, dealing, walking, tagging, weapons, the bat, the
+  end, dealing again, leaving, and sound both ways (a made-up tone in place of the microphone).
+- **From a desk:** `-- --host=CODE` or `-- --join=CODE`, with `--relay=wss://...` and `--name=...`.
+  M mutes in a game.
+- **Not checked, because it needs headsets:** the real microphone and the headset's permission question,
+  whether a headset's own speakers come back through its microphone as an echo (the app does nothing
+  about echo itself), voice between two different networks (only a public STUN server is set; some
+  networks need a TURN server), the public relay, and what a room costs in frame rate.
+
 ## Getting it onto a Quest
 
 The workflow `.github/workflows/quest.yml` builds an APK for every pull request and every push to
@@ -123,9 +146,6 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
 
 ## What the native game does not have yet
 
-- Rooms: no multiplayer and no voice chat. The web game's `net.js` and `voice.js` are not
-  ported, and `stepPlayer` in `sim.gd` leaves out the branch where a guest reports its own
-  position.
 - In the cast editor: no picture of your own on a shirt (one that arrives in a cast code is shown), no
   cast files, so recordings stay on the device they were made on, and nothing to have Claude write lines.
 - The picture is plainer than the web game's: no tree line, no drifting lava, railings on
@@ -139,4 +159,4 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
 1. Get it running on the headset and fix what steps 1 to 5 above turn up.
 2. Make the hands look like hands, and put weapons in them properly.
 3. A wrist or laser menu, so the lobby is not sticks and buttons.
-4. Then, in whatever order matters: rooms, the dealt card, sound beds.
+4. Then, in whatever order matters: the dealt card, sound beds.

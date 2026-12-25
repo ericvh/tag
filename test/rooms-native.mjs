@@ -138,8 +138,12 @@ async function webHosts() {
   ok(T + 'the host sees the guest crouch', await until(() => H.evaluate(() => window.__vt.S.g.agents[1].post === 1), 3000));
   // the bat carries the guest: the host moves them, and then they move themselves again
   await H.evaluate(() => { const a = window.__vt.S.g.agents[1]; a.role = 'vampire'; a.grace = 0; a.powers = { bat: true, snatch: true, mes: true }; }); await until(() => N.x('me.role == "vampire" and me.powers.bat'));
-  const b0 = (await pos(N))[1]; let flew = false;
-  for (let k = 0; k < 8 && !flew; k++) { await N.x(`main.pending.merge({"bat": ${(k * 0.785).toFixed(2)}})`); flew = await until(() => H.evaluate(() => !window.__vt.S.g.agents[1].powers.bat), 500); }
+  let b0, flew = false;                                     // not every spot has low wood within a bat's reach, so try a few
+  for (let i = 1; i < 7 && !flew; i++) {
+    if (i > 1) { await N.x(`rooms.debug_go(${i})`); await sleep(200); }
+    b0 = (await pos(N))[1];
+    for (let k = 0; k < 8 && !flew; k++) { await N.x(`main.pending.merge({"bat": ${(k * 0.785).toFixed(2)}})`); flew = await until(() => H.evaluate(() => !window.__vt.S.g.agents[1].powers.bat), 350); }
+  }
   await until(() => N.x('me.bat == null')); await sleep(900);
   const b1 = (await pos(N))[1], bh = (await webPos(H))[1];
   ok(T + 'the bat carries the guest, and both agree where to', flew && Math.hypot(b1[0] - b0[0], b1[2] - b0[2]) > 2 && Math.hypot(b1[0] - bh[0], b1[2] - bh[2]) < 0.2, { from: b0, to: b1, host: bh });
