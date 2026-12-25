@@ -434,6 +434,7 @@ func enter_game(game: Dictionary, my_id: int) -> void:
 		weapon_nodes.append(n)
 	env.fog_depth_end = FOG_END.get(g.opts.get("dark", "dark"), 21.0)
 	menu.close()
+	can_pause = rooms.room == null               # nobody stops the game for a whole room
 	paused = false; howls = 0; over_info = {}
 	mode = "play"; acc = 0.0; slow = 0.0; pending.clear(); line_t.clear(); log_lines.clear(); duck_steps = 0; sneak = false
 	grip = [false, false]

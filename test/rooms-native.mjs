@@ -28,9 +28,10 @@ async function native(name, ...args) {
 const mime = { '.html': 'text/html', '.js': 'text/javascript' };
 const srv = http.createServer((q, r) => { const f = path.join(path.resolve('site'), q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'text/plain' }); r.end(d); } }); }).listen(8126);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
-async function web(name) {
+async function web(name, cast) {
   const page = await (await browser.newContext({ viewport: { width: 900, height: 620 }, permissions: ['microphone'] })).newPage();
   page.setDefaultTimeout(8000);
+  if (cast) await page.addInitScript(c => localStorage.setItem('vt-cast-v1', c), JSON.stringify(cast));
   page.on('pageerror', e => errs.push(`${name}: ${e.message}`)); page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|GL Driver|404/.test(m.text())) errs.push(`${name}: ${m.text().slice(0, 300)}`); });
   await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: 'node_modules/three/build/three.module.js', contentType: 'text/javascript' }));
   await page.route('https://cdn.jsdelivr.net/npm/nats.ws@1.30.3/esm/nats.js', r => r.fulfill({ path: 'node_modules/nats.ws/esm/nats.js', contentType: 'text/javascript' }));
@@ -45,6 +46,7 @@ const webPos = p => p.evaluate(() => window.__vt.S.g.agents.map(a => [a.x, a.y, 
 const worst = (a, b) => Math.max(...a.map((v, i) => Math.hypot(v[0] - b[i][0], v[1] - b[i][1], v[2] - b[i][2])));
 const webVoice = p => p.evaluate(() => [...window.__vt.S.voice.peers.values()].map(q => ({ st: q.state, raw: !!q.raw, heard: q.heard || 0 })));
 
+const LK = { sex: 'f', height: 150, weight: 60, skin: 1, hair: 'braids', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: true, logo: { kind: 'emblem', emblem: 'skull' } };
 // ---- a native host, with a browser and a native guest ----
 async function nativeHosts() {
   const T = 'native host: ', H = await native('Hana', '--host=NATA'); await until(() => H.x('rooms.in_room()'));
@@ -54,7 +56,7 @@ async function nativeHosts() {
   await D.x('rooms.set("code", "NOPE")'); await D.x('rooms.open(false)');
   ok(T + 'joining an empty code says nobody is hosting', await until(() => D.x('"Nobody is hosting" in rooms.status')));
   D.x('main.get_tree().quit()').catch(() => {});
-  const W = await web('Wes'), N = await native('Nat', '--join=NATA');
+  const W = await web('Wes', [{ id: 'cwes01', name: 'Wes C', me: true, look: LK, lines: { stunned: ['Rats.'] } }]), N = await native('Nat', '--join=NATA');
   await W.fill('#mpRoom', 'nata'); await W.click('#btnJoin');
   ok(T + 'a browser and a native guest join', await until(() => H.x('rooms.room.roster.size() == 2')) && await until(() => N.x('rooms.room.in_room')) && await until(() => W.evaluate(() => window.__vt.S.net.inRoom)));
   if (hasVoice) {
@@ -70,7 +72,8 @@ async function nativeHosts() {
   const names = await H.x('rooms.debug_names()'), nn = await N.x('rooms.debug_names()'), wn = await W.evaluate(() => window.__vt.S.g.agents.map(a => a.name));
   ok(T + 'the same names in the same seats everywhere', JSON.stringify(names) === JSON.stringify(nn) && JSON.stringify(names) === JSON.stringify(wn) && names.includes('Nat') && names.includes('Wes'), names);
   const ns = names.indexOf('Nat'), ws = names.indexOf('Wes');
-  ok(T + 'the native guest is seen as the character they chose', await H.x(`main.chars[${ns}].id == main._team()[0].id`) && await W.evaluate(i => !!window.__vt.S.g.agents[i].look, ns), wantCh);
+  ok(T + 'the native guest is seen as the character they chose', await H.x(`rooms.debug_look(${ns}, main._team()[0].look)`) && await W.evaluate(i => !!window.__vt.S.g.agents[i].look, ns), wantCh);
+  ok(T + 'the browser guest is drawn as they designed themselves, with their lines', await H.x(`main.chars[${ws}].look.hair == "braids" and int(main.chars[${ws}].look.height) == 150 and main.chars[${ws}].lines.stunned[0] == "Rats."`) && await N.x(`main.chars[${ws}].look.hair == "braids"`));
   await until(() => H.x('g.phase == "place"'));
   await N.x('main.pending.merge({"ready": true})'); await W.locator('#view').focus(); await W.keyboard.press('KeyR');
   ok(T + "both guests' ready reaches the host", await until(() => H.x(`g.agents[${ns}].ready and g.agents[${ws}].ready`)) && await H.x('g.phase == "place"'));
