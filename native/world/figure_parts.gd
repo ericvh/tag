@@ -42,8 +42,8 @@ static func build(look, num: int) -> Dictionary:
 	var R := CastKit.Shift.new(num)
 	var creature: String = L.creature if L.get("creature", "none") != "none" else ""
 	var f: bool = L.sex == "f" and creature == ""
-	var skin: int = CastKit.FUR[L.fur % CastKit.FUR.size()] if creature != "" else CastKit.SKIN[L.skin % CastKit.SKIN.size()]
-	var hairC: int = CastKit.HAIRCOL[L.hairColor % CastKit.HAIRCOL.size()]
+	var skin: int = CastKit.FUR[int(L.fur) % CastKit.FUR.size()] if creature != "" else CastKit.SKIN[int(L.skin) % CastKit.SKIN.size()]
+	var hairC: int = CastKit.HAIRCOL[int(L.hairColor) % CastKit.HAIRCOL.size()]
 	var top0: int = R.pick(BLACKS)
 	var bottom0: int = R.pick(BLACKS)
 	var lip: int = R.pick([0x6a3a36, 0x7a4038, 0x241014, 0x4a1c22])
