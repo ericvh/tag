@@ -47,6 +47,9 @@ a{color:var(--wood)}
 .stage{position:sticky;top:12px;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:#070c1c;border:1px solid var(--line);min-width:0}
 @media (max-width:980px){.stage{position:relative;top:0;aspect-ratio:1/1}.stage-bar h2{font-size:1.4rem}}
 .stage.playing{position:fixed;inset:0;z-index:50;border-radius:0;border:0;aspect-ratio:auto}
+/* thumbs rest on this: no selecting its words, no callout, no scrolling the page behind it */
+.stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.stage.playing{touch-action:none}
 #view{width:100%;height:100%;display:block;touch-action:none;outline:none}
 .stage-bar{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;justify-content:space-between;background:linear-gradient(transparent,rgba(5,8,18,.88) 55%);pointer-events:none}
 .stage-bar>*{pointer-events:auto}
@@ -151,6 +154,7 @@ a{color:var(--wood)}
   .tbtns{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,auto);gap:8px;justify-items:end;pointer-events:auto}
   .tbtns button{min-width:66px;min-height:50px;font-size:.86rem;border-radius:14px;background:rgba(17,25,48,.82);font-weight:700;padding:4px 8px;touch-action:none;user-select:none;-webkit-user-select:none}
   .tbtns button.spent{opacity:.35;text-decoration:line-through}
+  .tbtns button.down{filter:brightness(1.5);transform:scale(.95)}
   .tbtns button.main{background:rgba(201,174,122,.92);color:#1b1408;border-color:var(--wood)}
   </style>
   <div class="touch" id="touch" hidden>
