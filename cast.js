@@ -7,7 +7,8 @@
 // A look:
 //   { sex: 'f'|'m', height (cm), weight (kg), skin, hair, hairColor, outfit, legs, glasses,
 //     beard: 'none'|'full'|'chin', cape, mask, streamers, shield (the words on it, '' for none),
-//     logo: { kind: 'none'|'emblem'|'text'|'image', emblem, text, img } }
+//     face (0 to 999: which made-up face they have), logo: { kind: 'none'|'emblem'|'text'|'image', emblem, text, img },
+//     fine (optional: what has been set by hand about a realistic person, by the names the Avatar workshop uses; see FINE) }
 // Recordings are kept apart from the rest, in IndexedDB, under "<character id>:<line key>:<n>".
 
 import { TEAMS } from './teams.js';
@@ -43,25 +44,41 @@ export function lookFor(num) {
     skin: (rnd() * SKIN.length) | 0, hairColor: pick([0, 0, 1, 2, 3, 4, 5, 8, 9, 10, 6, 7]),
     hair: f ? pick(['long', 'long', 'pony', 'pony', 'bun', 'bob', 'bob', 'braids', 'crop', 'curly', 'beanie', 'hood', 'mohawk']) : pick(['crop', 'crop', 'buzz', 'buzz', 'curly', 'long', 'pony', 'mohawk', 'bald', 'beanie', 'beanie', 'hood', 'shag']),
     outfit: pick(['tee', 'tee', 'long', 'hoodie', 'hoodie', 'jacket']), legs: f ? pick(['jeans', 'jeans', 'shorts', 'skirt', 'skirt']) : pick(['jeans', 'jeans', 'jeans', 'shorts']),
-    glasses: rnd() < 0.2, beard: !f && rnd() < 0.3 ? 'full' : 'none', cape: false, mask: false, streamers: false, shield: '', creature: 'none', fur: 0, logo: { kind: 'none', emblem: 'moon', text: '', img: '' },
+    glasses: rnd() < 0.2, beard: !f && rnd() < 0.3 ? 'full' : 'none', cape: false, mask: false, streamers: false, shield: '', creature: 'none', fur: 0, face: (num * 7919) % 1000, logo: { kind: 'none', emblem: 'moon', text: '', img: '' },
   };
 }
-export const defaultLook = () => ({ sex: 'm', height: 175, weight: 70, skin: 0, hair: 'crop', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: false, beard: 'none', cape: false, mask: false, streamers: false, shield: '', creature: 'none', fur: 0, logo: { kind: 'emblem', emblem: 'moon', text: '', img: '' } });
+export const defaultLook = () => ({ sex: 'm', height: 175, weight: 70, skin: 0, hair: 'crop', hairColor: 2, outfit: 'tee', legs: 'jeans', glasses: false, beard: 'none', cape: false, mask: false, streamers: false, shield: '', creature: 'none', fur: 0, face: 0, logo: { kind: 'emblem', emblem: 'moon', text: '', img: '' } });
+
+// Finer points of a realistic person. Anything left out is made up from the rest of the look, and nothing here changes the simple figures.
+export const FINE = {
+  numbers: { age: [18, 85], muscle: [0, 100], shoulders: [-100, 100], chest: [-100, 100], bust: [0, 100], waist: [-100, 100], hips: [-100, 100], belly: [0, 100], seat: [-100, 100], neck: [-100, 100], african: [0, 100], asian: [0, 100], european: [0, 100], lipK: [0, 100], length: [55, 160], volume: [80, 130], beard: [0, 100] },
+  colours: ['hairColor', 'lip', 'shoeColor'], names: ['tone', 'eyes', 'brows', 'hair'],
+};
+export function cleanFine(f) {
+  if (!f || typeof f !== 'object') return null; const out = {};
+  for (const [k, [lo, hi]] of Object.entries(FINE.numbers)) if (typeof f[k] === 'number' && Number.isFinite(f[k])) out[k] = Math.round(clamp(f[k], lo, hi));
+  for (const k of FINE.colours) if (typeof f[k] === 'string' && /^#[0-9a-f]{6}$/i.test(f[k])) out[k] = f[k];
+  for (const k of FINE.names) if (typeof f[k] === 'string' && /^[\w-]{1,60}$/.test(f[k])) out[k] = f[k];
+  if (f.face && typeof f.face === 'object') { const face = {}; for (const [k, v] of Object.entries(f.face).slice(0, 60)) if (/^[a-z][A-Za-z]{1,23}$/.test(k) && !(k in {}) && Number.isFinite(v)) face[k] = Math.round(clamp(v, -100, 100)); if (Object.keys(face).length) out.face = face; }
+  return Object.keys(out).length ? out : null;
+}
 
 // Whatever arrives from storage, a code, a file or another player is made safe here before anything uses it.
 export function cleanLook(l) {
   const d = defaultLook(); l = l && typeof l === 'object' ? l : {};
   const lg = l.logo && typeof l.logo === 'object' ? l.logo : {};
   const img = typeof lg.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(lg.img) && lg.img.length < 60000 ? lg.img : '';
+  const height = clamp(Math.round(+l.height || d.height), ...LIMITS.height), weight = clamp(Math.round(+l.weight || d.weight), ...LIMITS.weight), fine = cleanFine(l.fine);
   return {
-    sex: l.sex === 'f' ? 'f' : 'm',
-    height: clamp(Math.round(+l.height || d.height), ...LIMITS.height), weight: clamp(Math.round(+l.weight || d.weight), ...LIMITS.weight),
+    sex: l.sex === 'f' ? 'f' : 'm', height, weight,
     skin: clamp(l.skin | 0, 0, SKIN.length - 1), hairColor: clamp(l.hairColor | 0, 0, HAIRCOL.length - 1),
     hair: pickOf(HAIR, l.hair, d.hair), outfit: pickOf(OUTFITS, l.outfit, d.outfit), legs: pickOf(LEGS, l.legs, d.legs),
     glasses: !!l.glasses, beard: l.beard === true || l.beard === 'full' ? 'full' : l.beard === 'chin' ? 'chin' : 'none',
     cape: !!l.cape, mask: !!l.mask, streamers: !!l.streamers, shield: String(l.shield || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 10),
     creature: pickOf(CREATURES, l.creature, 'none'), fur: clamp(l.fur | 0, 0, FUR.length - 1),
+    face: Number.isInteger(l.face) && l.face >= 0 && l.face < 1000 ? l.face : (height * 31 + weight * 17 + (l.skin | 0) * 101) % 1000,      // someone made before there were faces is given one, and keeps it
     logo: { kind: ['none', 'emblem', 'text', 'image'].includes(lg.kind) ? (lg.kind === 'image' && !img ? 'none' : lg.kind) : 'none', emblem: pickOf(EMBLEMS, lg.emblem, 'moon'), text: String(lg.text || '').slice(0, 28), img },
+    ...(fine ? { fine } : {}),
   };
 }
 

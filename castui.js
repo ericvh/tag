@@ -1,7 +1,7 @@
 // Vampire tag: the Cast tab. Editing people, recording their lines, asking Claude to write lines
 // from a description, and moving a cast between copies of the game.
 import { SKIN, HAIRCOL, HAIRCOL_NAMES, HAIR, OUTFITS, LEGS, BEARDS, CREATURES, FUR, FUR_NAMES, EMBLEMS, LINES, LINE, MAX_VARIANTS, MAX_LINE, GROUP_SIZE, MAX_GROUPS, TEAM_NAMES,
-  newCharacter, cleanCharacter, cleanCast, cleanLines, cleanLook, loadCast, saveCast, encodeCast, decodeCast, groupsOf, groupLabel, inGroup, restoreTeam,
+  newCharacter, cleanCharacter, cleanCast, cleanLines, cleanLook, cleanFine, FINE, loadCast, saveCast, encodeCast, decodeCast, groupsOf, groupLabel, inGroup, restoreTeam,
   clipKey, putClip, delClip, allClips, feet, pounds, shrinkImage, variants, lookFor } from './cast.js';
 
 const $ = id => document.getElementById(id);
@@ -102,16 +102,49 @@ export function initCast(ctx) {
     $('chName').value = c.name; $('chMe').checked = c.me; $('chSex').value = L.sex;
     $('chHeight').value = L.height; $('chHeightN').textContent = `${feet(L.height)} · ${L.height} cm`;
     $('chWeight').value = L.weight; $('chWeightN').textContent = `${pounds(L.weight)} · ${L.weight} kg`;
-    swatches($('chSkin'), SKIN, null, () => L.skin, i => { L.skin = i; });
+    swatches($('chSkin'), SKIN, null, () => L.skin, i => { L.skin = i; forget(c, 'tone', 'african', 'asian', 'european'); });
     swatches($('chFur'), FUR, FUR_NAMES, () => L.fur, i => { L.fur = i; });
     const beast = L.creature !== 'none'; $('chCreature').value = L.creature; $('chFurRow').hidden = !beast; $('chSkinRow').hidden = beast; $('chCreatureNote').hidden = !beast;
-    swatches($('chHairCol'), HAIRCOL, HAIRCOL_NAMES, () => L.hairColor, i => { L.hairColor = i; });
+    swatches($('chHairCol'), HAIRCOL, HAIRCOL_NAMES, () => L.hairColor, i => { L.hairColor = i; forget(c, 'hairColor'); });
     $('chHair').value = L.hair; $('chBeard').value = L.beard; $('chGlasses').checked = L.glasses; $('chCape').checked = L.cape; $('chMask').checked = L.mask; $('chStreamers').checked = L.streamers; $('chShield').value = L.shield; $('chOutfit').value = L.outfit; $('chLegs').value = L.legs;
     $('chLogoKind').value = L.logo.kind; $('chEmblem').value = L.logo.emblem; $('chLogoText').value = L.logo.text;
     $('chEmblemRow').hidden = L.logo.kind !== 'emblem'; $('chLogoTextRow').hidden = L.logo.kind !== 'text'; $('chLogoImgRow').hidden = L.logo.kind !== 'image';
     $('chLogoNote').textContent = ['jacket', 'trench', 'layers', 'none'].includes(L.outfit) && L.logo.kind !== 'none' ? 'Nothing to show it on with that top. Pick a shirt.' : '';
     $('chPrompt').value = c.prompt;
-    drawLines(); showModel();
+    drawLines(); showModel(); drawFine();
+  }
+  // Finer points: only for realistic people. What has not been touched shows what was made up for them.
+  const FACE = { Head: [['headWidth', 'Width'], ['headHeight', 'Height'], ['faceFat', 'Fullness'], ['foreheadHeight', 'Forehead'], ['jaw', 'Jaw'], ['chinWidth', 'Chin width'], ['chinHeight', 'Chin height'], ['cheekBones', 'Cheekbones'], ['earSize', 'Ears']], Eyes: [['eyeSize', 'Size'], ['eyeSpacing', 'Spacing'], ['eyeTilt', 'Tilt'], ['browHeight', 'Brow height'], ['browAngle', 'Brow angle']], Nose: [['noseWidth', 'Width'], ['noseLength', 'Length'], ['noseBridge', 'Bridge'], ['noseHump', 'Hump'], ['noseTip', 'Tip']], Mouth: [['mouthWidth', 'Width'], ['upperLip', 'Upper lip'], ['lowerLip', 'Lower lip']] };
+  const EYES = [['brown', 'Brown'], ['brownlight', 'Light brown'], ['green', 'Green'], ['bluegreen', 'Blue-green'], ['blue', 'Blue'], ['lightblue', 'Light blue'], ['deepblue', 'Deep blue'], ['ice', 'Ice'], ['grey', 'Grey']];
+  let fineRun = 0;
+  const look = close => { S.castClose = close; };
+  const fineOf = c => (c.look.fine = c.look.fine || {}), tidyFine = c => { const f = cleanFine(c.look.fine); if (f) c.look.fine = f; else delete c.look.fine; };
+  async function drawFine() {
+    const c = sel(), run = ++fineRun, box = $('chFineRows'); if (!c || !$('chFine').open) return;
+    const note = $('chFineNote'); if (!box.firstChild) note.textContent = 'Fetching…';
+    const p = await world.personLook(c.look, 1 + mine().indexOf(c)); if (run !== fineRun) return;
+    note.textContent = p ? 'These show on realistic people. Whatever you leave alone is made up to suit them.' : S.opts.figures === 'simple' ? 'These need realistic people, which are switched off under How people look on the Game tab.' : c.look.creature !== 'none' ? 'This one is always a simple figure, so there is no face to change.' : 'Realistic people could not be loaded here.';
+    $('chFace').disabled = !p; box.textContent = ''; if (!p) return;
+    const slider = (label, now, lo, hi, set, unit = '', close = false) => { const id = 'fine' + box.querySelectorAll('input,select').length, n = el('b', { text: now + unit }), i = el('input', { type: 'range', id, min: lo, max: hi, step: 1 }); i.value = now; i.addEventListener('input', () => { n.textContent = i.value + unit; look(close); fineOf(c); set(+i.value); tidyFine(c); changed(); }); box.append(el('div', { cls: 'field-row' }, [el('label', { for: id, text: label }), el('span', {}, [i, ' ', n])])); };
+    const number = (k, label, unit) => slider(label, Math.round(p[k] ?? 0), ...FINE.numbers[k], v => { c.look.fine[k] = v; }, unit, ['beard', 'length', 'volume', 'lipK', 'neck', 'age'].includes(k)), head = t => box.append(el('h5', { text: t }));
+    head('Body'); number('age', 'Age'); number('muscle', 'Muscle'); for (const [k, t] of [['shoulders', 'Shoulders'], ['chest', 'Chest'], ...(c.look.sex === 'f' ? [['bust', 'Bust']] : []), ['waist', 'Waist'], ['hips', 'Hips'], ['belly', 'Belly'], ['neck', 'Neck']]) number(k, t);
+    head('Hair'); number('length', 'Length', '%'); number('volume', 'Fullness', '%'); if (c.look.sex === 'm') number('beard', 'Beard');
+    for (const [t, list] of Object.entries(FACE)) {
+      head(t);
+      if (t === 'Eyes') { const s = el('select', { id: 'fineEyes' }); for (const [v, n] of EYES) s.append(el('option', { value: v, text: n })); s.value = p.eyes; s.addEventListener('change', () => { fineOf(c).eyes = s.value; look(true); changed(); }); box.append(el('div', { cls: 'field-row' }, [el('label', { for: 'fineEyes', text: 'Colour' }), s])); }
+      for (const [k, n] of list) slider(n, Math.round(p.face[k] || 0), -100, 100, v => { (c.look.fine.face = c.look.fine.face || {})[k] = v; }, '', true);
+      if (t === 'Mouth') number('lipK', 'Lip colour', '%');
+    }
+    head('Shoes'); const sc = el('input', { type: 'color', id: 'fineShoes' }); sc.value = p.shoeColor; sc.addEventListener('input', () => { fineOf(c).shoeColor = sc.value; look(false); changed(); }); box.append(el('div', { cls: 'field-row' }, [el('label', { for: 'fineShoes', text: 'High tops' }), sc]));
+  }
+  // The basic controls win over anything finer said about the same thing.
+  const forget = (c, ...keys) => { if (c.look.fine) { for (const k of keys) delete c.look.fine[k]; tidyFine(c); } };
+  async function useWorkshop(c, code) {
+    let L; try { const m = /AV1~([\w-]+)/.exec(code), o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)))); L = o.look; if (!L || typeof L !== 'object') throw 0; } catch { msg('That is not an Avatar workshop code. They start with AV1~.', true); return; }
+    const kg = await world.personKilos(L).catch(() => 0); if (!kg) { msg('Realistic people could not be loaded here.', true); return; }
+    const near = (list, col) => { const rgb = n => [n >> 16 & 255, n >> 8 & 255, n & 255], a = rgb(parseInt(String(col).slice(1), 16) || 0); let b = 0, best = 1e9; list.forEach((n, i) => { const d = rgb(n).reduce((s, v, k) => s + (v - a[k]) ** 2, 0); if (d < best) { best = d; b = i; } }); return b; };
+    Object.assign(c.look, cleanLook({ ...c.look, creature: 'none', outfit: c.look.outfit === 'none' ? 'tee' : c.look.outfit, sex: L.sex, height: L.height, weight: kg, hair: { none: 'bald', buzz: 'buzz' }[L.hair] || (['beanie', 'hood', 'widehat', 'bald', 'buzz', 'mohawk'].includes(c.look.hair) ? 'crop' : c.look.hair), hairColor: near(HAIRCOL, L.hairColor), beard: L.sex === 'm' && L.beard > 18 ? 'full' : 'none', fine: { ...L, shoeColor: c.look.fine && c.look.fine.shoeColor } }));
+    $('chAv').value = ''; msg('They are here.'); changed(); drawEditor();
   }
   function drawLines() {
     const c = sel(), box = $('chLines'); if (!c) return; box.textContent = '';
@@ -158,11 +191,11 @@ export function initCast(ctx) {
   on('chName', 'input', (c, e) => { c.name = cleanCharacter({ name: e.value }).name; changed(true); drawList(); });
   on('chMe', 'change', (c, e) => { for (const o of mine()) o.me = false; c.me = e.checked; changed(true); drawGroups(); drawList(); });
   on('chCreature', 'change', (c, e) => { c.look.creature = e.value; if (e.value === 'bunny' && c.look.fur === 0) c.look.fur = 6; changed(); drawEditor(); });
-  on('chSex', 'change', (c, e) => { c.look.sex = e.value; changed(); });
+  on('chSex', 'change', (c, e) => { c.look.sex = e.value; forget(c, 'hair', 'beard', 'bust'); changed(); drawFine(); });
   on('chHeight', 'input', (c, e) => { c.look.height = +e.value; $('chHeightN').textContent = `${feet(c.look.height)} · ${c.look.height} cm`; changed(); });
   on('chWeight', 'input', (c, e) => { c.look.weight = +e.value; $('chWeightN').textContent = `${pounds(c.look.weight)} · ${c.look.weight} kg`; changed(); });
-  on('chHair', 'change', (c, e) => { c.look.hair = e.value; changed(); });
-  on('chBeard', 'change', (c, e) => { c.look.beard = e.value; changed(); });
+  on('chHair', 'change', (c, e) => { c.look.hair = e.value; forget(c, 'hair', 'length'); changed(); drawFine(); });
+  on('chBeard', 'change', (c, e) => { c.look.beard = e.value; forget(c, 'beard'); changed(); drawFine(); });
   on('chCape', 'change', (c, e) => { c.look.cape = e.checked; changed(); });
   on('chMask', 'change', (c, e) => { c.look.mask = e.checked; changed(); });
   on('chStreamers', 'change', (c, e) => { c.look.streamers = e.checked; changed(); });
@@ -174,6 +207,10 @@ export function initCast(ctx) {
   on('chEmblem', 'change', (c, e) => { c.look.logo.emblem = e.value; changed(); });
   on('chLogoText', 'input', (c, e) => { c.look.logo.text = e.value.slice(0, 28); changed(); });
   on('chLogoImg', 'change', async (c, e) => { try { c.look.logo.img = await shrinkImage(e.files && e.files[0]); c.look.logo.kind = 'image'; msg(''); changed(); } catch (err) { msg(err.message, true); } });
+  $('chFine').addEventListener('toggle', () => { const open = $('chFine').open; look(open); document.body.classList.toggle('fine-open', open); drawFine(); });
+  on('chFace', 'click', c => { c.look.face = (c.look.face + 1 + ((Math.random() * 998) | 0)) % 1000; if (c.look.fine) { delete c.look.fine.face; tidyFine(c); } look(true); changed(); drawFine(); });
+  on('chFineReset', 'click', c => { delete c.look.fine; changed(); drawFine(); });
+  on('chAvLoad', 'click', (c, e) => { useWorkshop(c, $('chAv').value); });
   on('chPrompt', 'input', (c, e) => { c.prompt = e.value.slice(0, 1200); changed(true); });
   $('castAdd').addEventListener('click', () => {
     const n = mine().length;
@@ -285,5 +322,5 @@ Answer with JSON only: an object with exactly these keys (${todo.map(l => l.key)
   });
 
   drawAll();
-  return { show: drawAll, hide() { stopRec(); world.setModel(null); }, decodeAll, playBuffer, ready, cleanLook, variants };
+  return { show() { document.body.classList.toggle('fine-open', $('chFine').open); drawAll(); }, hide() { document.body.classList.remove('fine-open'); stopRec(); world.setModel(null); }, decodeAll, playBuffer, ready, cleanLook, variants };
 }
