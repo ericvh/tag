@@ -13,8 +13,8 @@ const css = n => '#' + n.toString(16).padStart(6, '0');
 const rand = seed => () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) || 1; };
 
-/** Bears, bunnies and people wearing nothing but a black bar keep the simple figure. */
-export const canBePerson = L => (!L.creature || L.creature === 'none') && L.outfit !== 'none';
+/** Bears and bunnies keep the simple figure. */
+export const canBePerson = L => !L.creature || L.creature === 'none';
 
 // ---- from a cast look to a person ---------------------------------------------------------
 const TONES = ['tan', 'chestnut', 'light', 'brown', 'caramel', 'warm', 'mocha', 'fair', 'deep'];      // in the order of SKIN
@@ -36,11 +36,12 @@ export function lookToPerson(L, num) {
     outfit: '', shoes: 'shoes07', shoeColor: '#17171b', bust: 50, top: BLACKS[(r() * 6) | 0], bottom: BLACKS[(r() * 6) | 0],
   };
   if (f) { out.face.jaw -= 25; out.face.eyeSize += 12; out.face.upperLip += 15; out.face.lowerLip += 12; }
+  if (L.outfit === 'none' && !f) Object.assign(out, { muscle: 100, shoulders: 55, chest: 45, waist: -25 });             // somebody who goes without tends to have the figure for it
   const fine = L.fine || {}; for (const k in fine) if (k === 'face') Object.assign(out.face, fine.face); else out[k] = fine[k];
   if (COVERED[L.hair] && (out.hair === 'none' || out.hair === 'buzz')) out.hair = 'none';
   const s = f ? 'f' : 'm', legs = L.legs === 'shorts' ? `shorts_${s}` : L.legs === 'skirt' && !coat ? 'skirt' : `jeans_${s}`;
   const top = { tee: `tee_${s}`, tank: `tank_${s}`, long: 'long', hoodie: 'long', jacket: 'jacket', trench: 'jacket', robe: 'long', layers: 'jacket' }[L.outfit] || `tee_${s}`;
-  return { look: out, garments: [top, legs, 'shoes07'] };
+  return { look: out, garments: L.outfit === 'none' ? ['shoes07'] : [top, legs, 'shoes07'] };
 }
 
 // ---- cloth: prints on shirts, patterns on trousers, hems and armholes ------------------------
@@ -77,12 +78,14 @@ const PLAIN = ['', ''];
 const TUCKED = ['\nuniform vec4 arm;', `
 	if ( arm.w > 0.0 ) transformed -= objectNormal * 0.007 * smoothstep( arm.y + 0.085, arm.y + 0.04, position.y ) * smoothstep( arm.y - 0.46, arm.y - 0.42, position.y ) * smoothstep( arm.x + 0.05, arm.x, abs( position.x ) );`];
 const SKINNED = [`
-uniform vec4 mask, arm; uniform float tights, hem;`, `
+uniform vec4 mask, arm, censor; uniform float tights, hem;`, `
 	// skin well inside a shirt or shorts stays out of sight
 	if ( arm.w > 1.5 && vRest.y > arm.y - 0.42 && vRest.y < arm.y + ( abs( vRest.x ) > 0.1 ? 0.16 : 0.06 ) && abs( vRest.x ) < arm.x + 0.02 && ( abs( vRest.x ) > 0.078 || vRest.y < arm.y - 0.012 ) ) discard;
 	if ( arm.w == 1.0 && vRest.y > arm.y - 0.42 && abs( vRest.x ) < arm.x - 0.014 && length( vec2( abs( vRest.x ) - arm.x - 0.045, vRest.y - arm.y + 0.02 ) ) > 0.096 && ( vRestN.z < 0.0 ? vRest.y < arm.y + 0.02 : length( vec2( vRest.x, vRest.y - arm.y - 0.075 ) ) > 0.103 && vRest.y < arm.y + 0.05 ) ) discard;
 	if ( vRest.y > hem && vRest.y < arm.y - 0.42 && abs( vRest.x ) < arm.x + 0.03 ) discard;
 	if ( mask.w > 0.0 && vRest.z > mask.z - 0.13 && abs( vRest.y - mask.x ) < 0.017 + 0.009 * smoothstep( 0.06, 0.0, abs( abs( vRest.x ) - mask.y ) ) ) diffuseColor.rgb = vec3( 0.004 );
+	// nothing on: solid black where it matters, whatever the pose, with the bars from accessories() over it
+	if ( abs( vRest.x ) < censor.w && ( ( vRest.y > censor.x && vRest.y < censor.y ) || abs( vRest.y - censor.z ) < 0.062 ) ) diffuseColor.rgb = vec3( 0.004 );
 	if ( vRest.y < tights ) diffuseColor.rgb = vec3( 0.009, 0.009, 0.011 ) + diffuseColor.rgb * 0.05;`];
 
 const knit = (() => { let t; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), im = g.createImageData(32, 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const v = 128 + 110 * Math.sin((x / 32) * 6.283) * (0.75 + 0.25 * Math.sin((y / 16) * 6.283 + (x > 15 ? 3 : 0))); im.data.set([v, v, v, 255], (y * 32 + x) * 4); } g.putImageData(im, 0, 0); t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(46, 12); return t; }; })();
@@ -126,7 +129,7 @@ export class Person {
   hang(parent, geo, mat) { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; parent.add(m); this.own.push(geo); return m; }
 
   dress() {
-    const { L, m, av, art } = this, h = av.human, A = m.J('LeftArm'), garb = av.garments[0], K = m.J('LeftLeg'), U = m.J('LeftUpLeg'), chest = A.y - 0.095, plain = L.logo && L.logo.kind !== 'none' && !['jacket', 'trench', 'layers'].includes(L.outfit);
+    const { L, m, av, art } = this, h = av.human, A = m.J('LeftArm'), garb = av.garments[0], K = m.J('LeftLeg'), U = m.J('LeftUpLeg'), chest = A.y - 0.095, bare = L.outfit === 'none', plain = L.logo && L.logo.kind !== 'none' && !['jacket', 'trench', 'layers'].includes(L.outfit);
     this.logoTex = plain ? art.logo(L.logo) : null;
     for (const [slot, p] of h.proxies) {
       const c = p.meta.cloth, mat = p.mesh.material; if (!c && !(slot === 'hair' && COVERED[L.hair])) continue;
@@ -145,7 +148,7 @@ export class Person {
       }
     }
     const legs = h.proxies.get('clothes:skirt') ? U.y - 0.02 : -9;
-    tailor(h.skinMat, 'masked', TUCKED, SKINNED, { arm: { value: new THREE.Vector4(A.x, A.y, 0, L.outfit === 'tank' ? 1 : garb === 'jacket' ? 0 : 2) }, hem: { value: L.legs === 'shorts' && L.sex === 'm' ? K.y + 0.075 : 9 }, mask: { value: new THREE.Vector4(m.eye.y, m.eye.x, m.eye.z, L.mask ? 1 : 0) }, tights: { value: legs } });
+    tailor(h.skinMat, 'masked', TUCKED, SKINNED, { arm: { value: new THREE.Vector4(A.x, A.y, 0, L.outfit === 'tank' ? 1 : garb === 'jacket' || bare ? 0 : 2) }, censor: { value: bare ? new THREE.Vector4(U.y - 0.15, U.y + 0.075, L.sex === 'f' ? this.bustAt() : -9, A.x + 0.03) : new THREE.Vector4() }, hem: { value: !bare && L.legs === 'shorts' && L.sex === 'm' ? K.y + 0.075 : 9 }, mask: { value: new THREE.Vector4(m.eye.y, m.eye.x, m.eye.z, L.mask ? 1 : 0) }, tights: { value: legs } });
     if (L.hair === 'mohawk') {                                         // a strip of standing hair down the middle of a shaved head
       const src = av.fur.buzz; h.skinMat.userData.u.scalp.value = 0.25; if (src) src.mesh.visible = false;
       const pk = av.pkg, f = this.crest = new Fur(h.body.geometry, pk.patches.buzz, pk.skinMasks, 2, 30); f.follow(h.body.geometry); f.mesh.bind(h.skeleton, h.body.bindMatrix);
@@ -210,9 +213,17 @@ export class Person {
       const g = this.along(s), r = 0.031, cols = ['#c9ccd4', '#8a8c90', '#e6e3da'], cuffM = this.fabric('#1a1a1e'); this.hang(g, sheet([[-0.012, r], [-0.012, r + 0.003], [0.012, r + 0.003], [0.012, r]].map(([y, q]) => arc(0, TAU, 17, a => V(Math.sin(a) * q, y, Math.cos(a) * q))), true), cuffM);
       for (let i = 0; i < 9; i++) { const a = i * 0.698 + k, len = 0.15 + (i % 3) * 0.035, rows = arc(0, 1, 7, t => { const o = r + 0.004 + 0.035 * t + 0.008 * Math.sin(t * 7 + i), c = V(Math.sin(a) * o, -t * len, Math.cos(a) * o), w = V(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(0.005); return [c.clone().sub(w), c.clone().add(w)]; }); this.hang(g, sheet(rows), this.fabric(cols[i % 3], { roughness: 0.4 })); }
     }
+    if (L.outfit === 'none') {                                         // the censor's black bars
+      const ink = new THREE.MeshBasicMaterial({ color: 0x050506 }), y = m.J('LeftUpLeg').y - 0.035, w = m.at(y, 0.26), g = this.anchor('Hips'), bar = (to, wide, high, at, z) => this.hang(to, new THREE.BoxGeometry(wide, high, 0.008), ink).position.set(0, at, z); this.own.push(ink);
+      bar(g, w.x * 2 + 0.07, 0.15, y, w.z1 + 0.022); bar(g, w.x * 2 + 0.07, 0.15, y, w.z0 - 0.022);
+      const no = new THREE.MeshBasicMaterial({ map: art.number(this.num), color: 0x9a9da6, transparent: true }), size = new THREE.PlaneGeometry(0.13, 0.13); this.own.push(no); for (const s of [1, -1]) { const p = this.hang(g, size, no); p.position.set(0, y, s > 0 ? w.z1 + 0.027 : w.z0 - 0.027); if (s < 0) p.rotation.y = Math.PI; }   // with no shirt to wear it on
+      if (L.sex === 'f') { const at = this.bustAt(), c = m.at(at, 0.17); bar(this.anchor('Spine2'), c.x * 2 + 0.05, 0.12, at, c.z1 + 0.02); }
+    }
     // eyes that glow, for the easy game
     { const g = head(), geo = new THREE.SphereGeometry(0.0075, 10, 8); this.glow = []; for (const s of [-1, 1]) { const o = this.hang(g, geo, art.eye); o.position.set(s * eye.x, eye.y, eye.z - 0.0045); o.visible = false; this.glow.push(o); } }
   }
+  /** How high the fullest part of the chest is. */
+  bustAt() { const A = this.m.J('LeftArm').y; let best = -9, y = A - 0.12; for (let q = A - 0.2; q < A - 0.05; q += 0.01) { const z = this.m.at(q, 0.15).z1; if (z > best) { best = z; y = q; } } return y; }
   along(side) { const A = this.m.J(`${side}ForeArm`), B = this.m.J(`${side}Hand`), g = new THREE.Group(); g.position.copy(A).lerp(B, 0.93); g.quaternion.setFromUnitVectors(DOWN, B.clone().sub(A).normalize()); this.anchor(`${side}ForeArm`).add(g); return g; }
   cuff(side, color) { const g = this.along(side), TAU = Math.PI * 2; this.hang(g, sheet([[0.17, 0.05], [0.06, 0.062], [-0.03, 0.085], [-0.032, 0.082], [0.05, 0.055]].map(([y, r]) => arc(0, TAU, 25, a => V(Math.sin(a) * r, y - 0.02 * Math.max(0, -Math.cos(a)), Math.cos(a) * r * 1.1))), true), this.fabric(color)); }
   scarf() {

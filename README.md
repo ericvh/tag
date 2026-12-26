@@ -88,7 +88,7 @@ computer.
 Players are drawn as realistic people in black clothes and canvas high tops. *How people look* on
 the Game tab switches to the simple figures, which are faster. The people are drawn over the simple
 figures: those still work out every pose, stand in until a person has loaded, and stay if nothing
-can be loaded. Bears, bunnies and the censored are always simple figures, as is everyone in the native game.
+can be loaded. Bears and bunnies are always simple figures, as is everyone in the native game.
 *Face and finer points* on the Cast tab changes age, build, face, eyes and hair, and takes a code from the
 Avatar workshop. It is kept in `look.fine`, which only holds what was changed; `look.face` is a
 number that picks the made-up face for the rest. Everyone in a room should be on the same copy.
