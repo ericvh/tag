@@ -50,7 +50,7 @@ function tailor(m, kind, vert, frag, uniforms) {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r); Object.assign(s.uniforms, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest, vRestN;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRest = position; vRestN = normal;' + vert);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest, vRestN;' + vert[0]).replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRest = position; vRestN = normal;' + vert[1]);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest, vRestN;' + frag[0]).replace('#include <color_fragment>', '#include <color_fragment>' + frag[1]);
   };
   m.customProgramCacheKey = () => `${key}-${kind}`; m.needsUpdate = true;
@@ -72,10 +72,14 @@ float spot3( vec3 p ) { return fract( sin( dot( floor( p ), vec3( 12.9898, 78.23
 		q = ( vRest.xy - logoAt.xy ) / logoAt.z * 0.5 + 0.5;
 		if ( logoAt.z > 0.0 && front > 0.5 && all( greaterThan( q, vec2( 0.0 ) ) ) && all( lessThan( q, vec2( 1.0 ) ) ) ) { vec4 t = texture2D( logo, q ); diffuseColor.rgb = mix( diffuseColor.rgb, t.rgb * 0.6, t.a ); }
 	}`];
+const PLAIN = ['', ''];
+/** Skin draws in a little under a collar, so that it does not show through. */
+const TUCKED = ['\nuniform vec4 arm;', `
+	if ( arm.w > 0.0 ) transformed -= objectNormal * 0.007 * smoothstep( arm.y + 0.085, arm.y + 0.04, position.y ) * smoothstep( arm.y - 0.46, arm.y - 0.42, position.y ) * smoothstep( arm.x + 0.05, arm.x, abs( position.x ) );`];
 const SKINNED = [`
 uniform vec4 mask, arm; uniform float tights, hem;`, `
 	// skin well inside a shirt or shorts stays out of sight
-	if ( arm.w > 1.5 && vRest.y > arm.y - 0.42 && vRest.y < arm.y + 0.06 && abs( vRest.x ) < arm.x + 0.02 && ( abs( vRest.x ) > 0.078 || vRest.y < arm.y - 0.012 ) ) discard;
+	if ( arm.w > 1.5 && vRest.y > arm.y - 0.42 && vRest.y < arm.y + ( abs( vRest.x ) > 0.1 ? 0.16 : 0.06 ) && abs( vRest.x ) < arm.x + 0.02 && ( abs( vRest.x ) > 0.078 || vRest.y < arm.y - 0.012 ) ) discard;
 	if ( arm.w == 1.0 && vRest.y > arm.y - 0.42 && abs( vRest.x ) < arm.x - 0.014 && length( vec2( abs( vRest.x ) - arm.x - 0.045, vRest.y - arm.y + 0.02 ) ) > 0.096 && ( vRestN.z < 0.0 ? vRest.y < arm.y + 0.02 : length( vec2( vRest.x, vRest.y - arm.y - 0.075 ) ) > 0.103 && vRest.y < arm.y + 0.05 ) ) discard;
 	if ( vRest.y > hem && vRest.y < arm.y - 0.42 && abs( vRest.x ) < arm.x + 0.03 ) discard;
 	if ( mask.w > 0.0 && vRest.z > mask.z - 0.13 && abs( vRest.y - mask.x ) < 0.017 + 0.009 * smoothstep( 0.06, 0.0, abs( abs( vRest.x ) - mask.y ) ) ) diffuseColor.rgb = vec3( 0.004 );
@@ -129,7 +133,7 @@ export class Person {
       if (c) {
         const g = p.mesh.geometry, puff = c === 'top' ? { hoodie: 0.006, trench: 0.006, robe: 0.007, layers: 0.014 }[L.outfit] || 0 : p.meta.id === 'skirt' ? 0.007 : L.outfit === 'layers' ? 0.006 : 0;
         if (puff) { const P = g.getAttribute('position'), N = g.getAttribute('normal'); for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) + N.getX(i) * puff, P.getY(i) + N.getY(i) * puff, P.getZ(i) + N.getZ(i) * puff); P.needsUpdate = true; }
-        tailor(mat, 'tailored', '', CLOTH, {
+        tailor(mat, 'tailored', PLAIN, CLOTH, {
           black: { value: p.meta.id === 'skirt' ? new THREE.Color(this.look.bottom) : V(0, 0, 0) },
           bib: { value: c === 'top' ? art.number(this.num) : blank }, logo: { value: this.logoTex || blank }, bibBack: { value: chest + 0.03 }, leg: { value: V(U.x, U.z, 0) },
           bibAt: { value: c === 'top' ? plain ? new THREE.Vector4(-0.085, chest - 0.2, 0.038, 0) : garb === 'jacket' ? new THREE.Vector4(0.088, chest + 0.005, 0.034, 0) : new THREE.Vector4(0, chest, 0.07, 0) : new THREE.Vector4() }, logoAt: { value: plain && c === 'top' ? new THREE.Vector4(0, chest + 0.005, 0.1, 0) : new THREE.Vector4() },
@@ -137,15 +141,15 @@ export class Person {
         });
       } else {                                                         // hair under a hat: nothing above the brim
         const y = L.hair === 'beanie' ? m.eye.y + 0.05 : L.hair === 'widehat' ? m.eye.y + 0.075 : m.top + 0.006;
-        for (const q of [p.mesh, p.soft]) if (q) tailor(q.material, 'capped', '', ['\nuniform vec3 brim;', '\n\tif ( vRest.y > brim.x + ( vRest.z - brim.y ) * brim.z ) discard;'], { brim: { value: V(y, m.brow.z1, L.hair === 'hood' ? 0 : 0.3) } });
+        for (const q of [p.mesh, p.soft]) if (q) tailor(q.material, 'capped', PLAIN, ['\nuniform vec3 brim;', '\n\tif ( vRest.y > brim.x + ( vRest.z - brim.y ) * brim.z ) discard;'], { brim: { value: V(y, m.brow.z1, L.hair === 'hood' ? 0 : 0.3) } });
       }
     }
     const legs = h.proxies.get('clothes:skirt') ? U.y - 0.02 : -9;
-    tailor(h.skinMat, 'masked', '', SKINNED, { arm: { value: new THREE.Vector4(A.x, A.y, 0, L.outfit === 'tank' ? 1 : garb === 'jacket' ? 0 : 2) }, hem: { value: L.legs === 'shorts' && L.sex === 'm' ? K.y + 0.075 : 9 }, mask: { value: new THREE.Vector4(m.eye.y, m.eye.x, m.eye.z, L.mask ? 1 : 0) }, tights: { value: legs } });
+    tailor(h.skinMat, 'masked', TUCKED, SKINNED, { arm: { value: new THREE.Vector4(A.x, A.y, 0, L.outfit === 'tank' ? 1 : garb === 'jacket' ? 0 : 2) }, hem: { value: L.legs === 'shorts' && L.sex === 'm' ? K.y + 0.075 : 9 }, mask: { value: new THREE.Vector4(m.eye.y, m.eye.x, m.eye.z, L.mask ? 1 : 0) }, tights: { value: legs } });
     if (L.hair === 'mohawk') {                                         // a strip of standing hair down the middle of a shaved head
       const src = av.fur.buzz; h.skinMat.userData.u.scalp.value = 0.25; if (src) src.mesh.visible = false;
       const pk = av.pkg, f = this.crest = new Fur(h.body.geometry, pk.patches.buzz, pk.skinMasks, 2, 30); f.follow(h.body.geometry); f.mesh.bind(h.skeleton, h.body.bindMatrix);
-      tailor(f.mat, 'crest', '', ['', '\n\tif ( abs( vRest.x ) > 0.021 - vShell * 0.012 ) discard;'], {}); f.style(0.075, new THREE.Color(this.look.hairColor).multiplyScalar(1.6), 1.5); h.group.add(f.mesh); this.own.push(f);
+      tailor(f.mat, 'crest', PLAIN, ['', '\n\tif ( abs( vRest.x ) > 0.021 - vShell * 0.012 ) discard;'], {}); f.style(0.075, new THREE.Color(this.look.hairColor).multiplyScalar(1.6), 1.5); h.group.add(f.mesh); this.own.push(f);
     }
   }
 
