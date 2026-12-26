@@ -10,6 +10,12 @@ const ok = (c, m) => { if (c) { pass++; console.log('PASS', m); } else { fail++;
 { const a = lookFor(7), b = lookFor(7); ok(JSON.stringify(a) === JSON.stringify(b), 'a number always gets the same look');
   let f = 0; for (let n = 1; n <= 99; n++) if (lookFor(n).sex === 'f') f++; ok(f > 35 && f < 65, `about half women (${f} of 99)`);
   let bad = 0; for (let n = 1; n <= 99; n++) { const l = lookFor(n); if (JSON.stringify(cleanLook(l)) !== JSON.stringify(l)) bad++; } ok(bad === 0, 'every default look is already clean'); }
+// the finer points of realistic people: cleaned, optional, and carried in codes
+{ const l = cleanLook({ fine: { age: 900, muscle: NaN, eyes: 'blue', hair: '../x', hairColor: 'red', shoeColor: '#aa0000', face: { jaw: -400, __proto__x: 5, noseWidth: '7', chinWidth: 12.4 }, bogus: 1 } });
+  ok(JSON.stringify(l.fine) === JSON.stringify({ age: 85, shoeColor: '#aa0000', eyes: 'blue', face: { jaw: -100, chinWidth: 12 } }), 'finer points are kept within limits and the rest is dropped');
+  ok(!('fine' in cleanLook({})) && !('fine' in cleanLook({ fine: { nope: 1 } })) && JSON.stringify(cleanLook(l)) === JSON.stringify(l), 'and left out when there are none');
+  const old = cleanLook({ height: 170, weight: 60 }); ok(old.face >= 0 && old.face < 1000 && cleanLook({ ...old, height: 190 }).face === old.face, 'someone made before faces is given one and keeps it when they change');
+  const c = newCharacter('Fay', l), back = decodeCast(encodeCast([c])); ok(JSON.stringify(back[0].look) === JSON.stringify(l) && publicCharacter(c).look.fine.eyes === 'blue', 'a cast code and the other players get them'); }
 // cleaners refuse nonsense
 { const l = cleanLook({ sex: 'x', height: 900, weight: -4, skin: 99, hair: '<script>', outfit: 'cape', legs: 7, logo: { kind: 'image', img: 'javascript:alert(1)', text: 'x'.repeat(99), emblem: 'swoosh' } });
   ok(l.sex === 'm' && l.height === LIMITS.height[1] && l.weight === LIMITS.weight[0] && l.skin === 8, 'out-of-range build is clamped');
