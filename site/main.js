@@ -25,7 +25,7 @@ const S = {
   tool: { t: T.DECK, l: 1, r: 0, erase: false, under: 0 }, digging: true, woodT: null, undo: [], slots: [],
   orbit: { yaw: 0.5, pitch: 0.55, dist: 31, auto: true },
   look: { yaw: 0, pitch: 0 }, keys: new Set(), pending: {}, hold: { shield: false, run: false }, sneak: false,
-  touchUI: false, stick: { id: -1, x0: 0, y0: 0, x: 0, y: 0 }, lookPtr: { id: -1, x: 0, y: 0, moved: 0 },
+  touchUI: false, stick: { id: null, x0: 0, y0: 0, x: 0, y: 0 }, lookPtr: { id: null, x: 0, y: 0, moved: 0 },
   net: null, voice: null, seatOf: {}, ear: { x: 0, y: 1.6, z: 0 }, needCard: false,
   cast: [], clips: new Map(), castSel: null, castGroup: '', castPlay: '', chars: [], lineT: new Map(), castOrbit: { yaw: 0.45, pitch: 0.08, dist: 2.5 }, castClose: false,
   howls: 0, logLines: [], bannerUntil: 0, acc: 0, last: 0, countLine: '', batAim: 0, batT: 0, stepT: new Map(), botT: 0,
@@ -739,31 +739,47 @@ function sizeTouch() {
   const st = $('stage'), r = $('tbtns').getBoundingClientRect(); st.classList.toggle('touchui', !!S.touchUI);
   st.style.setProperty('--tb', Math.round(r.height ? st.getBoundingClientRect().bottom - r.top : 0) + 'px'); st.style.setProperty('--tbw', Math.round(r.width ? st.getBoundingClientRect().right - r.left : 0) + 'px');
 }
+// Buttons that are still wanted are left where they are: a button taken off the page under a thumb never
+// hears the thumb lift. One that does go while held is let go of first.
 function buildTouch() {
-  const box = $('tbtns'); box.textContent = '';
-  if (!S.touchUI || !S.g) return;
-  const me = S.me;
-  const mk = (label, onDown, onUp, cls) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); onDown(); });
-    if (onUp) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, onUp);
-    b.addEventListener('contextmenu', e => e.preventDefault());
-    box.appendChild(b); return b;
-  };
-  const P = S.pending;
-  if (me.ghost) { mk('Jump', () => { P.jump = true; }); return; }
-  const moves = () => { mk(S.sneak ? 'Walk' : 'Sneak', () => { S.sneak = !S.sneak; rebuildTouch(); }); mk('Run', () => { S.hold.run = true; }, () => { S.hold.run = false; }); mk('Duck', () => { P.lower = true; }); mk('Jump', () => { P.jump = true; }); };
-  if (S.g.phase === 'deal' || S.g.phase === 'place') { if (!me.ready) mk('Ready', () => { P.ready = true; }, null, 'main'); moves(); return; }
-  if (me.role === 'vampire') {
-    mk('Bat', () => { P.bat = true; }, null, me.powers.bat ? '' : 'spent'); mk('Snatch', () => { P.snatch = true; }, null, me.powers.snatch ? '' : 'spent'); mk('Mesmerize', () => { P.mes = true; }, null, me.powers.mes ? '' : 'spent');
-    mk('Count', () => { P.count = true; }); mk('Tag', () => { P.use = true; }, null, 'main'); moves();
-  } else {
-    const w = functional(me);
-    mk('Shield', () => { S.hold.shield = true; }, () => { S.hold.shield = false; }); mk(me.held.length ? 'Drop' : 'Grab', () => { P.grab = true; }); mk('Count', () => { P.count = true; });
-    if (w && w.kind === 'cross') { mk('Invoke', () => { P.invoke = true; }); mk('Wave', () => { P.use = true; }, null, 'main'); }
-    else mk('Stab', () => { P.use = true; }, null, w ? 'main' : '');
-    moves();
+  const box = $('tbtns'), want = !S.touchUI || !S.g ? [] : touchButtons(), old = new Map();
+  for (const b of [...box.children]) { if (want.some(w => w[0] === b.textContent)) old.set(b.textContent, b); else { b.release(); b.remove(); } }
+  let at = box.firstChild;
+  for (const [label, onDown, onUp, cls] of want) {
+    let b = old.get(label);
+    if (b) at = b.nextSibling; else { b = touchButton(label, onDown, onUp); box.insertBefore(b, at); }
+    b.classList.toggle('main', cls === 'main'); b.classList.toggle('spent', cls === 'spent');
   }
+}
+function touchButton(label, onDown, onUp) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+  b.release = () => { if (!b.classList.contains('down')) return; b.classList.remove('down'); if (onUp) onUp(); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('down'); onDown(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, b.release);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  return b;
+}
+// What is on offer now, in order: label, pressed, let go, look. S.pending is a new object after every step of the
+// game, so a button has to look it up when it is pressed and must not keep hold of the one it was made with.
+function touchButtons() {
+  const me = S.me, tap = k => () => { S.pending[k] = true; }, hold = k => [() => { S.hold[k] = true; }, () => { S.hold[k] = false; }];
+  const jump = ['Jump', tap('jump')];
+  if (me.ghost) return [jump];
+  const moves = [[S.sneak ? 'Walk' : 'Sneak', () => { S.sneak = !S.sneak; rebuildTouch(); }], ['Run', ...hold('run')], ['Duck', tap('lower')], jump];
+  if (S.g.phase === 'deal') return moves;
+  if (S.g.phase === 'place') return me.ready ? moves : [['Ready', tap('ready'), null, 'main'], ...moves];
+  if (me.role === 'vampire') {
+    const power = (label, k) => [label, tap(k), null, me.powers[k] ? '' : 'spent'];
+    return [power('Bat', 'bat'), power('Snatch', 'snatch'), power('Mesmerize', 'mes'), ['Count', tap('count')], ['Tag', tap('use'), null, 'main'], ...moves];
+  }
+  const w = functional(me);
+  return [['Shield', ...hold('shield')], [me.held.length ? 'Drop' : 'Grab', tap('grab')], ['Count', tap('count')],
+    ...(w && w.kind === 'cross' ? [['Invoke', tap('invoke')], ['Wave', tap('use'), null, 'main']] : [['Stab', tap('use'), null, w ? 'main' : '']]), ...moves];
+}
+// Every finger is off the glass, whatever we were or were not told about each one.
+function releaseTouch() {
+  S.stick.id = null; S.stick.x = S.stick.y = 0; $('stickDot').style.transform = ''; S.lookPtr.id = null;
+  for (const b of $('tbtns').children) b.release();
 }
 
 // =============================== starting and ending ===============================
@@ -1125,7 +1141,7 @@ function flatInput(inp) {
   const k = S.keys; let mx = 0, mz = 0;
   if (k.has('KeyW') || k.has('ArrowUp')) mz += 1; if (k.has('KeyS') || k.has('ArrowDown')) mz -= 1;
   if (k.has('KeyD') || k.has('ArrowRight')) mx += 1; if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
-  if (S.stick.id >= 0) { mx += S.stick.x; mz += -S.stick.y; }
+  if (S.stick.id !== null) { mx += S.stick.x; mz += -S.stick.y; }
   const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
   inp.yaw = S.look.yaw;
   const sy = Math.sin(inp.yaw), cy = Math.cos(inp.yaw);
@@ -1160,19 +1176,30 @@ function initInput() {
     if (S.g && S.g.phase === 'over' && e.code === 'Enter' && !S.g.guest) startGame();
   });
   window.addEventListener('keyup', e => S.keys.delete(e.code));
-  window.addEventListener('blur', () => S.keys.clear());
+  window.addEventListener('blur', () => { S.keys.clear(); ptrs.clear(); releaseTouch(); });
   document.addEventListener('mousemove', e => {
     if (S.mode === 'play' && document.pointerLockElement === cv) turnLook(e.movementX, e.movementY, 0.0024);
   });
   let pinch = 0; const ptrs = new Map();
+  S.touchUI = matchMedia('(pointer: coarse)').matches;
+  // An iPhone or iPad takes a thumb held on the picture for a long press, selects the nearest words and cancels the
+  // touch. touch-action and user-select do not stop that; refusing the touch itself does. The parts that work by
+  // click, or scroll, are left alone, since refusing a touch also refuses its click.
+  const mine = e => e.target === cv || (S.mode === 'play' && !e.target.closest('.hud-btns, .paused, .card > div, .over'));
+  for (const ev of ['touchstart', 'touchmove']) $('stage').addEventListener(ev, e => { if (e.cancelable && mine(e)) e.preventDefault(); }, { passive: false });
+  // Safari sometimes never says that a finger was lifted, and a stick still waiting for that finger ignores every
+  // other one. When the last finger leaves, or a first one lands, nothing older can still be down.
+  for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (!e.touches.length) { ptrs.clear(); releaseTouch(); } }, true);
+  window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.isPrimary) { ptrs.clear(); releaseTouch(); } }, true);
   cv.addEventListener('pointerdown', e => {
-    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { cv.setPointerCapture(e.pointerId); } catch { /* a touch is captured anyway */ }
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (e.pointerType === 'touch' && !S.touchUI) { S.touchUI = true; if (S.mode === 'play') { $('touch').hidden = false; rebuildTouch(); } }
     if (S.mode === 'preview') { S.orbit.auto = false; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } return; }
     if (e.pointerType === 'touch') {
       const r = cv.getBoundingClientRect();
-      if (e.clientX - r.left < r.width * 0.42 && S.stick.id < 0) { S.stick.id = e.pointerId; S.stick.x0 = e.clientX; S.stick.y0 = e.clientY; S.stick.x = S.stick.y = 0; }
-      else if (S.lookPtr.id < 0) { S.lookPtr.id = e.pointerId; S.lookPtr.x = e.clientX; S.lookPtr.y = e.clientY; }
+      if (e.clientX - r.left < r.width * 0.42 && S.stick.id === null) { S.stick.id = e.pointerId; S.stick.x0 = e.clientX; S.stick.y0 = e.clientY; S.stick.x = S.stick.y = 0; }
+      else if (S.lookPtr.id === null) { S.lookPtr.id = e.pointerId; S.lookPtr.x = e.clientX; S.lookPtr.y = e.clientY; }
       return;
     }
     if (document.pointerLockElement === cv) { if (e.button === 0) S.pending.use = true; return; }
@@ -1193,13 +1220,13 @@ function initInput() {
   });
   const up = e => {
     ptrs.delete(e.pointerId); pinch = 0;
-    if (e.pointerId === S.stick.id) { S.stick.id = -1; S.stick.x = S.stick.y = 0; $('stickDot').style.transform = ''; }
-    if (e.pointerId === S.lookPtr.id) { S.lookPtr.id = -1; if (S.mode === 'play' && e.pointerType === 'mouse' && S.lookPtr.moved < 5 && e.type === 'pointerup' && document.pointerLockElement !== cv) S.pending.use = true; }
+    if (e.pointerId === S.stick.id) { S.stick.id = null; S.stick.x = S.stick.y = 0; $('stickDot').style.transform = ''; }
+    if (e.pointerId === S.lookPtr.id) { S.lookPtr.id = null; if (S.mode === 'play' && e.pointerType === 'mouse' && S.lookPtr.moved < 5 && e.type === 'pointerup' && document.pointerLockElement !== cv) S.pending.use = true; }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { if (S.mode === 'preview' && (e.ctrlKey || e.shiftKey)) { e.preventDefault(); const k = 1 + Math.sign(e.deltaY) * 0.08; if (castView()) S.castOrbit.dist = Math.max(1.3, Math.min(7, S.castOrbit.dist * k)); else S.orbit.dist = Math.max(14, Math.min(70, S.orbit.dist * k)); } }, { passive: false });
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  $('btnPlay').addEventListener('click', () => { startGame(); if (matchMedia('(pointer: coarse)').matches) { S.touchUI = true; $('touch').hidden = false; rebuildTouch(); } });
+  $('btnPlay').addEventListener('click', startGame);
   $('btnLeave').addEventListener('click', () => { if (S.net && S.net.role === 'guest') leaveRoom(); else endGame(); });
   $('btnBack').addEventListener('click', endGame);
   $('btnAgain').addEventListener('click', startGame);
