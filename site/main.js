@@ -27,7 +27,7 @@ const S = {
   look: { yaw: 0, pitch: 0 }, keys: new Set(), pending: {}, hold: { shield: false, run: false }, sneak: false,
   touchUI: false, stick: { id: -1, x0: 0, y0: 0, x: 0, y: 0 }, lookPtr: { id: -1, x: 0, y: 0, moved: 0 },
   net: null, voice: null, seatOf: {}, ear: { x: 0, y: 1.6, z: 0 }, needCard: false,
-  cast: [], clips: new Map(), castSel: null, castGroup: '', castPlay: '', chars: [], lineT: new Map(), castOrbit: { yaw: 0.45, pitch: 0.08, dist: 2.5 },
+  cast: [], clips: new Map(), castSel: null, castGroup: '', castPlay: '', chars: [], lineT: new Map(), castOrbit: { yaw: 0.45, pitch: 0.08, dist: 2.5 }, castClose: false,
   howls: 0, logLines: [], bannerUntil: 0, acc: 0, last: 0, countLine: '', batAim: 0, batT: 0, stepT: new Map(), botT: 0,
 };
 let world = null, castUI = null;
@@ -458,15 +458,16 @@ function drawSlots(msg) {
 function initOptions() {
   const o = S.opts;
   $('optPlayers').value = o.players; $('optStart').value = o.startAs; $('optSkill').value = o.skill; $('optConceal').checked = o.conceal; $('optSunrise').value = String(o.sunrise); if (o.hightower === true) o.hightower = 'you'; $('optHightower').value = ['npc', 'you'].includes(o.hightower) ? o.hightower : 'off'; $('optGround').value = o.ground === 'lava' ? 'lava' : 'mulch'; $('optDark').value = ['moonlit', 'dark', 'pitch'].includes(o.dark) ? o.dark : 'dark'; $('optSpeech').checked = o.speech !== false;
+  $('optFigures').value = o.figures === 'simple' ? 'simple' : 'real';
   const sync = () => {
-    o.players = +$('optPlayers').value; o.startAs = $('optStart').value; o.skill = $('optSkill').value; o.conceal = $('optConceal').checked; o.sunrise = +$('optSunrise').value; o.hightower = $('optHightower').value; o.ground = $('optGround').value; o.dark = $('optDark').value; o.speech = $('optSpeech').checked; if (!o.speech) speech.stop();
+    o.players = +$('optPlayers').value; o.startAs = $('optStart').value; o.skill = $('optSkill').value; o.conceal = $('optConceal').checked; o.sunrise = +$('optSunrise').value; o.hightower = $('optHightower').value; o.ground = $('optGround').value; o.dark = $('optDark').value; o.speech = $('optSpeech').checked; o.figures = $('optFigures').value; if (world) world.setRealistic(o.figures === 'real'); if (!o.speech) speech.stop();
     if (world && !(S.g && S.g.guest)) world.setGround(o.ground);
     $('optPlayersN').textContent = o.players;
     $('weaponNote').textContent = o.players > 10 ? 'Three stakes and two crosses are thrown onto the field.' : 'Two stakes and one cross are thrown onto the field.';
     store.set('vt.opts', JSON.stringify(o));
     if (S.field) recompile(true);
   };
-  for (const id of ['optPlayers', 'optStart', 'optSkill', 'optConceal', 'optSunrise', 'optHightower', 'optGround', 'optDark', 'optSpeech']) $(id).addEventListener('input', sync);
+  for (const id of ['optPlayers', 'optStart', 'optSkill', 'optConceal', 'optSunrise', 'optHightower', 'optGround', 'optDark', 'optFigures', 'optSpeech']) $(id).addEventListener('input', sync);
   $('optPlayersN').textContent = o.players;
   $('optField').addEventListener('change', e => {
     const v = e.target.value;
@@ -1309,7 +1310,9 @@ function frame(time) {
         // the cast page: stand close to the one being made, who turns on the spot
         const c = S.castOrbit, M = world.MODEL_AT;
         cam.position.set(M.x + Math.sin(c.yaw) * Math.cos(c.pitch) * c.dist, M.y + 0.9 + Math.sin(c.pitch) * c.dist, M.z + Math.cos(c.yaw) * Math.cos(c.pitch) * c.dist);
-        cam.lookAt(M.x, M.y + 0.72, M.z); world.tickModel(time);
+        cam.lookAt(M.x, M.y + 0.72, M.z); world.tickModel(time, S.castClose ? c.yaw + Math.sin(time * 0.0006) * 0.7 : null);
+        const p = S.castClose && world.modelPerson();                      // working on the face: come in close to it
+        if (p) { const y = M.y + p.av.headY - 0.02, d = 0.34 * c.dist / 2.5 + 0.24; cam.position.set(M.x + Math.sin(c.yaw) * Math.cos(c.pitch) * d, y + Math.sin(c.pitch) * d, M.z + Math.cos(c.yaw) * Math.cos(c.pitch) * d); cam.lookAt(M.x, y - 0.01, M.z); }
       } else {
         cam.position.set(Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist, Math.sin(o.pitch) * o.dist + 1, Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist);
         cam.lookAt(0, 1.2, 0);
@@ -1336,7 +1339,7 @@ function start(saved) {
   S.opts.players = Math.max(5, Math.min(14, S.opts.players | 0 || 8));
   try { const sl = JSON.parse(store.get('vt.slots') || '[]'); if (Array.isArray(sl)) S.slots = sl.filter(s => s && typeof s.name === 'string' && typeof s.code === 'string').slice(0, 12); } catch { /* none */ }
   world = createWorld($('view'));
-  world.setGround(S.opts.ground);
+  world.setGround(S.opts.ground); world.setRealistic(S.opts.figures !== 'simple');
   speech.init();
   initOptions(); initDesigner(); initInput(); initXR(); initRoom();
   castUI = initCast({ S, world, audio, speech, modelAt: () => ({ x: 0, y: 0, z: 21 }) });

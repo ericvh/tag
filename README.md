@@ -83,6 +83,23 @@ computer.
   with the deal: looks and lines, not recordings and not descriptions. A recording is heard
   only on a device that holds it.
 
+## Realistic people
+
+Players are drawn as realistic people in black clothes and canvas high tops. *How people look* on
+the Game tab switches to the simple figures, which are faster. The people are drawn over the simple
+figures: those still work out every pose, stand in until a person has loaded, and stay if nothing
+can be loaded. Bears, bunnies and the censored are always simple figures, as is everyone in the native game.
+*Face and finer points* on the Cast tab changes age, build, face, eyes and hair, and takes a code from the
+Avatar workshop. It is kept in `look.fine`, which only holds what was changed; `look.face` is a
+number that picks the made-up face for the rest. Everyone in a room should be on the same copy.
+
+`site/people/data` is made from the Avatar workshop's data by `tools/people/build.mjs`: outfits
+are cut into tops and trousers that can be mixed, and everything is thinned so that fourteen people
+come to about 370,000 triangles with the playground. `site/people/lib` is the workshop's library, unchanged. The meshes are
+base64 inside JSON because some places that can show the game serve no other binary files.
+The code is based on HumanForge (MIT) and the bodies, hair, clothes and skins are from MakeHuman (CC0); see
+`site/people/LICENSE.txt` and `ASSETS.txt`. The high tops were made for this and are CC0 too.
+
 ## Native, for Meta Quest
 
 `native/` is a Godot 4 project that makes the same game a native app for Meta Quest, with a
@@ -99,7 +116,7 @@ sends the field as a code and the picture of the game in a format that changes b
 
 ## In the git repository
 
-The seven files of the game are in `site/`; serve that folder (`npm run serve`, then
+The files of the game are in `site/`; serve that folder (`npm run serve`, then
 http://localhost:8080). `test/` holds the checks. `npm test` runs the rules tests under plain Node
 with nothing installed. The browser tests (`ui`, `mp`, `speech`, `beds`, `shot`, `shot2`) drive
 headless Chrome through Playwright and have the paths of the machine they were written on near
@@ -119,6 +136,8 @@ To do the same by hand: `npm run deploy`.
 - `sim.js`      the rules, physics and computer players; runs under Node as well
 - `fields.js`   pieces, presets, the random generator, field codes
 - `world.js`    the three.js scene
+- `people.js`   realistic people, drawn over the simple figures in `world.js`
+- `people/`     what they are made of: `lib/` (code) and `data/` (bodies, faces, hair, clothes)
 - `net.js`      rooms over the relay, snapshots
 - `cast.js`     the cast: looks, lines, codes, stored recordings; the data side runs under Node
 - `teams.js`    the casts that come with the game
