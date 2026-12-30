@@ -47,10 +47,10 @@ func play(name: String, at: Vector3, vol := 1.0, pitch := 1.0) -> void:
 	_from(_pool, name, at, linear_to_db(maxf(0.001, vol)), pitch)
 
 ## A line somebody recorded, from where they stand.
-func clip(w: AudioStream, at: Vector3) -> void:
+func clip(w: AudioStream, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 	for p in _pool:
 		if p.playing: continue
-		p.stream = w; p.global_position = at; p.volume_db = 0.0; p.pitch_scale = 1.0
+		p.stream = w; p.global_position = at; p.volume_db = db; p.pitch_scale = pitch
 		p.play()
 		return
 

@@ -324,6 +324,7 @@ func _word(box: Container, label: String, now: String, longest: int, hint: Strin
 func _looks(box: VBoxContainer, c: Dictionary) -> void:
 	var L: Dictionary = c.look
 	var put := func(k: String) -> Callable: return func(v) -> void: L[k] = v; _changed()
+	var over := func(k: String, finer: Array) -> Callable: return func(v) -> void: L[k] = v; CastKit.forget_fine(L, finer); _changed()
 	var again := func(k: String) -> Callable: return func(v) -> void: L[k] = v; _changed(); _draw_part.call_deferred()
 	var beast: bool = L.creature != "none"
 	_pick(box, "They are", CastKit.CREATURES, L.creature, func(v) -> void:
@@ -331,32 +332,51 @@ func _looks(box: VBoxContainer, c: Dictionary) -> void:
 		if v == "bunny" and L.fur == 0: L.fur = 6
 		_changed(); _draw_part.call_deferred())
 	if beast: menu.text(box, "Fur instead of skin, and no hair, beard, glasses, mask or trousers. A top still goes on, if you pick one.", Look.DIM, 19)
-	_pick(box, "Gender", [["f", "Woman"], ["m", "Man"]], L.sex, put.call("sex"))
+	_pick(box, "Gender", [["f", "Woman"], ["m", "Man"]], L.sex, over.call("sex", ["hair", "beard", "bust"]))
 	_slider(box, "Height", CastKit.HEIGHT[0], CastKit.HEIGHT[1], L.height, func(v: int) -> String: return "%s, %d cm" % [CastKit.feet(v), v], put.call("height"))
 	_slider(box, "Weight", CastKit.WEIGHT[0], CastKit.WEIGHT[1], L.weight, func(v: int) -> String: return "%s, %d kg" % [CastKit.pounds(v), v], put.call("weight"))
 	if beast: _swatches(box, "Fur", CastKit.FUR, L.fur, put.call("fur"))
 	else:
-		_swatches(box, "Skin", CastKit.SKIN, L.skin, put.call("skin"))
-		_pick(box, "Hair", CastKit.HAIR, L.hair, put.call("hair"))
-		_swatches(box, "Hair colour", CastKit.HAIRCOL, L.hairColor, put.call("hairColor"))
-		_pick(box, "Beard", [["none", "None"], ["full", "Full"], ["chin", "Thin chin"]], L.beard, put.call("beard"))
+		_swatches(box, "Skin", CastKit.SKIN, L.skin, over.call("skin", ["tone", "african", "asian", "european"]))
+		_pick(box, "Hair", CastKit.HAIR, L.hair, over.call("hair", ["hair", "length"]))
+		_swatches(box, "Hair colour", CastKit.HAIRCOL, L.hairColor, over.call("hairColor", ["hairColor"]))
+		_pick(box, "Beard", [["none", "None"], ["full", "Full"], ["chin", "Thin chin"]], L.beard, over.call("beard", ["beard"]))
 	_pick(box, "Top", CastKit.OUTFITS, L.outfit, again.call("outfit"))
 	if not beast: _pick(box, "Legs", CastKit.LEGS, L.legs, put.call("legs"))
-	var kinds := [["none", "Nothing"], ["emblem", "An emblem"], ["text", "Words"]]
-	if L.logo.img != "": kinds.append(["image", "Their picture"])
+	var kinds := [["none", "Nothing"], ["emblem", "An emblem"], ["text", "Words"], ["image", "A picture"]]
 	_pick(box, "On the shirt", kinds, L.logo.kind, func(v) -> void: L.logo.kind = v; _changed(); _draw_part.call_deferred())
 	if L.logo.kind == "emblem": _pick(box, "Emblem", CastKit.EMBLEMS, L.logo.emblem, func(v) -> void: L.logo.emblem = v; _changed())
 	if L.logo.kind == "text": _word(box, "Words", L.logo.text, 28, "a band, a slogan", func(t: String) -> void: L.logo.text = t.left(28); _changed())
+	if L.logo.kind == "image": _pictures(box, c)
 	if L.logo.kind != "none" and L.outfit in ["jacket", "trench", "layers", "none"]: menu.text(box, "Nothing to show it on with that top. Pick a shirt.", Look.DIM, 19)
 	for q in ([["Cape", "cape"], ["Streamers", "streamers"]] if beast else [["Glasses", "glasses"], ["Cape", "cape"], ["Mask", "mask"], ["Streamers", "streamers"]]):
 		_pick(box, q[0], [[true, "On"], [false, "Off"]], L[q[1]], put.call(q[1]))
 	_word(box, "Shield says", L.shield, 10, "no shield", func(t: String) -> void: L.shield = CastKit.clean_look({ shield = t }).shield; _changed())
+
+## Choosing a picture for the shirt: any in the game's folder, or one from the device's own file chooser.
+func _pictures(box: Container, c: Dictionary) -> void:
+	var use := func(path: String) -> void:
+		var url := CastFile.shirt_picture(path)
+		if url == "": menu.status("That picture could not be read. PNG, JPEG and WebP work.", true); return
+		c.look.logo.img = url; c.look.logo.kind = "image"
+		_changed(); _draw_part.call_deferred(); menu.status("That is on the shirt now.")
+	var r := _row(box, "Picture")
+	if c.look.logo.img == "": r.add_child(Look.label("none yet", 20, Look.DIM))
+	if Files.can_choose():
+		var b := _button("Choose a file", func() -> void: Files.choose("*.png,*.jpg,*.jpeg,*.webp;Pictures;image/png,image/jpeg,image/webp", use), 19)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b)
+	var found := Files.listed(["png", "jpg", "jpeg", "webp"])
+	for path in found.slice(0, 6):
+		var b := _button(path.get_file(), use.bind(path), 19)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.clip_text = true; box.add_child(b)
+	menu.text(box, "Pictures copied into %s show here." % Files.where() if found.is_empty() else "From %s." % Files.where(), Look.DIM, 18)
 
 # =============================== lines and recordings ===============================
 
 func _lines(box: VBoxContainer, c: Dictionary) -> void:
 	menu.text(box, "Who they are and how they talk", Look.DIM, 20)
 	_word(box, "Description", c.prompt, 1200, "for whoever writes their lines", func(t: String) -> void: c.prompt = t.left(1200); _changed(false))
+	menu.text(box, "Having Claude write the lines from this works only in the copy of the web game inside Claude. Lines written there come over in a cast code.", Look.DIM, 19)
 	menu.text(box, "Up to three ways of saying each. Record one and the game plays the recording instead of the computer's voice.", Look.DIM, 19)
 	for def in CastKit.lines():
 		menu.text(box, def.when, Look.WOOD, 20)
@@ -458,6 +478,24 @@ func _codes(box: VBoxContainer) -> void:
 	e.placeholder_text = "or put it here: VTC1~…"; e.custom_minimum_size.y = 48
 	box.add_child(e); Keys.attach(e, menu.root)
 	menu.button(box, "Load it", func() -> void: load_code(e.text))
+	menu.text(box, "A cast file carries the recordings as well. The web game saves and loads the same files.", Look.DIM, 21)
+	menu.button(box, "Save a cast file for %s" % CastStore.label(store.group), func() -> void:
+		if _dirty: store.save(); _dirty = false
+		var got := CastFile.save(store, store.group)
+		if got.has("error"): menu.status(got.error, true)
+		else:
+			menu.status("Saved %s: %d %s, %d recording%s. It is in %s." % [got.path.get_file(), got.people, "person" if got.people == 1 else "people", got.clips, "" if got.clips == 1 else "s", Files.where()], false, 20.0)
+			_draw_part.call_deferred())
+	if Files.can_choose(): menu.button(box, "Load a cast file from this device", func() -> void: Files.choose("*.json;Cast files;application/json", load_file))
+	var found := Files.listed(["json"])
+	for path in found.slice(0, 8): menu.button(box, "Load %s" % path.get_file(), load_file.bind(path))
+	if found.is_empty(): menu.text(box, "Cast files copied into %s show here." % Files.where(), Look.DIM, 19)
+
+func load_file(path: String) -> void:
+	var got := CastFile.load_file(store, path)
+	if got.has("error"): menu.status(got.error, true); return
+	_go_group(got.group); menu.status(got.said + ".", false, 14.0)
+
 
 func load_code(code: String) -> void:
 	var got := CastKit.decode_cast(code)

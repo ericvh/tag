@@ -3,9 +3,9 @@
 // Two rooms at once: a native host with a browser and another native player as guests, and a browser
 // host with a native guest. Voice is tested too if native/addons/webrtc is there (native/tools/get-webrtc.sh).
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process';
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import fs from 'node:fs';
 import { connect, JSONCodec } from 'nats.ws';
-const { chromium } = (() => { try { return createRequire(import.meta.url)('playwright'); } catch { return createRequire('/opt/npm-tools/')('playwright'); } })();
+import { launch, serve, offline, FAKE_MIC } from './browser.mjs';
 const GODOT = process.env.GODOT || 'godot', RELAY = 'ws://localhost:9222', hasVoice = fs.existsSync('native/addons/webrtc/webrtc.gdextension');
 const kids = []; const run = (cmd, args) => { const k = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] }); kids.push(k); return k; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -26,17 +26,15 @@ async function native(name, ...args) {
   return { x, name };
 }
 const mime = { '.html': 'text/html', '.js': 'text/javascript' };
-const srv = http.createServer((q, r) => { const f = path.join(path.resolve('site'), q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'text/plain' }); r.end(d); } }); }).listen(8126);
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const site = await serve();
+const browser = await launch(FAKE_MIC);
 async function web(name, cast) {
   const page = await (await browser.newContext({ viewport: { width: 900, height: 620 }, permissions: ['microphone'] })).newPage();
   page.setDefaultTimeout(8000);
   if (cast) await page.addInitScript(c => localStorage.setItem('vt-cast-v1', c), JSON.stringify(cast));
   page.on('pageerror', e => errs.push(`${name}: ${e.message}`)); page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|GL Driver|404/.test(m.text())) errs.push(`${name}: ${m.text().slice(0, 300)}`); });
-  await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: 'node_modules/three/build/three.module.js', contentType: 'text/javascript' }));
-  await page.route('https://cdn.jsdelivr.net/npm/nats.ws@1.30.3/esm/nats.js', r => r.fulfill({ path: 'node_modules/nats.ws/esm/nats.js', contentType: 'text/javascript' }));
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
-  await page.goto('http://localhost:8126/'); await page.waitForFunction(() => window.__vt && window.__vt.world);
+  await offline(page);
+  await page.goto(site.url); await page.waitForFunction(() => window.__vt && window.__vt.world);
   await page.evaluate(() => { window.__vt.S.skipRender = true; document.getElementById('mpAdv').open = true; });
   await page.fill('#mpUrl', RELAY); await page.fill('#mpName', name); await page.fill('#mpIce', '[]');
   return page;
@@ -154,5 +152,5 @@ async function webHosts() {
   await H.context().close(); N.x('main.get_tree().quit()').catch(() => {});
 }
 try { const r = await Promise.allSettled([nativeHosts(), webHosts()]); for (const x of r) if (x.status === 'rejected') { failed++; console.log('FAIL', x.reason.stack); } }
-finally { console.log(errs.length ? 'ERRORS:\n' + [...new Set(errs)].join('\n') : 'no script errors'); await browser.close(); srv.close(); for (const k of kids) k.kill(); }
+finally { console.log(errs.length ? 'ERRORS:\n' + [...new Set(errs)].join('\n') : 'no script errors'); await browser.close(); site.close(); for (const k of kids) k.kill(); }
 process.exit(failed || errs.length ? 1 : 0);

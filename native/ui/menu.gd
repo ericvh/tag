@@ -172,8 +172,8 @@ func show_page(id: String) -> void:
 		_leave()
 		current = id
 		_scroll.scroll_vertical = 0
-	# a hidden page is a dialogue, such as the time out: no tabs to wander off by
-	_tabs.visible = not _pages[id].hidden
+	# a hidden page is a dialogue, such as the time out: no tabs to wander off by, nor from anywhere else during a game
+	_tabs.visible = not _pages[id].hidden and main.mode != "play"
 	_mark_tabs()
 	if not is_open:
 		_set_open(true)
@@ -268,7 +268,7 @@ func _process(_dt: float) -> void:
 	var h: XRController3D = main.aims[_hand]
 	if h == null or not h.get_has_tracking_data():
 		_dot.visible = false; _let_go(); return
-	var stick: Vector2 = hands[1].get_vector2("primary")
+	var stick: Vector2 = hands[0 if main.lefty else 1].get_vector2("primary")
 	point(h.global_position, -h.global_basis.z, _trig[_hand], stick.y if absf(stick.y) > 0.4 else 0.0)
 
 ## Aim a ray at the panel. Kept apart from the controllers so that it can be tried without a headset.

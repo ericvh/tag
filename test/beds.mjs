@@ -1,13 +1,10 @@
 // render the two sound beds offline and measure them: loud enough to hear, never clipping, and in the right part of the spectrum
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const root = path.resolve('site'); const mime = { '.html': 'text/html', '.js': 'text/javascript' };
-const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'text/plain' }); r.end(d); } }); }).listen(8127);
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
+import { launch, serve, offline, ok, finish } from './browser.mjs';
+const site = await serve();
+const browser = await launch();
 const page = await (await browser.newContext()).newPage();
-await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: 'node_modules/three/build/three.module.js', contentType: 'text/javascript' }));
-await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
-await page.goto('http://localhost:8127/'); await page.waitForFunction(() => window.__vt && window.__vt.world);
+await offline(page);
+await page.goto(site.url); await page.waitForFunction(() => window.__vt && window.__vt.world);
 const res = await page.evaluate(async () => {
   const v = window.__vt, out = {};
   for (const k of ['dread', 'panic', 'breath']) {
@@ -21,9 +18,8 @@ const res = await page.evaluate(async () => {
   }
   return out;
 });
-const ok = (n, c, x = '') => console.log((c ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : ''));
 console.log(JSON.stringify(res));
 ok('dread: audible, not clipping, mostly below 300 Hz, outlasts a two-second line', res.dread.peak > 0.1 && res.dread.peak < 0.95 && res.dread.below300Hz > 0.6 && res.dread.lastsSecs > 2.2);
 ok('panic: audible, not clipping, breath and heartbeat', res.panic.peak > 0.1 && res.panic.peak < 0.95 && res.panic.lastsSecs > 2.2);
 ok('the ghost has the breaths without the heart', res.breath.peak > 0.03 && res.breath.rms < res.panic.rms && res.breath.below300Hz < res.panic.below300Hz);
-await browser.close(); srv.close();
+await finish(browser, site);

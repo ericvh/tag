@@ -61,6 +61,7 @@ static func _make(d: Dictionary, number: int) -> Figure:
 	f.bubble.font_size = 56; f.bubble.pixel_size = 0.0034; f.bubble.outline_size = 14
 	f.bubble.position.y = 2.05; f.bubble.visible = false; f.bubble.no_depth_test = false
 	f.add_child(f.bubble)
+	for l in f.labels: l.visibility_range_end = 14.0        # each number and word is a draw call of its own, and unreadable from there
 	return f
 
 func _build(t: Dictionary, owner_fig: Figure) -> Array:
@@ -112,6 +113,7 @@ func _node(t: Dictionary) -> Node3D:
 		else:
 			var m := StandardMaterial3D.new()
 			m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.95
+			Cine.dress(m, "body")
 			mi.material_override = m; body_mats.append(m)
 		n = mi
 	n.rotation_order = EULER_ORDER_XYZ
@@ -233,6 +235,33 @@ static func _pattern(kind: String) -> ImageTexture:
 ## Words over someone's head for a few seconds.
 func say(text: String, color: Color, secs: float, now: float) -> void:
 	bubble.text = text; bubble.modulate = color; bubble.visible = true; bubble_until = now + secs
+
+## The wearer's own body, as they see it looking down: no head, and no arms, because their hands are drawn where they
+## really are. It hangs a little behind the eyes, and turns after the head and not with it, as a body does.
+var _own_yaw := NAN
+const OWN_BACK := 0.2
+
+func own() -> void:
+	for k in ["head", "arm0", "arm1"]: joints[k].visible = false
+	bubble.visible = false
+
+## The shield on the left forearm, or null.
+func shield() -> Node3D:
+	for c in joints.elbow1.get_children():
+		if not (c is MeshInstance3D) and c != joints.hold1: return c
+	return null
+
+## After pose(), each frame. Not seen while lying down, climbing or hanging, when a body would be in the way of your eyes.
+func own_pose(a: Sim.Agent, dt: float, wanted: bool) -> void:
+	visible = wanted and pk < 1.2 and a.cling == null and a.climb == null and not a.hang and not a.onBars and a.bat == null
+	bubble.visible = false
+	if is_nan(_own_yaw): _own_yaw = a.yaw
+	var off := Sim.angDiff(a.yaw, _own_yaw)
+	if a.moving: _own_yaw += off * minf(1.0, dt * 6)
+	elif absf(off) > 0.8: _own_yaw += off - signf(off) * 0.8
+	rotation.y = _own_yaw
+	var back := OWN_BACK + 0.16 * clampf(pk, 0.0, 1.0)          # squatting, the chest comes forward over the knees
+	position -= Vector3(sin(a.yaw), 0, cos(a.yaw)) * back
 
 func _ease(node: Node3D, axis: int, target: float, k: float) -> void:
 	var r := node.rotation

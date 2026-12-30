@@ -102,6 +102,14 @@ base64 inside JSON because some places that can show the game serve no other bin
 The code is based on HumanForge (MIT) and the bodies, hair, clothes and skins are from MakeHuman (CC0); see
 `site/people/LICENSE.txt` and `ASSETS.txt`. The high tops were made for this and are CC0 too.
 
+## Graphics
+
+**Graphics** on the Game tab is **Cinematic** or **Plain**. Cinematic has a brighter moon and deeper
+shadows, an edge of light on people, mist and a sky with a direction to it, and grain in the wood. Plain
+is the game as it was drawn before, and is lighter work for a slow device. How far you can see is the
+same in both: the fog is as thick as it was. What each part does, with before and after pictures and the
+measurements, is in [docs/cinematic](docs/cinematic/README.md).
+
 ## Native, for Meta Quest
 
 `native/` is a Godot 4 project that makes the same game a native app for Meta Quest, with a
@@ -120,9 +128,11 @@ sends the field as a code and the picture of the game in a format that changes b
 
 The files of the game are in `site/`; serve that folder (`npm run serve`, then
 http://localhost:8080). `test/` holds the checks. `npm test` runs the rules tests under plain Node
-with nothing installed. The browser tests (`ui`, `mp`, `speech`, `beds`, `shot`, `shot2`) drive
-headless Chrome through Playwright and have the paths of the machine they were written on near
-the top of each file; `mp` also wants a `nats-server` started with `test/nats.conf`.
+with nothing installed. The browser tests drive headless Chrome: `npm ci`,
+`npx playwright install chromium`, then `npm run test:browser` (or `npm run test:browser -- ui touch` for
+some of them). `mp`, the room test, also wants `nats-server`, on the PATH or named by `NATS`; without it
+that one is left out. `sh test/native.sh /path/to/godot` runs the native game's checks. GitHub runs all of
+these on every pull request.
 
 ## Publishing
 
@@ -138,6 +148,7 @@ To do the same by hand: `npm run deploy`.
 - `sim.js`      the rules, physics and computer players; runs under Node as well
 - `fields.js`   pieces, presets, the random generator, field codes
 - `world.js`    the three.js scene
+- `cine.js`     the cinematic look, added to three.js's own shaders, and the way back to Plain
 - `people.js`   realistic people, drawn over the simple figures in `world.js`
 - `people/`     what they are made of: `lib/` (code) and `data/` (bodies, faces, hair, clothes)
 - `net.js`      rooms over the relay, snapshots

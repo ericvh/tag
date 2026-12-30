@@ -1,0 +1,76 @@
+# Runs on every pull request and every push to main: the web game's tests, the same in a browser, and the native
+# game against the web game. Building the apps is quest.yml.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web:
+    name: Web game
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Rules tests
+        run: npm test
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Get a relay for the room test
+        run: |
+          curl -fsSL --retry 3 -o /tmp/nats.tgz https://github.com/nats-io/nats-server/releases/download/v2.10.24/nats-server-v2.10.24-linux-amd64.tar.gz
+          echo "ee6500f364e3a741b496ae0296c04f2a9d53bbaabac457104ac74596b4a59d85  /tmp/nats.tgz" | sha256sum -c
+          mkdir -p /tmp/nats && tar xzf /tmp/nats.tgz -C /tmp/nats --strip-components=1
+      - name: Browser tests
+        run: npm run test:browser
+        env:
+          NATS: /tmp/nats/nats-server
+          STRICT: 1
+          OUT: /tmp/pictures
+      - name: Keep the pictures if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-pictures
+          path: /tmp/pictures
+          if-no-files-found: ignore
+
+  native:
+    name: Native game
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Get Godot
+        run: |
+          curl -fsSL --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  /tmp/godot.zip" | sha512sum -c
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo mv /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+      - name: It starts and plays, its menus, controls and editors work, and its rules, fields and casts match the web game
+        run: sh test/native.sh godot
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: The figures it builds match the web game
+        run: node test/figures-parity.mjs godot
+      - name: The data copied from the web game is up to date
+        # emblems.json is left out: it holds pictures, which another version of the browser may pack differently
+        run: |
+          node test/export-native.mjs
+          node test/export-figures.mjs
+          git diff --stat --exit-code -- native/data/fields.json native/data/cast.json native/data/figures.json || {
+            echo "Run 'node test/export-native.mjs' and 'node test/export-figures.mjs', and commit native/data."; exit 1; }

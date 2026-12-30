@@ -12,6 +12,7 @@ var cast: Array = []
 var group := ""                  # the one being edited
 var seeded: Array = []           # built-in casts already added once; after that they are the owner's to change
 var keep := true                 # false while the game is being tried out by a script
+var took: Array = []             # after take_in: the id each arrival ended up with, or null if there was no room
 var _clips := {}                 # file name -> AudioStreamWAV, or null when there is none
 
 func load_all() -> void:
@@ -88,17 +89,18 @@ func take_in(list: Array) -> String:
 	var fresh := 0
 	var updated := 0
 	var left := 0
+	took = []
 	for c in list:
 		var old = null
 		for o in cast:
 			if o.group == c.group and o.name.to_lower() == c.name.to_lower(): old = o
 		if old != null:
-			old.look = c.look; old.prompt = c.prompt; old.lines = c.lines; updated += 1; continue
+			old.look = c.look; old.prompt = c.prompt; old.lines = c.lines; updated += 1; took.append(old.id); continue
 		if people(c.group).any(func(o): return o.me): c.me = false
 		var n := cast.size()
 		cast = CastKit.clean_cast(cast + [c], true)
-		if cast.size() > n: fresh += 1
-		else: left += 1
+		if cast.size() > n: fresh += 1; took.append(cast[-1].id)
+		else: left += 1; took.append(null)
 	save()
 	var said := PackedStringArray()
 	if fresh: said.append("%d added" % fresh)

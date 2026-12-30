@@ -17,9 +17,15 @@ a headset.** The first job is to install one (see [INSTALL.md](INSTALL.md)) and 
 | `world/figure.gd` | Builds and poses the players. The simple shapes come from the web game as data. |
 | `world/figure_parts.gd` | Works out the body for any look: `makeAgent` from `../site/world.js`, number for number. Change one, change both. |
 | `make/field_kit.gd` | Making fields: writing share codes, placing pieces, the designer's checks, the random generator. A port of the rest of `../site/fields.js`. |
-| `cast/` | `cast_kit.gd`: looks, lines and cast codes, cleaned as in `../site/cast.js`. `cast_store.gd`: who is kept on the device, in `user://cast.json` and `user://clips/`. `recorder.gd`: the microphone. |
+| `cast/` | `cast_kit.gd`: looks, lines and cast codes, cleaned as in `../site/cast.js`. `cast_store.gd`: who is kept on the device, in `user://cast.json` and `user://clips/`. `recorder.gd`: the microphone. `cast_file.gd`: cast files in the web game's format (people and their recordings, as WAV), and fitting a picture to a shirt. |
 | `ui/fields_page.gd`, `ui/field_map.gd` | The field designer. |
 | `ui/cast_page.gd` | The cast editor. |
+| `ui/files.gd` | The folder files come in and out through (on a headset `Android/data/io.github.ericvh.vampiretag/files/Documents`, reached over USB), and the device's own file chooser where it has one. |
+| `ui/comfort_page.gd` | The Comfort page: turning, darker edges, which stick does what, sitting, eye height, where the words sit, your own body, the frame rate meter, recentre. |
+| `ui/meter.gd` | The frame rate meter (`--meter`, or the Comfort page): frames a second, the worst frame, the cost of the rules, draw calls. Prints a `perf:` line every 5 seconds. |
+| `xr/hand_menu.gd` | The powers for bare hands: four words beside the left palm, poked with the right forefinger. |
+| `audio/clips.gd`, `audio/clips/` | The calls and stock lines as recordings of a computer voice, used when the device has no text-to-speech. Made by `python3 tools/clips/make.py` (needs espeak-ng and ffmpeg); replace them with better ones by keeping the file names. |
+| `world/cine.gd` | The cinematic look and the way back to Plain (the Graphics setting). What each part does to the picture, with before and after: `../docs/cinematic/README.md`. |
 | `ui/keys.gd` | The on-screen keyboard: `Keys.attach(edit, menu.root)`. |
 | `world/scenery.gd`, `world/markers.gd`, `world/hand.gd`, `world/weapons.gd` | Moon, stars, trees; the rings and markers in the world; the hands you see as your own; what they hold. |
 | `ui/menu.gd`, `ui/pages.gd`, `ui/look.gd` | The laser menu (a page is a function; `add_page` documents it), the game's own pages, and the colours and fonts. |
@@ -58,6 +64,9 @@ Run these from the repository root. `GODOT` is the path to the Godot 4.8 binary.
   `tests/solo_check.gd -- --check` plays through card, HUD, sounds and the end screen;
   `tests/xr_check.gd -- --check --panel` plays with simulated controllers, then simulated bare hands
   (`--seed=N` for another game). `--check` neither reads nor saves your settings.
+- **All of the above in one go:** `sh test/native.sh $GODOT`, and for the web game `npm test` and
+  `npm run test:browser`. GitHub runs these on every pull request (`.github/workflows/checks.yml`),
+  and also checks that the files in `data/` are what the export scripts write.
 - **It starts and plays.** `$GODOT --headless --xr-mode off --path native -- --autoplay --secs=8`
   starts a game, walks about and quits, printing one `autoplay:` line. No script errors.
 - **It draws.** With software graphics (`xvfb-run $GODOT --rendering-driver opengl3 --path native
@@ -146,7 +155,7 @@ extensions the game uses already come with Linux arm64 libraries.
 
 **Headset.** The web game's layout; the menu's Controls table says the same (`ui/pages.gd`).
 In the menu, point and pull a trigger. In a game: the left stick moves, less than half way sneaks,
-click it to run. The right stick turns in steps; down lowers you, or opens a hatch you stand on; up
+click it to run. The right stick turns in steps (30 or 45 degrees, or smoothly: the Comfort page, which can also swap the sticks); down lowers you, or opens a hatch you stand on; up
 rises or jumps. Really crouching and lying down works too. A jumps. A trigger readies before the
 call, and then uses that hand: stab, tag, or hold up the cross. Touching counts as well. Grip picks
 up, drops, and takes hold of anything solid, so you climb by pulling. X snatches, Y mesmerizes, B
@@ -155,7 +164,9 @@ hand close to your face is the shield. The menu button takes a time out.
 
 **Bare hands.** Put the controllers down. A pinch is the trigger and a fist is the grip. In a game a
 left pinch walks, a right pinch acts, both together jump, and walking over a weapon picks it up. Left
-palm to your face with a pinch takes a time out. Bat, snatch, mesmerize and count need controllers.
+palm to your face with a pinch takes a time out. Turn the left palm to your face without pinching and
+four words stand beside it: Bat, Snatch, Mesmerize, Count. Poke one with the right forefinger. Bat then
+goes where the right hand points at the next right pinch.
 
 **Keyboard.** W A S D, mouse to look, Space jump, Shift run, X duck, Z sneak, E pick up or
 drop, F or click to use, V invoke, R ready, Q shield, C count, 1 bat, 2 snatch, 3 mesmerize,
@@ -178,13 +189,25 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
    the call, the footsteps and the lines are heard and balanced (speech uses the device's
    text-to-speech, if it has a voice), and what the frame rate does with 14 players.
 8. Put the controllers down and try bare hands. The pinch and fist thresholds are in `xr/bare_hands.gd`.
+   Then the palm menu: are the words in reach, and do they stay out of the way? (`NEAR`, `FAR` and the layout in `xr/hand_menu.gd`.)
+9. The Comfort page, each option. Look down: is your body where you expect, not in your face? (`OWN_BACK` in `world/figure.gd`.)
+   Sitting: press "I am sitting up straight now" and check you stand at full height in the game.
+10. Turn on "Show the frame rate" and play with 14. The top line of the wrist shows it. Write down the
+   numbers (#19). The app asks the headset for its lowest refresh rate of 72 or more (`_steady_rate` in `main.gd`).
+12. Graphics on the Game page: Cinematic against Plain. Which looks better through the lenses, is anything too dark
+   to play in, and what does each do to the frame rate? (Every number is at the top of `Cine._apply` and `Cine.use`.)
+11. Cast files: save one on the Cast page's Codes part, find it over USB, load it in the web game, and the other way.
+   Does Android's file chooser open from "Load a cast file from this device", and can it be used with the laser?
+   If the headset has no text-to-speech voice, are the bundled calls heard instead?
 
 ## What the native game does not have yet
 
-- In the cast editor: no picture of your own on a shirt (one that arrives in a cast code is shown), no
-  cast files, so recordings stay on the device they were made on, and nothing to have Claude write lines.
-- You see your own hands but no body below the neck.
-- Bare hands cannot go as a bat, snatch, mesmerize or call a count.
+- Nothing to have Claude write a character's lines: that works only in the copy of the web game that runs
+  inside Claude. Lines written there come over in a cast code or a cast file.
+- A recording in a cast file saved by an older copy of the web game (WebM or Ogg) cannot be played here.
+  The app says how many it left out. Saving the file again from the web game as it is now fixes it.
+- The bundled voice is espeak-ng: clear, plainly a machine. Better clips are a matter of replacing files.
+- A store build. Releases for sideloading are built from a tag: see INSTALL.md, "Releases".
 
 ## Sensible next steps
 

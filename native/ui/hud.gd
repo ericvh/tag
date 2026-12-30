@@ -62,6 +62,17 @@ func setup(main_, in_world: bool) -> void:
 		_fit()
 	hide_all()
 
+## As big, and as low, as the wearer asked for on the Comfort page.
+func _place() -> void:
+	var k: float = [0.8, 1.0, 1.3][clampi(main.words, 0, 2)]
+	if _front_mesh.scale.x == k and _at == main.words_at: return
+	_at = main.words_at
+	_front_mesh.scale = Vector3.ONE * k; _wrist_mesh.scale = Vector3.ONE * k
+	_front_mesh.position = Vector3(0, [-0.42, -0.3, -0.14][clampi(_at, 0, 2)], -1.05)
+	_front_mesh.rotation.x = [-0.38, -0.28, -0.13][clampi(_at, 0, 2)]
+
+var _at := -1
+
 func _viewport(size: Vector2i, c: Control) -> SubViewport:
 	var v := SubViewport.new()
 	v.size = size; v.transparent_bg = true; v.disable_3d = true
@@ -204,7 +215,7 @@ func update(dt: float) -> void:
 	var pr := prompt() if not dealing and g.phase != "over" else ""
 	_put(_prompt, pr)
 	while main.log_lines.size() and main.log_lines[0][1] < main.now: main.log_lines.pop_front()
-	_put(_log, "\n".join(main.log_lines.map(func(l): return l[0])))
+	_put(_log, "\n".join(([main.meter.line] if (main.show_meter and main.meter.line != "") else []) + main.log_lines.map(func(l): return l[0])))
 	_wrist.size = Vector2(WRIST.x, 0)          # no taller than its words
 	show_front = ban != "" or stunned or pr != "" or show_b
 	if _layer != null:
@@ -216,7 +227,8 @@ func update(dt: float) -> void:
 		_front_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _front_mesh.visible else SubViewport.UPDATE_DISABLED
 		_wrist_mesh.visible = on and not dealing
 		_wrist_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _wrist_mesh.visible else SubViewport.UPDATE_DISABLED
-		var want: float = 0.9 if (main.vignette and me.moving and not me.stun > 0) else 0.0
+		_place()
+		var want: float = [0.0, 0.6, 0.97][clampi(main.vignette, 0, 2)] if (me.moving and not me.stun > 0) else 0.0
 		_edge_a = move_toward(_edge_a, want, dt * 5.0)
 		_edge.visible = _edge_a > 0.01
 		_edge.material_override.set_shader_parameter("amount", _edge_a)
@@ -262,12 +274,13 @@ func prompt() -> String:
 	var F: Dictionary = g.F
 	var hc := Sim.cellAt(F, me.x, me.z)
 	var hatch: bool = hc >= 0 and F.hatch[hc] and Sim.hyp(me.x - Sim.cellX(F, hc), me.z - Sim.cellZ(F, hc)) < 0.6
-	var down := "right stick down" if xr else "X"
-	var up := "Right stick up" if xr else "Space"
+	var stick := "left stick" if main.lefty else "right stick"
+	var down := stick + " down" if xr else "X"
+	var up := stick.capitalize().replace("Stick", "stick") + " up" if xr else "Space"
 	if me.duck > 0:
-		if me.post == 0: return "Too low to walk in. %s to get down." % ("Crouch, or push the right stick down" if xr else "Press X")
-		return "Lower still: %s." % ("get on your belly, or push the right stick down again" if xr else "press X again")
-	if hatch and me.layer < 0: return "A hatch. %s to climb down into the catacombs." % ("Push the right stick down" if xr else "Press X")
+		if me.post == 0: return "Too low to walk in. %s to get down." % ("Crouch, or push the %s down" % stick if xr else "Press X")
+		return "Lower still: %s." % ("get on your belly, or push the %s down again" % stick if xr else "press X again")
+	if hatch and me.layer < 0: return "A hatch. %s to climb down into the catacombs." % ("Push the %s down" % stick if xr else "Press X")
 	if hatch: return "The ladder. %s goes up%s." % [up, (", " + down + " goes down") if me.layer > 0 else ""]
 	if me.cling != null: return "Hanging on. Stick sideways to edge along, forward or A to climb up, back to drop." if xr else "Hanging on. A D edge along, W or Space climbs up and over, S or X lets go."
 	if me.onBars: return "" if xr else "Hanging from the monkey bars. Keep moving, or X to let go."

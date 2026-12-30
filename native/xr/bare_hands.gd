@@ -4,7 +4,8 @@ extends Node
 ## out where a controller would sit in each fist and writes that, and a pinch as the trigger and a closed fist as
 ## the grip, into the same trackers the rest of the game reads. So the menu, touching and climbing work as they are.
 ## What the buttons did is done as in the web game: pinch left to walk where you look, pinch right to act, both to
-## jump, and weapons are picked up by walking over them. Turn the left palm to your face and pinch for a time out.
+## jump, and weapons are picked up by walking over them. Turn the left palm to your face for a
+## vampire's powers and a count (hand_menu.gd), and pinch it for a time out.
 
 const PINCH_ON := 0.018
 const PINCH_OFF := 0.034
@@ -12,6 +13,7 @@ const PINCH_OFF := 0.034
 var main
 var on := false                  # nobody is holding a controller, and at least one hand is seen
 var palm_menu := false           # the left palm is turned to the face
+var finger := Vector3.ZERO       # the tip of the right first finger, in the room
 var _pinch := [false, false]
 var _fist := [false, false]
 var _mine: Array = [null, null]  # trackers made here, where the headset offers none
@@ -65,6 +67,7 @@ func _hand(i: int) -> void:
 	# the laser comes from the shoulder through the pinch, which is steadier than following a finger
 	var thumb: Vector3 = at.call(XRHandTracker.HAND_JOINT_THUMB_TIP)
 	var index: Vector3 = at.call(XRHandTracker.HAND_JOINT_INDEX_FINGER_TIP)
+	if i == 1: finger = index
 	var head: Transform3D = main.cam.transform
 	var flat := Vector3(head.basis.x.x, 0, head.basis.x.z).normalized()
 	var shoulder := head.origin + flat * (0.17 if i == 1 else -0.17) + Vector3(0, -0.22, 0)

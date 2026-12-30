@@ -45,3 +45,45 @@ on the right. If something goes wrong, the same `adb logcat` lines as above say 
 `sh native/tools/get-addons.sh` (and any other `get-*.sh` in `native/`), then open `native/` in
 Godot 4.8, Project > Install Android Build Template, and export the "Meta Quest" or "Steam Frame" preset. The
 workflow in `.github/workflows/quest.yml` is the same thing written down step by step.
+
+# Releases
+
+A release is an APK other people can install and later update, so every release has to be signed with
+the same key. The key is yours: it is never put in the repository, and if it is lost, people have to
+uninstall the game before a newer one will install.
+
+**Once: make the key and give it to GitHub Actions.**
+
+```
+keytool -genkeypair -keyalg RSA -keysize 4096 -validity 10000 -alias vampiretag \
+  -keystore vampiretag-release.keystore
+base64 -w0 vampiretag-release.keystore > key.txt        # on a Mac: base64 -i vampiretag-release.keystore -o key.txt
+```
+
+Use one password for the keystore and the key. Then on GitHub, in the repository's Settings > Secrets
+and variables > Actions, make three secrets:
+
+| Secret | What goes in it |
+| --- | --- |
+| `RELEASE_KEYSTORE_BASE64` | the contents of `key.txt` |
+| `RELEASE_KEY_ALIAS` | `vampiretag` |
+| `RELEASE_KEYSTORE_PASSWORD` | the password |
+
+Keep the keystore file and the password somewhere safe of your own, and delete `key.txt`.
+
+**Each release: push a tag.** A tag such as `v1.2.0` on the commit to release starts the "Headset
+apps" workflow as a release build. Publishing a release on GitHub's Releases page with a new tag does
+the same. The build:
+
+- carries version 1.2.0, and the number headsets compare (`versionCode`) 10200, so it installs over
+  1.1.x. The second and third numbers of a version have to stay under 100;
+- is signed with the release key, and stops with an explanation if the three secrets are not there;
+- puts `VampireTag-1.2.0-quest.apk`, `VampireTag-1.2.0-steam-frame.apk` and their SHA-256 sums on
+  the GitHub release for the tag, making that release if there is not one yet.
+
+Builds from pull requests and from `main` are still signed with the test key, so a release will not
+install over one of those: uninstall the test build first.
+
+**Not done here: the Meta Horizon Store.** That is a decision of its own. A store build needs, at
+least, Meta's developer account and app entry, their signing and upload tool, a steady 72 frames a
+second on every headset listed, and their content and privacy review. None of that has been started.

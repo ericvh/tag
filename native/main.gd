@@ -7,6 +7,7 @@ extends Node3D
 ## Features that live in files of their own. Each is made with .new(), added to the tree if it is a Node that
 ## has no parent yet, and given setup(main). A file that is not there is passed over.
 const PARTS: Array[String] = [
+	"res://ui/comfort_page.gd",
 	"res://net/rooms.gd",
 	"res://ui/fields_page.gd",
 	"res://ui/cast_page.gd",
@@ -14,7 +15,7 @@ const PARTS: Array[String] = [
 
 const STEP_DT := 1.0 / 60
 const PLAYER_SPEED := 3.5
-const SNAP := PI / 6
+const SMOOTH := 1.9              # smooth turning, radians a second with the stick right over
 const FOG_END := { moonlit = 30.0, dark = 21.0, pitch = 14.0 }
 const SAID := { "Stake up!": "stakeUp", "Cross up!": "crossUp", "Touch this.": "touch" }
 
@@ -40,9 +41,23 @@ var skill := "normal"        # easy, normal, hard
 var conceal := true          # hidden identities
 var sunrise := 120
 var ground := "mulch"        # mulch, lava
+var graphics := "cinematic"  # cinematic, plain (world/cine.gd)
+var scenery: Scenery
 var spoken := true
-var vignette := false        # darken the edges of sight while the stick moves you
-const KEEP: Array[String] = ["field_i", "players", "team_on", "start_as", "hightower", "dark", "skill", "conceal", "sunrise", "ground", "spoken", "vignette"]
+
+# ---- comfort: ui/comfort_page.gd is where these are set ----
+var turning := "30"          # degrees a push of the stick turns you: "30" or "45", or "smooth"
+var vignette := 0            # darken the edges of sight while the stick moves you: 0 not at all, 1 a little, 2 a lot
+var lefty := false           # the two sticks change places
+var seated := false          # sitting down: eyes are raised to standing height
+var sit_h := 1.2             # head height when sitting up, set from the Comfort page
+var lift_cm := 0             # and a little more or less than that, for anyone
+var words := 1               # how big the words in front of you are: 0 small, 1 normal, 2 large
+var words_at := 1            # and where: 0 low, 1 lower than the middle, 2 near the middle
+var body := true             # see your own body when you look down
+var show_meter := false:     # frame time and the like, on the wrist and in the log
+	set(v): show_meter = v; meter.on = v; meter.line = ""
+const KEEP: Array[String] = ["field_i", "players", "team_on", "start_as", "hightower", "dark", "skill", "conceal", "sunrise", "ground", "graphics", "spoken", "turning", "vignette", "lefty", "seated", "sit_h", "lift_cm", "words", "words_at", "body", "show_meter"]
 
 # ---- a game in progress ----
 var paused := false
@@ -83,6 +98,8 @@ var gloves: Array[Hand] = []
 var sounds: Sounds
 var voice: Speech
 var bare: BareHands
+var hand_menu: HandMenu
+var meter := Meter.new()
 var yaw := 0.0
 var pitch := 0.0
 var sneak := false
@@ -120,6 +137,9 @@ func _ready() -> void:
 	bare = BareHands.new()
 	bare.setup(self)
 	add_child(bare)
+	hand_menu = HandMenu.new()
+	hand_menu.setup(self)
+	add_child(hand_menu)
 	sounds = Sounds.new()
 	add_child(sounds)
 	voice = Speech.new()
@@ -144,6 +164,7 @@ func _ready() -> void:
 	_show_field()
 	menu.open("game")
 	# for checking without a person: `-- --autoplay [seconds] [--shot=file.png]` starts a game, wanders about, and quits
+	if args.has("--meter"): show_meter = true
 	if args.has("--autoplay"):
 		for a in args:
 			if a.begins_with("--field="): field_i = int(a.get_slice("=", 1))
@@ -174,7 +195,9 @@ func _build_rig() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	add_child(Scenery.new())
+	scenery = Scenery.new()
+	add_child(scenery)
+	Cine.use(graphics != "plain", env, scenery)
 	field_view = FieldView.new()
 	add_child(field_view)
 
@@ -202,14 +225,21 @@ func _build_rig() -> void:
 	var iface := XRServer.find_interface("OpenXR")
 	if iface != null and iface.is_initialized():
 		xr = true
-		iface.pose_recentered.connect(func() -> void: menu.recenter())
+		iface.pose_recentered.connect(_recentred)
 		get_viewport().use_xr = true
+		_steady_rate(iface)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	else:
 		for h in hands: h.visible = false
 
 	markers = Markers.new()
 	add_child(markers)
+
+## Ask for the calmest refresh rate the headset offers from 72 up. A rate that is held is easier on the eyes than a higher one that is missed.
+func _steady_rate(iface: XRInterface) -> void:
+	if not iface.has_method("get_available_display_refresh_rates"): return
+	var rates: Array = iface.get_available_display_refresh_rates().filter(func(q): return q >= 71.5)
+	if rates.size(): iface.display_refresh_rate = rates.min()
 
 ## For looking the cast over: everyone in a row beside the field, lit, with the camera in front of them.
 func _lineup() -> void:
@@ -341,7 +371,20 @@ func say_text(text: String, key: String, a: Sim.Agent, rng: float, bubble := tru
 
 func speak(text: String, style: String, vol: float, a: Sim.Agent = null, prio := 1, near_ear := false, bare := false) -> bool:
 	voice.on = spoken
+	if spoken and not voice.ready_to_speak(): return _say_clip(text, style, vol, a, near_ear, bare)
 	return voice.say(text, style, a.id if a != null else 0, vol, null if (a == null or a == me or near_ear) else Vector3(a.x, a.y + 1.5, a.z), prio, bare)
+
+## With no voice on the device: the clip that came with the game, if these are words it has. False if not.
+func _say_clip(text: String, style: String, vol: float, a: Sim.Agent, near_ear: bool, bare: bool) -> bool:
+	var w := Clips.find(text, style)
+	if w == null: return false
+	var ear := cam.global_position
+	var at := ear if (a == null or a == me or near_ear) else Vector3(a.x, a.y + 1.5, a.z)
+	# a voice of their own, as far as one recording goes: each speaker a little higher or lower
+	sounds.clip(w, at, linear_to_db(clampf(vol, 0.15, 1.0)) + 3.0, 0.93 + ((a.id * 37) % 7) * 0.025 if a != null else 1.0)
+	var bed: String = Speech.STYLES.get(style, Speech.STYLES.plain).bed
+	if bed != "" and not bare: sounds.bed(bed, at, w.get_length(), vol * (0.8 if style == "price" else 1.0))
+	return true
 
 ## Something in character, unprompted by the rules. Only people from the cast do this, and not all the time.
 func quip(key: String, a: Sim.Agent, rng: float, chance: float) -> void:
@@ -400,7 +443,7 @@ func enter_game(game: Dictionary, my_id: int) -> void:
 		var f := Figure.from_look(ch.look if ch != null else null, a.num)
 		add_child(f)
 		figures.append(f)
-	figures[my_id].visible = false           # you do not see your own body
+	figures[my_id].own()
 	_dress_hands()
 	for w in weapon_nodes: w.queue_free()
 	weapon_nodes.clear()
@@ -414,6 +457,7 @@ func enter_game(game: Dictionary, my_id: int) -> void:
 	paused = false; howls = 0; over_info = {}
 	mode = "play"; acc = 0.0; slow = 0.0; pending.clear(); line_t.clear(); log_lines.clear(); duck_steps = 0; sneak = false
 	grip = [false, false]; count_line = ""; wood_at = null; _vel = Vector3.ZERO; banner_until = 0.0
+	hand_menu.bat_ready = false
 	sounds.new_game()
 	face_player()
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not xr and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -453,6 +497,7 @@ func end_game() -> void:
 	for w in weapon_nodes: w.queue_free()
 	weapon_nodes.clear()
 	g = {}; me = null
+	hand_menu.visible = false
 	voice.stop(); markers.clear(); hud.hide_all(); wood_at = null
 	if card != null: card.queue_free(); card = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -471,7 +516,31 @@ func _dress_hands() -> void:
 	var fur: Array = cast.get("fur", [])
 	if look.get("creature", "none") != "none" and fur.size(): col = Color.hex((int(fur[int(look.get("fur", 0)) % fur.size()]) << 8) | 0xFF)
 	if look.get("outfit", "") == "layers": col = Color("17171b")
-	for h in gloves: h.dress(col, col if look.get("outfit", "") in ["none", "tank", "tee"] else Color("131318"))
+	_skin = [col, col if look.get("outfit", "") in ["none", "tank", "tee"] else Color("131318")]
+	_hands_as = ""
+	for s in _on_arm: if is_instance_valid(s): s.queue_free()
+	_on_arm.clear()
+	# someone who carries a shield has it on their own left arm too
+	var sh := figures[me.id].shield()
+	if sh != null and xr:
+		sh.reparent(gloves[0], false)
+		sh.basis = Basis(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0)).scaled(Vector3.ONE * figures[me.id].tall)      # facing out from the back of the arm
+		sh.position = Vector3(-0.1, 0.17, 0.08)
+		_on_arm.append(sh)
+
+var _skin := [Color.WHITE, Color.WHITE]
+var _hands_as := ""
+var _on_arm: Array[Node3D] = []
+
+## A vampire's hands are pale and cold, so that reaching for a shoulder looks like it. Only you ever see your hands.
+func _hands_match() -> void:
+	var to: String = "ghost" if me.ghost else me.role
+	if to == _hands_as or g.phase == "deal": return
+	_hands_as = to
+	var skin: Color = _skin[0]
+	if to == "vampire": skin = skin.lerp(Color("8fa0a8"), 0.55)
+	elif to == "ghost": skin = Color("cfe0ff")
+	for h in gloves: h.dress(skin, skin if _skin[1] == _skin[0] else _skin[1])
 
 func _buzz(hand: int, strength := 0.5, secs := 0.08) -> void:
 	if not xr: return
@@ -539,20 +608,27 @@ func _input_flat() -> Dictionary:
 func _input_xr(dt: float) -> Dictionary:
 	var inp := {}
 	var head := cam.position
-	stand_h = maxf(stand_h - dt * 0.004, head.y)                   # the tallest they have stood lately
+	if seated: stand_h = sit_h
+	else: stand_h = maxf(stand_h - dt * 0.004, head.y)             # the tallest they have stood lately
 	var fwd := -cam.global_basis.z
 	yaw = atan2(fwd.x, fwd.z)
 	inp.yaw = yaw
-	var l := hands[0].get_vector2("primary")
-	var r := hands[1].get_vector2("primary")
+	var mover := hands[1 if lefty else 0]
+	var turner := hands[0 if lefty else 1]
+	var l := mover.get_vector2("primary")
+	var r := turner.get_vector2("primary")
 	if l.length() < 0.15: l = Vector2.ZERO
 	inp.wx = (sin(yaw) * l.y - cos(yaw) * l.x) * PLAYER_SPEED
 	inp.wz = (cos(yaw) * l.y + sin(yaw) * l.x) * PLAYER_SPEED
-	inp.run = hands[0].is_button_pressed("primary_click")
-	if _pressed("turn+", r.x > 0.6): _snap(-SNAP)
-	if _pressed("turn-", r.x < -0.6): _snap(SNAP)
+	inp.run = mover.is_button_pressed("primary_click")
+	if turning == "smooth":
+		if absf(r.x) > 0.2 and absf(r.x) > absf(r.y): _snap(-signf(r.x) * (absf(r.x) - 0.2) / 0.8 * SMOOTH * dt)
+	else:
+		var step := deg_to_rad(float(turning))
+		if _pressed("turn+", r.x > 0.6): _snap(-step)
+		if _pressed("turn-", r.x < -0.6): _snap(step)
 	# posture comes from how high the head is; the stick can take you lower still
-	var frac := head.y / maxf(1.0, stand_h)
+	var frac := head.y / maxf(0.6, stand_h)
 	var before := _phys
 	_phys = 0 if frac > 0.72 else (1 if frac > 0.42 else 2)
 	if _pressed("duck", r.y < -0.7):
@@ -562,17 +638,19 @@ func _input_xr(dt: float) -> Dictionary:
 		else: pending.jump = true
 	inp.post = maxi(duck_steps, _phys)
 	if bare.on: _input_bare(inp, before)
+	else: hand_menu.visible = false; hand_menu.bat_ready = false
 	# steps taken in the room
 	var d := origin.global_basis * (head - last_head)
 	last_head = head
-	if d.length() > 0.5: d = Vector3.ZERO
+	if d.length() > 0.5 or _still > 0: d = Vector3.ZERO            # that was the tracking being set again, not a step
+	_still = maxi(0, _still - 1)
 	inp.rdx = d.x; inp.rdz = d.z
 	if _pressed("jump", hands[1].is_button_pressed("ax_button")): pending.jump = true
 	if _pressed("menu", hands[0].is_button_pressed("menu_button") or hands[1].is_button_pressed("start_button")): time_out()
 	if _pressed("bat", hands[1].is_button_pressed("by_button")): pending.bat = bat_aim()
 	if _pressed("snatch", hands[0].is_button_pressed("ax_button") or hands[1].is_button_pressed("x_button")): pending.snatch = true
 	if _pressed("mes", hands[0].is_button_pressed("by_button") or hands[1].is_button_pressed("y_button")): pending.mes = true
-	if _pressed("count", hands[1].is_button_pressed("primary_click")): pending.count = true
+	if _pressed("count", turner.is_button_pressed("primary_click")): pending.count = true
 	inp.shield = false
 	var tips := []
 	var palms := []
@@ -594,6 +672,8 @@ func _input_xr(dt: float) -> Dictionary:
 		if _pressed("trig%d" % i, pulled) and not (bare.on and i == 0):
 			if g.phase == "deal" and card != null: card.put_away()
 			elif g.phase == "place": pending.ready = true
+			elif bare.on and hand_menu.bat_ready:
+				hand_menu.bat_ready = false; pending.bat = bat_aim()
 			else:
 				pending.use = true
 				var w := Sim.functional(me)
@@ -627,14 +707,15 @@ func _input_xr(dt: float) -> Dictionary:
 
 var _was_hang := false
 
-## With no controllers (xr/bare_hands.gd): pinch left to walk where you look, both to jump; weapons are picked up by
-## walking over them; and getting down or up for real on a hatch goes through it.
+## With no controllers (xr/bare_hands.gd): pinch left to walk where you look, both to jump, the left palm turned to
+## the face for a vampire's powers and a count (xr/hand_menu.gd); weapons are picked up by walking over them; and getting down or up for real on a hatch goes through it.
 func _input_bare(inp: Dictionary, before: int) -> void:
 	var l := hands[0].get_float("trigger") > 0.6
 	var r := hands[1].get_float("trigger") > 0.6
 	if _pressed("palm", l and bare.palm_menu): time_out(); return
 	if l and not bare.palm_menu:
 		inp.wx = sin(yaw) * PLAYER_SPEED; inp.wz = cos(yaw) * PLAYER_SPEED
+	hand_menu.step(bare.palm_menu and not menu.is_open, hands[0].global_position, origin.global_transform * bare.finger, cam.global_position)
 	if _pressed("both", l and r): pending.jump = true
 	if _phys > before: pending.lower = true
 	elif _phys < before and me.layer >= 0: pending.jump = true
@@ -651,6 +732,37 @@ func bat_aim() -> float:
 	if not xr: return yaw
 	var d := -aims[1].global_basis.z
 	return atan2(d.x, d.z)
+
+## How far above their place in the room the wearer's eyes are put: someone sitting down sees from standing height.
+func eye_lift() -> float:
+	return (Sim.POST_EYE[0] - sit_h if seated else 0.0) + lift_cm / 100.0
+
+## From the Comfort page: this is me, sitting (or standing) up straight.
+func set_height() -> float:
+	var h := clampf(cam.position.y, 0.6, 2.2)
+	if seated: sit_h = h
+	stand_h = h
+	duck_steps = 0
+	save_settings()
+	return h
+
+## Bring the room to where the wearer is now.
+func recentre() -> void:
+	XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
+	_recentred()
+
+var _still := 0              # frames for which a move of the head is not a step
+
+## The tracking has a new middle. In a game you stay where you are, facing the way you faced.
+func _recentred() -> void:
+	_still = 4
+	var faced := yaw
+	for i in 2: await get_tree().process_frame
+	if mode == "play" and xr:
+		var f := -cam.global_basis.z
+		_snap(Sim.angDiff(faced, atan2(f.x, f.z)))
+	else: _faced = false
+	menu.recenter()
 
 func _snap(turn: float) -> void:
 	# turn the room about the head, so the wearer stays where they are
@@ -681,9 +793,11 @@ func _process(dt: float) -> void:
 	elif rooms.guesting(): rooms.guest_frame(dt, inp)
 	elif g.phase != "over":
 		acc = minf(acc + dt, 0.1)
+		meter.begin()
+		var steps := 0
 		var first := true
 		while acc >= STEP_DT:
-			acc -= STEP_DT
+			acc -= STEP_DT; steps += 1
 			var step := inp.duplicate()
 			var fresh := first
 			if first:
@@ -691,6 +805,7 @@ func _process(dt: float) -> void:
 			else:
 				step.erase("rdx"); step.erase("rdz"); step.erase("pull"); step.erase("fling")
 			Sim.stepGame(g, STEP_DT, rooms.inputs(step, fresh))
+		meter.ended(steps)
 		slow += dt
 		if slow > 2.0:
 			slow = 0.0; Sim.botCounts(g)
@@ -699,8 +814,21 @@ func _process(dt: float) -> void:
 	if mode != "play": return
 	if not paused and g.phase != "over": sounds.footsteps(g, me)
 	# everyone where the rules put them
+	var seen := 0
+	var reach := env.fog_depth_end + 1.0
+	var feet := PackedVector3Array()
+	scenery.drift(dt)
 	for a: Sim.Agent in g.agents:
+		if a != me:
+			# someone right out in the black is not drawn, nor moved: that is most of a headset's work saved on a big field
+			var near := cam.global_position.distance_to(Vector3(a.x, a.y + 1.0, a.z)) < reach
+			figures[a.id].visible = near
+			if not near: continue
+		seen += 1
+		if a.grounded and not a.ghost and a.bat == null: feet.append(Vector3(a.x, a.y, a.z))
 		figures[a.id].pose(a, dt, g.t, not g.opts.conceal, a == me)
+		if a == me: figures[a.id].own_pose(a, dt, body)
+	scenery.patches(feet)
 	for i in g.weapons.size():
 		var w: Sim.Weapon = g.weapons[i]
 		var n := weapon_nodes[i]
@@ -717,13 +845,15 @@ func _process(dt: float) -> void:
 	# the wearer's eyes
 	if xr:
 		# ducked with the stick rather than your knees: the whole room sinks so your eyes are where they should be
-		var sink := minf(0.0, Sim.POST_EYE[me.post] - cam.position.y) if duck_steps > _phys else 0.0
+		var up := eye_lift()
+		var sink := minf(0.0, Sim.POST_EYE[me.post] - cam.position.y - up) if duck_steps > _phys else 0.0
 		_sink += (sink - _sink) * minf(1.0, dt * 10)
-		origin.global_position = Vector3(me.x, me.y + _sink, me.z) - origin.global_basis * Vector3(cam.position.x, 0, cam.position.z)
+		origin.global_position = Vector3(me.x, me.y + up + _sink, me.z) - origin.global_basis * Vector3(cam.position.x, 0, cam.position.z)
 	else:
 		cam.global_position = Vector3(me.x, me.y + Sim.POST_EYE[me.post] + (-0.95 if me.cling != null else 0.0) + (0.35 if me.ghost else 0.0), me.z)
 		if me.cling != null: cam.global_position.y = me.cling.lip + 0.1
 		cam.rotation = Vector3(pitch, yaw + PI, 0)
+	if show_meter: meter.frame(dt, g.agents.size(), seen)
 	hud.update(dt)
 
 var _sink := 0.0
@@ -733,6 +863,7 @@ func _look_after(dt: float) -> void:
 	if card != null:
 		if g.phase != "deal": card.put_away()
 		if not paused and not card.step(dt): card.queue_free(); card = null
+	_hands_match()
 	for i in 2:
 		if not xr: break
 		var holding := false

@@ -273,7 +273,7 @@ static func _mat(tex := "", cut := false) -> StandardMaterial3D:
 	if tex != "": m.albedo_texture = _tex(tex)
 	if cut:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.4; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
+	return Cine.dress(m, "wood" if tex == "grain" else ("ground" if tex in ["mulch", "lava"] else "field"))
 
 ## A box one across with the whole picture on every face, as three.js has it.
 static func _unit_box() -> ArrayMesh:

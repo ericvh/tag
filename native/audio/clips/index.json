@@ -1,0 +1,160 @@
+{
+ "1!": {
+  "file": "v1",
+  "human": "h1",
+  "style": "vamp"
+ },
+ "10!": {
+  "file": "v10",
+  "human": "h10",
+  "style": "vamp"
+ },
+ "11!": {
+  "file": "v11",
+  "human": "h11",
+  "style": "vamp"
+ },
+ "12!": {
+  "file": "v12",
+  "human": "h12",
+  "style": "vamp"
+ },
+ "13!": {
+  "file": "v13",
+  "human": "h13",
+  "style": "vamp"
+ },
+ "14!": {
+  "file": "v14",
+  "human": "h14",
+  "style": "vamp"
+ },
+ "2!": {
+  "file": "v2",
+  "human": "h2",
+  "style": "vamp"
+ },
+ "3!": {
+  "file": "v3",
+  "human": "h3",
+  "style": "vamp"
+ },
+ "4!": {
+  "file": "v4",
+  "human": "h4",
+  "style": "vamp"
+ },
+ "5!": {
+  "file": "v5",
+  "human": "h5",
+  "style": "vamp"
+ },
+ "6!": {
+  "file": "v6",
+  "human": "h6",
+  "style": "vamp"
+ },
+ "7!": {
+  "file": "v7",
+  "human": "h7",
+  "style": "vamp"
+ },
+ "8!": {
+  "file": "v8",
+  "human": "h8",
+  "style": "vamp"
+ },
+ "9!": {
+  "file": "v9",
+  "human": "h9",
+  "style": "vamp"
+ },
+ "Back among the living with you!": {
+  "file": "staked",
+  "style": "human"
+ },
+ "Bat!": {
+  "file": "bat",
+  "style": "vamp"
+ },
+ "Cross up!": {
+  "file": "crossUp",
+  "style": "human"
+ },
+ "Flee, evil hellspawn!": {
+  "file": "flee",
+  "style": "human"
+ },
+ "Good game.": {
+  "file": "win",
+  "style": "plain"
+ },
+ "Got one!": {
+  "file": "gotWeapon",
+  "style": "human"
+ },
+ "Human count!": {
+  "file": "count-human",
+  "style": "plain"
+ },
+ "I do!": {
+  "file": "towerYes",
+  "style": "scream"
+ },
+ "I was human!": {
+  "file": "ghost",
+  "style": "ghost"
+ },
+ "Next time.": {
+  "file": "lose",
+  "style": "plain"
+ },
+ "Oh, come on!": {
+  "file": "stunned",
+  "style": "human"
+ },
+ "Snatch!": {
+  "file": "snatch",
+  "style": "vamp"
+ },
+ "Stake up!": {
+  "file": "stakeUp",
+  "style": "human"
+ },
+ "Thank you, blessed mortal.": {
+  "file": "thanks",
+  "style": "hero"
+ },
+ "The game is afoot!": {
+  "file": "call",
+  "style": "price"
+ },
+ "The game, is afoot!": {
+  "file": "call",
+  "style": "price"
+ },
+ "Throw it.": {
+  "file": "throwIt",
+  "style": "vamp"
+ },
+ "Touch this.": {
+  "file": "touch",
+  "style": "human"
+ },
+ "Vampire count!": {
+  "file": "count-vampire",
+  "style": "plain"
+ },
+ "Welcome to the night.": {
+  "file": "tagged",
+  "style": "vamp"
+ },
+ "Well. That was awkward.": {
+  "file": "awkward",
+  "style": "plain"
+ },
+ "Who wants to form a tower?": {
+  "file": "tower",
+  "style": "scream"
+ }
+}

@@ -48,15 +48,18 @@ func _game(box: VBoxContainer) -> void:
 		"Before the call, a pair raise an arch of clasped hands. If either drew the vampire card, both start as vampires.")
 	menu.choice(box, "Ground", [["mulch", "Wood chips"], ["lava", "Lava"]], main.ground, func(v) -> void:
 		_put("ground", v); main._show_field())
+	menu.choice(box, "Graphics", [["cinematic", "Cinematic"], ["plain", "Plain"]], main.graphics, func(v) -> void:
+		_put("graphics", v); Cine.use(v != "plain", main.env, main.scenery),
+		"Cinematic: a brighter moon and deeper dark, an edge of light on people, mist, and grain in the wood. How far you can see is the same in both.")
 	menu.toggle(box, "Spoken lines", main.spoken, func(v) -> void: _put("spoken", v))
-	if main.xr: menu.toggle(box, "Eased moving", main.vignette, func(v) -> void: _put("vignette", v),
-		"Darkens the edges of your sight while the stick moves you, which some people find easier on the stomach.")
 
 func _pause(box: VBoxContainer) -> void:
 	menu.heading(box, "Time out")
 	menu.text(box, "Everyone stays where they are." if main.paused else "The others are still playing.")
 	menu.button(box, "Carry on", main.resume, true)
 	main.rooms.pause_buttons(box)
+	menu.toggle(box, "Spoken lines", main.spoken, func(v) -> void: _put("spoken", v))
+	menu.button(box, "Comfort", func() -> void: menu.show_page("comfort"))
 	menu.heading(box, "Controls")
 	_controls(box)
 
@@ -80,19 +83,20 @@ func _over(box: VBoxContainer) -> void:
 
 func _controls(box: VBoxContainer) -> void:
 	var frame: bool = main.xr and main.frame_pads()
+	var look := "left" if main.lefty else "right"
 	var rows := [
-		["Move", "Left stick. Push it less than half way to sneak; click it in to run.", "W A S D and the mouse. Shift runs, Z sneaks."],
-		["Turn", "Turn round, or right stick left and right.", "Mouse"],
+		["Move", ("Right" if main.lefty else "Left") + " stick. Push it less than half way to sneak; click it in to run.", "W A S D and the mouse. Shift runs, Z sneaks."],
+		["Turn", "Turn round, or %s stick left and right." % look, "Mouse"],
 		["Hidden and ready", "Trigger", "R"],
 		["Jump, climb a ledge", "A", "Space"],
-		["Get down, get up", "Really crouch or lie down, or right stick down and up. The same to use a hatch.", "X, and Space to rise"],
+		["Get down, get up", "Really crouch or lie down, or %s stick down and up. The same to use a hatch." % look, "X, and Space to rise"],
 		["Climb", "Grip a deck, rail or rung and pull. Let go mid-swing to fling yourself.", "Space, facing it"],
 		["Pick up a weapon", "Grip, near it. Grip again with that hand to drop it.", "E"],
 		["Stab, wave, tag", "Do it with your hand, or pull a trigger.", "Click, or F"],
 		["Invoke the cross", "Trigger, with the cross in hand", "V"],
 		["Cover your eyes", "Hold an empty hand in front of your face", "Q"],
 		["Bat, Snatch, Mesmerize", "B, aimed with the right hand; X or d-pad down; Y or d-pad up" if frame else "B, aimed with the right hand; X; Y", "1, 2, 3"],
-		["Call a count", "Click the right stick", "C"],
+		["Call a count", "Click the %s stick" % look, "C"],
 		["Time out", "View button, left hand, or Menu button, right hand" if frame else "Menu button, left hand", "Esc"],
 	]
 	var grid := GridContainer.new()
@@ -104,7 +108,7 @@ func _controls(box: VBoxContainer) -> void:
 		l.custom_minimum_size.x = 300
 		grid.add_child(l)
 		menu.text(grid, r[1] if main.xr else r[2], Look.MOON, 22)
-	if main.xr and not frame: menu.text(box, "With no controllers: pinch left to walk where you look, pinch right to act, both to jump. Walk over a weapon to pick it up, make a fist to take hold and climb, and turn your left palm to your face and pinch for a time out.", Look.DIM, 22)
+	if main.xr and not frame: menu.text(box, "With no controllers: pinch left to walk where you look, pinch right to act, both to jump. Walk over a weapon to pick it up, make a fist to take hold and climb, and turn your left palm to your face for Bat, Snatch, Mesmerize and Count: poke one with your other hand. Bat then goes where you point and pinch. Pinch the left hand while its palm faces you for a time out.", Look.DIM, 22)
 
 const RULES := [
 	["Night, wood, five or more.", "Everyone draws a card, and whoever holds the ace of spades starts as the vampire. Nobody else knows who. Then everyone has up to two minutes to go and hide. The call, \"the game is afoot\", comes as soon as every person has said they are ready."],
