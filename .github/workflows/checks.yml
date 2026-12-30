@@ -71,6 +71,7 @@ jobs:
         # emblems.json is left out: it holds pictures, which another version of the browser may pack differently
         run: |
           node test/export-native.mjs
-          node test/export-figures.mjs
-          git diff --stat --exit-code -- native/data/fields.json native/data/cast.json native/data/figures.json || {
-            echo "Run 'node test/export-native.mjs' and 'node test/export-figures.mjs', and commit native/data."; exit 1; }
+          # figures.json is not held to this: it is drawn by a browser, and its numbers differ a little from one
+          # machine to the next. test/figures-parity.mjs above is what checks the figures.
+          git diff --stat --exit-code -- native/data/fields.json native/data/cast.json || {
+            echo "Run 'node test/export-native.mjs' and commit native/data."; exit 1; }
