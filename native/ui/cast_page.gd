@@ -324,6 +324,7 @@ func _word(box: Container, label: String, now: String, longest: int, hint: Strin
 func _looks(box: VBoxContainer, c: Dictionary) -> void:
 	var L: Dictionary = c.look
 	var put := func(k: String) -> Callable: return func(v) -> void: L[k] = v; _changed()
+	var over := func(k: String, finer: Array) -> Callable: return func(v) -> void: L[k] = v; CastKit.forget_fine(L, finer); _changed()
 	var again := func(k: String) -> Callable: return func(v) -> void: L[k] = v; _changed(); _draw_part.call_deferred()
 	var beast: bool = L.creature != "none"
 	_pick(box, "They are", CastKit.CREATURES, L.creature, func(v) -> void:
@@ -331,15 +332,15 @@ func _looks(box: VBoxContainer, c: Dictionary) -> void:
 		if v == "bunny" and L.fur == 0: L.fur = 6
 		_changed(); _draw_part.call_deferred())
 	if beast: menu.text(box, "Fur instead of skin, and no hair, beard, glasses, mask or trousers. A top still goes on, if you pick one.", Look.DIM, 19)
-	_pick(box, "Gender", [["f", "Woman"], ["m", "Man"]], L.sex, put.call("sex"))
+	_pick(box, "Gender", [["f", "Woman"], ["m", "Man"]], L.sex, over.call("sex", ["hair", "beard", "bust"]))
 	_slider(box, "Height", CastKit.HEIGHT[0], CastKit.HEIGHT[1], L.height, func(v: int) -> String: return "%s, %d cm" % [CastKit.feet(v), v], put.call("height"))
 	_slider(box, "Weight", CastKit.WEIGHT[0], CastKit.WEIGHT[1], L.weight, func(v: int) -> String: return "%s, %d kg" % [CastKit.pounds(v), v], put.call("weight"))
 	if beast: _swatches(box, "Fur", CastKit.FUR, L.fur, put.call("fur"))
 	else:
-		_swatches(box, "Skin", CastKit.SKIN, L.skin, put.call("skin"))
-		_pick(box, "Hair", CastKit.HAIR, L.hair, put.call("hair"))
-		_swatches(box, "Hair colour", CastKit.HAIRCOL, L.hairColor, put.call("hairColor"))
-		_pick(box, "Beard", [["none", "None"], ["full", "Full"], ["chin", "Thin chin"]], L.beard, put.call("beard"))
+		_swatches(box, "Skin", CastKit.SKIN, L.skin, over.call("skin", ["tone", "african", "asian", "european"]))
+		_pick(box, "Hair", CastKit.HAIR, L.hair, over.call("hair", ["hair", "length"]))
+		_swatches(box, "Hair colour", CastKit.HAIRCOL, L.hairColor, over.call("hairColor", ["hairColor"]))
+		_pick(box, "Beard", [["none", "None"], ["full", "Full"], ["chin", "Thin chin"]], L.beard, over.call("beard", ["beard"]))
 	_pick(box, "Top", CastKit.OUTFITS, L.outfit, again.call("outfit"))
 	if not beast: _pick(box, "Legs", CastKit.LEGS, L.legs, put.call("legs"))
 	var kinds := [["none", "Nothing"], ["emblem", "An emblem"], ["text", "Words"]]
