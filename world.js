@@ -616,6 +616,7 @@ export function createWorld(canvas) {
     const eyes = mesh(head, pupils, eyeMat);
 
     // arms: shoulder, sleeve, forearm, a hand with a thumb
+    let shieldG = null;
     const ua = (f ? 0.041 : 0.048) * lb, fa = (f ? 0.034 : 0.04) * lb, arms = [], legs = [];
     const th = (f ? 0.074 : 0.072) * lb, sh = (f ? 0.048 : 0.052) * (1 + (lb - 1) * 0.7);
     for (const s of [-1, 1]) {
@@ -639,7 +640,7 @@ export function createWorld(canvas) {
       mesh(elbow, lowp);
       if (L.shield && s === 1) {
         // carried on the left forearm, facing forward: a black board with the words on it
-        const sg = new THREE.Group(); sg.position.set(0.03, -0.1, fa + 0.055); elbow.add(sg);
+        const sg = shieldG = new THREE.Group(); sg.position.set(0.03, -0.1, fa + 0.055); elbow.add(sg);
         // shield-shaped: a steel rim round a black face, rivets at the corners, a strap behind, the word across the top
         const SW = 0.46, sp = [[PG.shield, 0x4a4b54, 0, 0, -0.004, SW + 0.04, SW + 0.04, 0.018], [PG.shield, INK, 0, 0.002, 0.004, SW, SW, 0.022], [box, 0x26262c, 0, 0.02, -0.03, 0.05, 0.14, 0.04]];
         for (const [rx, ry] of [[-0.4, 0.4], [0.4, 0.4], [-0.38, 0.0], [0.38, 0.0], [0, -0.56]]) sp.push([lo, 0x8a8c90, rx * SW, ry * SW, 0.016, 0.011, 0.011, 0.006]);
@@ -674,8 +675,32 @@ export function createWorld(canvas) {
     const tall = L.height / 175.5;                                      // the figure as modelled stands 1.755 m
     g.scale.setScalar(tall);
     scene.add(g);
-    return { logoMat, extras, g, fig, hip, body, head, eyes, mats: checkMat ? [mat, checkMat] : [mat], geos, eyeMat, bibMat, arms, legs, bubble, tall, op: 1, phase: Math.random() * 6, lastRole: '', pk: 0, female: !!f, style, outfit };
+    const view = { who: a, shieldG, logoMat, extras, g, fig, hip, body, head, eyes, mats: checkMat ? [mat, checkMat] : [mat], geos, eyeMat, bibMat, arms, legs, bubble, tall, op: 1, phase: Math.random() * 6, lastRole: '', pk: 0, female: !!f, style, outfit };
+    person(view, a);
+    return view;
   }
+
+  // ---- realistic people, over the figures above ----
+  // The figure is always there and always moves; once its person has loaded, the person is what is drawn. The code and the
+  // bodies for them (about 6 MB) are only fetched when they are first wanted, and if that fails the figures simply stay.
+  let people = null, realistic = false, peopleState = 'off', canBe = () => false;
+  const peopleArt = { number: numberTexture, logo: l => { const t = new THREE.CanvasTexture(drawLogo(l, () => { t.needsUpdate = true; })); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; } };
+  function getPeople() {
+    if (!people) { peopleState = 'loading'; people = import('./people.js').then(async m => { const p = new m.People(peopleArt); await p.load(); peopleState = 'ready'; canBe = m.canBePerson; return { p, look: m.lookToPerson }; }).catch(e => { console.warn('people: ' + (e && e.message)); peopleState = 'failed'; return null; }); }
+    return people;
+  }
+  function person(v, a) {
+    if (!realistic || recording) return;
+    const L = a.look || lookFor(a.num); let off = () => {}; v.callOff = () => { v.gone = true; off(); };
+    getPeople().then(q => {
+      if (v.gone) return; if (!q || !canBe(L)) { if (v.settled) v.settled(); return; }
+      off = q.p.ask(L, a.num, v.eyeMat, p => { if (!p || v.gone) { if (p) q.p.give(p); else if (v.settled) v.settled(); return; } v.person = p; v.keeper = q.p; v.g.add(p.root); v.fig.visible = false; if (v === model) { p.follow(v, STILL, 0, 2); } if (v.shieldG) { v.shieldHome = v.shieldG.parent; const at = p.along('Left'); at.add(v.shieldG); v.shieldG.position.set(0.02, 0.09, 0.075); } if (v.settled) v.settled(); });
+    });
+  }
+  // For the Cast page: the finer points a realistic person ends up with, and the weight of someone from the Avatar workshop.
+  const personLook = async (L, num) => { const q = realistic ? await getPeople() : null; return q && canBe(L) ? q.look(L, num).look : null; }, personKilos = async look => { const q = await getPeople(); return q ? q.p.kilos(look) : 0; };
+  function noPerson(v) { if (v.callOff) v.callOff(); if (v.person) { if (v.shieldG) v.shieldHome.add(v.shieldG); v.keeper.give(v.person); v.person = null; v.fig.visible = true; } }
+  function setRealistic(on) { if (realistic === !!on) return; realistic = !!on; for (const v of model ? [...views, model] : views) { noPerson(v); v.gone = false; if (realistic) person(v, v.who); } }
 
   let views = [], wviews = [], gameRef = null;
   const firstPerson = { stake: weaponMesh('stake'), cross: weaponMesh('cross') };
@@ -730,23 +755,25 @@ export function createWorld(canvas) {
     dropView(v);
     return out;
   }
-  function dropView(v) { scene.remove(v.g); for (const m of v.mats) m.dispose(); for (const gg of v.geos) gg.dispose(); v.eyeMat.dispose(); v.bibMat.dispose(); if (v.logoMat) { v.logoMat.map.dispose(); v.logoMat.dispose(); } for (const m of v.extras) { m.map.dispose(); m.dispose(); } v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
+  function dropView(v) { noPerson(v); scene.remove(v.g); for (const m of v.mats) m.dispose(); for (const gg of v.geos) gg.dispose(); v.eyeMat.dispose(); v.bibMat.dispose(); if (v.logoMat) { v.logoMat.map.dispose(); v.logoMat.dispose(); } for (const m of v.extras) { m.map.dispose(); m.dispose(); } v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
   // One figure on its own, for the cast page: stands on the mulch beside the field and turns slowly.
-  let model = null;
+  let model = null; const STILL = { held: [] };
   const MODEL_AT = { x: 0, y: 0, z: 0 };
   // a torch held up to them, so that someone dressed in black at night can be seen while they are being made
   const torch = new THREE.PointLight(0xffe6c4, 0, 9, 1.6), torchFill = new THREE.PointLight(0xaec4ff, 0, 9, 1.6); scene.add(torch, torchFill);
   function setModel(look, num, at) {
-    if (model) { dropView(model); model = null; }
+    // someone already made up stays until the next one is ready to take their place, so that a change does not flicker
+    let last = null; if (model) { last = model.person ? model : model.last; if (last !== model) { model.last = null; dropView(model); } model = null; }
     torch.intensity = look ? 26 : 0; torchFill.intensity = look ? 9 : 0;
-    if (!look) return;
+    if (!look) { if (last) dropView(last); return; }
     if (at) Object.assign(MODEL_AT, at);
     torch.position.set(MODEL_AT.x + 1.6, MODEL_AT.y + 2.3, MODEL_AT.z + 2.2); torchFill.position.set(MODEL_AT.x - 2.2, MODEL_AT.y + 1.4, MODEL_AT.z - 1.2);
     model = makeAgent({ num: num || 7, look }); model.bubble.visible = false;
+    if (last) { if (realistic && !model.person && people && canBe(look)) { model.last = last; model.fig.visible = false; model.settled = () => { dropView(last); model.last = null; if (!model.person) model.fig.visible = true; }; } else dropView(last); }
     model.g.position.set(MODEL_AT.x, MODEL_AT.y, MODEL_AT.z);
     for (const s of [0, 1]) { model.arms[s].elbow.rotation.x = -0.22; model.arms[s].p.rotation.z = s ? -0.06 : 0.06; }
   }
-  function tickModel(time) { if (model) { model.g.rotation.y = time * 0.0006; model.body.rotation.y = Math.sin(time * 0.0011) * 0.05; model.head.rotation.y = Math.sin(time * 0.0007) * 0.25; } }
+  function tickModel(time, facing = null) { const now = model; if (now && now.last) { now.last.g.rotation.y = facing ?? time * 0.0006; now.last.person.follow(now.last, STILL, 0, 2); } if (model) { model.g.rotation.y = facing ?? time * 0.0006; model.body.rotation.y = Math.sin(time * 0.0011) * 0.05; model.head.rotation.y = Math.sin(time * 0.0007) * 0.25; if (model.person) { model.person.follow(model, STILL, Math.min(0.1, Math.max(0, (time - (model.at || time)) / 1000)), 2); model.at = time; } } }
   function clearGame() {
     for (const v of views) dropView(v);
     for (const w of wviews) { if (w.grp.parent) w.grp.parent.remove(w.grp); }
@@ -760,6 +787,7 @@ export function createWorld(canvas) {
   }
 
   // Draw the game. `me` is the viewer (their own body is not drawn in first person).
+  const eyeAt = new THREE.Vector3();
   function sync(g, dt, me, opts) {
     const time = g.t;
     for (const a of g.agents) {
@@ -830,6 +858,7 @@ export function createWorld(canvas) {
       // bubbles
       if (a.stun > 0 && !own) { setBubble(v.bubble, `${Math.min(10, Math.floor(10 - a.stun) + 1)} one-thousand`, '#d6ee58'); v.bubble.userData.until = time + 0.3; }
       if (time > v.bubble.userData.until) v.bubble.visible = false;
+      if (v.person && !own) { if (a.ghost) v.person.haunt(); v.person.shine(k); v.person.follow(v, a, dt, camera.getWorldPosition(eyeAt).distanceTo(v.g.position)); }
     }
     // weapons ride in a hand, or lie glinting where they fell
     g.weapons.forEach((w, i) => {
@@ -838,7 +867,7 @@ export function createWorld(canvas) {
       if (w.holder) {
         const own = me && w.holder === me && opts.firstPerson;
         if (own) parent = opts.handObjs && opts.handObjs[w.hand] ? opts.handObjs[w.hand] : null;
-        else { const v = views[w.holder.id]; parent = v.arms[w.holder.held.indexOf(w) === 0 ? 1 : 0].hold; }
+        else { const v = views[w.holder.id]; const i = w.holder.held.indexOf(w) === 0 ? 1 : 0; parent = v.person ? v.person.grips[i] : v.arms[i].hold; }
       }
       if (parent !== wv.parent) { if (wv.grp.parent) wv.grp.parent.remove(wv.grp); if (parent) parent.add(wv.grp); wv.parent = parent; }
       if (parent === scene) {
@@ -895,5 +924,5 @@ export function createWorld(canvas) {
     }
   }
 
-  return { setModel, tickModel, MODEL_AT, exportShapes, exportFigure, woodMark, THREE, renderer, scene, camera, rig, setGround, setFog, tickGround, setField, setGame, clearGame, sync, say, drawHud, hud, batRing, resize, weaponMesh, lamp };
+  return { personLook, personKilos, modelPerson: () => model && model.person, modelReady: () => !!model && (!!model.person || peopleState === 'failed'), setRealistic, peopleState: () => peopleState, viewsReady: () => views.filter(v => v.person).length, setModel, tickModel, MODEL_AT, exportShapes, exportFigure, woodMark, THREE, renderer, scene, camera, rig, setGround, setFog, tickGround, setField, setGame, clearGame, sync, say, drawHud, hud, batRing, resize, weaponMesh, lamp };
 }
