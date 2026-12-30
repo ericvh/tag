@@ -291,9 +291,21 @@ Answer with JSON only: an object with exactly these keys (${todo.map(l => l.key)
     try { const got = decodeCast($('castCode').value); if (!got.length) throw new Error('That code has nobody in it.'); const r = takeIn(got); save(); setGroup(got[0].group); msg(`${r.said}.`); }
     catch (e) { msg(e.message, true); }
   });
+  // A recording as a WAV file: the words alone, at the loudness they are played at, 22 kHz or so and one channel. Every
+  // browser records in a format of its own choosing, and not all of them can be read elsewhere (the headset game reads WAV).
+  function toWav(clip) {
+    const b = clip.buf, sr = b.sampleRate, step = sr >= 40000 ? 2 : 1, a = Math.floor(clip.off * sr), n = Math.max(0, Math.floor(Math.min(clip.dur, b.duration - clip.off) * sr / step));
+    const chans = []; for (let c = 0; c < b.numberOfChannels; c++) chans.push(b.getChannelData(c));
+    const out = new DataView(new ArrayBuffer(44 + n * 2)), str = (at, t) => { for (let i = 0; i < t.length; i++) out.setUint8(at + i, t.charCodeAt(i)); };
+    str(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+    out.setUint32(24, sr / step, true); out.setUint32(28, sr / step * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { let v = 0; for (let k = 0; k < step; k++) for (const d of chans) v += d[a + i * step + k] || 0; v = v / (step * chans.length) * clip.gain; out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true); }
+    return new Blob([out.buffer], { type: 'audio/wav' });
+  }
   const toDataURL = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   $('castSave').addEventListener('click', async () => {
-    const who = mine(), clips = {}; for (const [k, v] of S.clips) if (who.some(c => k.startsWith(c.id + ':'))) clips[k] = await toDataURL(v.blob);
+    const who = mine(), clips = {}; audio.init();
+    for (const [k, v] of S.clips) if (who.some(c => k.startsWith(c.id + ':'))) { await ready(v); clips[k] = await toDataURL(v.buf && v.dur > 0.05 ? toWav(v) : v.blob); }
     const data = JSON.stringify({ vampireTagCast: 1, cast: who, clips }), filename = `vampire-tag-${(S.castGroup || 'my-cast').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
     if (saver === undefined) saver = await Promise.race([useCap('downloads'), new Promise(r => setTimeout(() => r(null), 10000))]);
     try {

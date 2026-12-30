@@ -367,7 +367,20 @@ func say_text(text: String, key: String, a: Sim.Agent, rng: float, bubble := tru
 
 func speak(text: String, style: String, vol: float, a: Sim.Agent = null, prio := 1, near_ear := false, bare := false) -> bool:
 	voice.on = spoken
+	if spoken and not voice.ready_to_speak(): return _say_clip(text, style, vol, a, near_ear, bare)
 	return voice.say(text, style, a.id if a != null else 0, vol, null if (a == null or a == me or near_ear) else Vector3(a.x, a.y + 1.5, a.z), prio, bare)
+
+## With no voice on the device: the clip that came with the game, if these are words it has. False if not.
+func _say_clip(text: String, style: String, vol: float, a: Sim.Agent, near_ear: bool, bare: bool) -> bool:
+	var w := Clips.find(text, style)
+	if w == null: return false
+	var ear := cam.global_position
+	var at := ear if (a == null or a == me or near_ear) else Vector3(a.x, a.y + 1.5, a.z)
+	# a voice of their own, as far as one recording goes: each speaker a little higher or lower
+	sounds.clip(w, at, linear_to_db(clampf(vol, 0.15, 1.0)) + 3.0, 0.93 + ((a.id * 37) % 7) * 0.025 if a != null else 1.0)
+	var bed: String = Speech.STYLES.get(style, Speech.STYLES.plain).bed
+	if bed != "" and not bare: sounds.bed(bed, at, w.get_length(), vol * (0.8 if style == "price" else 1.0))
+	return true
 
 ## Something in character, unprompted by the rules. Only people from the cast do this, and not all the time.
 func quip(key: String, a: Sim.Agent, rng: float, chance: float) -> void:

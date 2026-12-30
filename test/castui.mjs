@@ -72,11 +72,13 @@ ok('someone not here by that name is added, not as me, with ids of their own', a
 await page.fill('#castCode', 'rubbish'); await page.click('#castPaste'); ok('a bad code says so', /VTC1/.test(await page.textContent('#castMsg')));
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#castSave')]); const file = out('out-cast.json'); await dl.saveAs(file);
 const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-ok('the cast file holds this group and its recording', saved.vampireTagCast === 1 && saved.cast.length === 3 && saved.cast.every(c => c.group === '') && Object.keys(saved.clips).length === 1 && /^data:audio\//.test(Object.values(saved.clips)[0]) && dl.suggestedFilename() === 'vampire-tag-my-cast.json');
+ok('the cast file holds this group and its recording', saved.vampireTagCast === 1 && saved.cast.length === 3 && saved.cast.every(c => c.group === '') && Object.keys(saved.clips).length === 1 && /^data:audio\/wav;base64,UklGR/.test(Object.values(saved.clips)[0]) && dl.suggestedFilename() === 'vampire-tag-my-cast.json');
 for (let i = 0; i < 3; i++) { await page.locator('#castList button').first().click(); await page.click('#chDel'); }
 ok('removing people removes their recordings, and leaves the other group alone', await page.evaluate(() => my().length === 0 && window.__vt.S.clips.size === 0 && team().length === 12));
 await page.setInputFiles('#castLoad', file);
 await page.waitForFunction(() => my().length === 3 && window.__vt.S.clips.size === 1);
+await page.evaluate(() => window.__vt.cast.decodeAll());
+ok('the recording comes back as a WAV that plays, the words alone', await page.evaluate(() => { const c = [...window.__vt.S.clips.values()][0]; return c.blob.type === 'audio/wav' && !!c.buf && c.dur > 0.3 && c.dur < 3 && c.off < 0.1 && c.gain > 0.7 && c.gain < 1.4; }), await page.evaluate(() => { const c = [...window.__vt.S.clips.values()][0]; return JSON.stringify([c.blob.type, c.dur, c.off, c.gain]); }));
 ok('the file brings back people and recording under new ids', await page.evaluate(() => { const v = window.__vt; return v.S.clips.size === 1 && [...v.S.clips.keys()][0].startsWith(my()[1].id + ':call:0') && my()[0].me && my()[0].name === 'Eric'; }), await page.evaluate(() => JSON.stringify([[...window.__vt.S.clips.keys()], my().map(c => [c.id, c.name, c.me])])));
 fs.writeFileSync(out('out-bad.json'), JSON.stringify({ vampireTagCast: 1, cast: [{ id: 'cabcd', name: '<b>x', group: '<i>~G', look: { height: 'NaN', shield: '<script>alert(1)</script>', beard: 'goatee', outfit: 'tuxedo', logo: { kind: 'image', img: 'javascript:1' } } }], clips: { 'cabcd:call:0': 'data:text/html;base64,PHNjcmlwdD4=', 'cabcd:nope:0': 'data:audio/webm;base64,AAAA', 'other:call:0': 'data:audio/webm;base64,AAAA' } }));
 await page.setInputFiles('#castLoad', out('out-bad.json')); await page.waitForFunction(() => window.__vt.S.cast.length === 16);

@@ -28,6 +28,12 @@ func _run() -> void:
 	root.add_child(main)
 	await frames(3)
 	main.menu.close(); await shot("lobby")
+	# with no voice on the device, the calls and stock lines come from the recordings in the game
+	check("a call has a recording", Clips.find("Stake up!", "price") != null and Clips.find("Vampire count!", "price") != null and Clips.find("7!", "human") != null)
+	check("something never recorded has none", Clips.find("Pass the salt.", "plain") == null)
+	if not main.voice.ready_to_speak():
+		check("and it is what is heard when there is no voice", main.speak("The game, is afoot!", "price", 1.0) and not main.speak("Pass the salt.", "plain", 1.0))
+
 	main.dark = "moonlit"; main.start_as = "human"; main.hightower = "npc"
 	main.start_game()
 	check("a card is held up", main.card != null)

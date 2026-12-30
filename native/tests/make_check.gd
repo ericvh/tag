@@ -52,6 +52,7 @@ func _run() -> void:
 		if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
 		if kept.has(p):
 			var fa := FileAccess.open(p, FileAccess.WRITE); fa.store_buffer(kept[p]); fa.close()
+	for n in ["vampire-tag-night-shift.json", "crest.png", "noise.jpg"]: DirAccess.remove_absolute(Files.folder().path_join(n))
 	print("make_check: ", "all good" if bad == 0 else "%d failed" % bad)
 	quit(1 if bad else 0)
 
@@ -126,6 +127,47 @@ func _cast() -> void:
 	var code := CastKit.encode_cast(S.people("Night shift")).replace("VTC1~", "VTC1~")
 	P.load_code(code); check("the same people are updated, not doubled", S.people("Night shift").size() == 2 and S.clip(c.id, "gotWeapon", 0) != null)
 	P.load_code("VTC1~!!"); check("a bad cast code is refused", S.people("Night shift").size() == 2)
+	# a cast file: the people and their recordings, as the web game writes them
+	var saved := CastFile.save(S, "Night shift")
+	check("a cast file is saved, recording and all", saved.get("people", 0) == 2 and saved.get("clips", 0) == 1 and FileAccess.file_exists(saved.get("path", "")))
+	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(saved.path))
+	check("in the web game's own shape", file.vampireTagCast == 1 and file.cast.size() == 2 and str(file.clips.get(c.id + ":gotWeapon:0", "")).begins_with("data:audio/wav;base64,UklGR"))
+	check("and is listed to load", Files.listed(["json"]).has(saved.path))
+	for q in file.cast: q.group = "Day shift"
+	file.clips[c.id + ":gotWeapon:1"] = "data:audio/webm;base64,GkXfo59ChoEBQveBAULygQQ="
+	file.clips["nobody:gotWeapon:0"] = file.clips[c.id + ":gotWeapon:0"]
+	file.clips[c.id + ":../../x:0"] = file.clips[c.id + ":gotWeapon:0"]
+	var back := CastFile.take(S, JSON.stringify(file))
+	var twin = S.people("Day shift").filter(func(q): return q.name == c.name)
+	check("it loads as new people", S.people("Day shift").size() == 2 and twin.size() == 1 and twin[0].id != c.id)
+	check("with the recording, and only that", twin.size() == 1 and S.clip(twin[0].id, "gotWeapon", 0) != null and absf(S.clip(twin[0].id, "gotWeapon", 0).get_length() - w.get_length()) < 0.01 and Array(DirAccess.get_files_at(CastStore.CLIPS)).filter(func(n): return n.begins_with(twin[0].id)).size() == 1)
+	check("and says what it could not play", back.get("said", "").contains("1 recording") and back.said.contains("1 more is in a format"))
+	check("something else is not a cast file", CastFile.take(S, "{\"cast\":[]}").has("error") and CastFile.take(S, "nope").has("error"))
+	await press("Codes"); await frames(2)
+	check("the file can be loaded from the page", P._scroll.find_children("*", "Button", true, false).any(func(b): return b.text == "Load " + saved.path.get_file()))
+	await shot("cast-files")
+	for q in S.people("Day shift").duplicate(): S.remove(q)
+	# a picture of your own for the shirt
+	var pic := Image.create(300, 120, false, Image.FORMAT_RGB8); pic.fill(Color(0.9, 0.2, 0.1))
+	var pp := Files.folder().path_join("crest.png"); pic.save_png(pp)
+	var url := CastFile.shirt_picture(pp)
+	var lk := CastKit.clean_look({ logo = { kind = "image", img = url } })
+	check("a picture is fitted to the shirt", url.begins_with("data:image/png;base64,") and url.length() < 60000 and lk.logo.kind == "image" and lk.logo.img == url)
+	var im := Image.new(); im.load_png_from_buffer(Marshalls.base64_to_raw(url.get_slice(",", 1)))
+	check("whole, and in a square", im.get_size() == Vector2i(96, 96) and im.get_pixel(48, 48).r > 0.8 and im.get_pixel(48, 5).a < 0.1)
+	var noise := Image.create(400, 400, false, Image.FORMAT_RGB8)
+	for y in 400: for x in 400: noise.set_pixel(x, y, Color(randf(), randf(), randf()))
+	var np := Files.folder().path_join("noise.jpg"); noise.save_jpg(np, 0.95)
+	check("a busy one still fits", CastFile.shirt_picture(np).length() in range(100, 60000))
+	check("something that is no picture is refused", CastFile.shirt_picture(saved.path) == "")
+	c = S.find(c.id); P.sel = c.id; P._draw_all(); await press("Looks"); await frames(2)
+	c.look.creature = "none"; c.look.outfit = "tee"; c.look.logo.kind = "image"; P._draw_part(); await frames(2)
+	var pb: Array = P._scroll.find_children("*", "Button", true, false).filter(func(b): return b.text == "crest.png")
+	check("pictures in the folder are offered", pb.size() == 1)
+	if pb.size(): pb[0].pressed.emit(); await frames(14)
+	check("and one press puts it on the shirt", c.look.logo.img == url)
+	await shot("cast-shirt")
+	c.look.creature = "bear"
 	await press("Game"); await frames(2)
 	main.team_on = "Night shift"; main.menu.refresh(); await frames(3)
 	check("the group can play, with me as me", main._team().size() == 2 and main._team()[main.me_i].id == c.id)
