@@ -5,6 +5,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { T, DX, DZ, CELL, LVL } from './fields.js';
 import { surfH, cellX, cellZ } from './sim.js';
 import { SKIN, HAIRCOL, FUR, lookFor, drawLogo } from './cast.js';
+import { createCine } from './cine.js';
 
 export { THREE };
 
@@ -92,7 +93,7 @@ export function createWorld(canvas) {
   const tex = makeTextures();
 
   // moonlight, sky glow, and one sodium lamp at the edge of the lot
-  scene.add(new THREE.HemisphereLight(0x93a8dc, 0x2a2118, 1.9));
+  const hemi = new THREE.HemisphereLight(0x93a8dc, 0x2a2118, 1.9); scene.add(hemi);
   const moonDir = new THREE.Vector3(-0.45, 0.62, -0.64).normalize();
   const moonLight = new THREE.DirectionalLight(0xc6d4ff, 2.6); moonLight.position.copy(moonDir).multiplyScalar(50); scene.add(moonLight);
   const lamp = new THREE.PointLight(0xffb060, 260, 34, 1.8); lamp.position.set(19.5, 5.2, 19.5); scene.add(lamp);
@@ -117,11 +118,12 @@ export function createWorld(canvas) {
     ground.material.map = groundKind === 'lava' ? tex.lava : tex.mulch;
     ground.material.color.setHex(groundKind === 'lava' ? 0xa8a8a8 : 0x9a9a9a);
     ground.material.needsUpdate = true;
+    if (cine) cine.setGround();
   }
   // How thick the dark is. Thin for looking over a field, thick while a game is on so there is somewhere to hide.
   const FOG = { preview: 0.014, moonlit: 0.03, dark: 0.085, pitch: 0.13 };
   function setFog(level, under) { scene.fog.density = (FOG[level] || FOG.preview) * (under ? 1.5 : 1); }
-  function tickGround(dt) { if (groundKind === 'lava' && !stillLava) { tex.lava.offset.x += dt * 0.006; tex.lava.offset.y += dt * 0.0035; } }
+  function tickGround(dt) { if (cine) cine.tick(dt); if (groundKind === 'lava' && !stillLava) { tex.lava.offset.x += dt * 0.006; tex.lava.offset.y += dt * 0.0035; } }
   {
     // a dark tree line round the lot
     const n = 90, trees = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ color: 0x0d1a16 }), n);
@@ -138,6 +140,9 @@ export function createWorld(canvas) {
     plain: new THREE.MeshLambertMaterial({ color: 0xffffff }),
     tire: new THREE.MeshLambertMaterial({ color: 0x1b1d22 }),
   };
+  // The cinematic look (cine.js). Plain is the game as it was drawn before.
+  const cine = createCine({ renderer, scene, camera, hemi, moonLight, lamp, ground, tex, M });
+  function setGraphics(mode) { cine.set(mode); }
   const G = {
     box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 9),
     pyr: new THREE.ConeGeometry(1, 1, 4), cone: new THREE.ConeGeometry(1, 1, 12), tire: new THREE.TorusGeometry(0.3, 0.11, 8, 16),
@@ -924,5 +929,5 @@ export function createWorld(canvas) {
     }
   }
 
-  return { personLook, personKilos, modelPerson: () => model && model.person, modelReady: () => !!model && (!!model.person || peopleState === 'failed'), setRealistic, peopleState: () => peopleState, viewsReady: () => views.filter(v => v.person).length, setModel, tickModel, MODEL_AT, exportShapes, exportFigure, woodMark, THREE, renderer, scene, camera, rig, setGround, setFog, tickGround, setField, setGame, clearGame, sync, say, drawHud, hud, batRing, resize, weaponMesh, lamp };
+  return { setGraphics, graphics: cine.mode, drawCost: cine.cost, personLook, personKilos, modelPerson: () => model && model.person, modelReady: () => !!model && (!!model.person || peopleState === 'failed'), setRealistic, peopleState: () => peopleState, viewsReady: () => views.filter(v => v.person).length, setModel, tickModel, MODEL_AT, exportShapes, exportFigure, woodMark, THREE, renderer, scene, camera, rig, setGround, setFog, tickGround, setField, setGame, clearGame, sync, say, drawHud, hud, batRing, resize, weaponMesh, lamp };
 }

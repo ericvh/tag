@@ -458,16 +458,16 @@ function drawSlots(msg) {
 function initOptions() {
   const o = S.opts;
   $('optPlayers').value = o.players; $('optStart').value = o.startAs; $('optSkill').value = o.skill; $('optConceal').checked = o.conceal; $('optSunrise').value = String(o.sunrise); if (o.hightower === true) o.hightower = 'you'; $('optHightower').value = ['npc', 'you'].includes(o.hightower) ? o.hightower : 'off'; $('optGround').value = o.ground === 'lava' ? 'lava' : 'mulch'; $('optDark').value = ['moonlit', 'dark', 'pitch'].includes(o.dark) ? o.dark : 'dark'; $('optSpeech').checked = o.speech !== false;
-  $('optFigures').value = o.figures === 'simple' ? 'simple' : 'real';
+  $('optFigures').value = o.figures === 'simple' ? 'simple' : 'real'; $('optGraphics').value = o.graphics === 'plain' ? 'plain' : 'cinematic';
   const sync = () => {
-    o.players = +$('optPlayers').value; o.startAs = $('optStart').value; o.skill = $('optSkill').value; o.conceal = $('optConceal').checked; o.sunrise = +$('optSunrise').value; o.hightower = $('optHightower').value; o.ground = $('optGround').value; o.dark = $('optDark').value; o.speech = $('optSpeech').checked; o.figures = $('optFigures').value; if (world) world.setRealistic(o.figures === 'real'); if (!o.speech) speech.stop();
+    o.players = +$('optPlayers').value; o.startAs = $('optStart').value; o.skill = $('optSkill').value; o.conceal = $('optConceal').checked; o.sunrise = +$('optSunrise').value; o.hightower = $('optHightower').value; o.ground = $('optGround').value; o.dark = $('optDark').value; o.speech = $('optSpeech').checked; o.figures = $('optFigures').value; o.graphics = $('optGraphics').value; if (world) { world.setRealistic(o.figures === 'real'); world.setGraphics(o.graphics); } if (!o.speech) speech.stop();
     if (world && !(S.g && S.g.guest)) world.setGround(o.ground);
     $('optPlayersN').textContent = o.players;
     $('weaponNote').textContent = o.players > 10 ? 'Three stakes and two crosses are thrown onto the field.' : 'Two stakes and one cross are thrown onto the field.';
     store.set('vt.opts', JSON.stringify(o));
     if (S.field) recompile(true);
   };
-  for (const id of ['optPlayers', 'optStart', 'optSkill', 'optConceal', 'optSunrise', 'optHightower', 'optGround', 'optDark', 'optFigures', 'optSpeech']) $(id).addEventListener('input', sync);
+  for (const id of ['optPlayers', 'optStart', 'optSkill', 'optConceal', 'optSunrise', 'optHightower', 'optGround', 'optDark', 'optFigures', 'optGraphics', 'optSpeech']) $(id).addEventListener('input', sync);
   $('optPlayersN').textContent = o.players;
   $('optField').addEventListener('change', e => {
     const v = e.target.value;
@@ -1366,7 +1366,7 @@ function start(saved) {
   S.opts.players = Math.max(5, Math.min(14, S.opts.players | 0 || 8));
   try { const sl = JSON.parse(store.get('vt.slots') || '[]'); if (Array.isArray(sl)) S.slots = sl.filter(s => s && typeof s.name === 'string' && typeof s.code === 'string').slice(0, 12); } catch { /* none */ }
   world = createWorld($('view'));
-  world.setGround(S.opts.ground); world.setRealistic(S.opts.figures !== 'simple');
+  world.setGround(S.opts.ground); world.setRealistic(S.opts.figures !== 'simple'); world.setGraphics(S.opts.graphics);
   speech.init();
   initOptions(); initDesigner(); initInput(); initXR(); initRoom();
   castUI = initCast({ S, world, audio, speech, modelAt: () => ({ x: 0, y: 0, z: 21 }) });
