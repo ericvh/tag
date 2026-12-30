@@ -1,9 +1,6 @@
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const root = path.resolve('site'); const mime = { '.html': 'text/html', '.js': 'text/javascript' };
-const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'text/plain' }); r.end(d); } }); }).listen(8126);
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
-const ok = (n, c, x = '') => console.log((c ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : ''));
+import { launch, serve, offline, ok, finish } from './browser.mjs';
+const site = await serve();
+const browser = await launch();
 const errs = [];
 async function open(kind) {
   const ctx = await browser.newContext({ viewport: { width: 900, height: 620 }, deviceScaleFactor: 1 });
@@ -20,9 +17,8 @@ async function open(kind) {
     }
     if (kind === 'none') Object.defineProperty(window, 'speechSynthesis', { value: undefined });
   }, kind);
-  await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: 'node_modules/three/build/three.module.js', contentType: 'text/javascript' }));
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
-  await page.goto('http://localhost:8126/'); await page.waitForFunction(() => window.__vt && window.__vt.world);
+  await offline(page);
+  await page.goto(site.url); await page.waitForFunction(() => window.__vt && window.__vt.world);
   await page.evaluate(() => { const v = window.__vt; v.world.renderer.setAnimationLoop(null); v.S.skipRender = true; v.T = 1000; v.adv = async (secs) => { const n = Math.round(secs * 30); for (let i = 0; i < n; i++) { v.T += 33.34; v.frame(v.T); if (i % 6 === 0) await new Promise(r => setTimeout(r, 8)); } }; });
   await page.selectOption('#optHightower', 'npc'); await page.selectOption('#optStart', 'human');
   await page.click('#btnPlay'); await page.evaluate(() => window.__vt.adv(5)); await page.keyboard.press('KeyR'); await page.evaluate(() => window.__vt.adv(14));
@@ -92,5 +88,4 @@ for (const kind of ['browser', 'claude', 'denied', 'none']) {
   if (kind === 'none') ok('with no speech available the game still runs on tones', said.length === 0 && await page.evaluate(() => window.__vt.S.g.phase === 'play'));
   await page.context().close();
 }
-console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'no page errors');
-await browser.close(); srv.close();
+await finish(browser, site, errs);

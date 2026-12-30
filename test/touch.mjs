@@ -1,17 +1,14 @@
 // Plays by touch alone, with real touch input: does the stick move you and does every button do its job?
 // Needs Playwright where require() can find it. The last part repeats what iPhones do that Chromium does not.
-import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const root = path.resolve('site'), mime = { '.html': 'text/html', '.js': 'text/javascript' };
-const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); r.end(d); } }); });
-await new Promise(r => srv.listen(0, r));
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-let pass = 0, fail = 0; const ok = (n, c, x = '') => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== '' ? '  ' + JSON.stringify(x) : '')); };
+import { launch, serve, offline, ok, finish, playwright } from './browser.mjs';
+const { devices } = playwright;
+const site = await serve();
+const browser = await launch();
+
 const page = await (await browser.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1 })).newPage(); page.on('pageerror', e => ok('no page error', false, e.message));
-await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: 'node_modules/three/build/three.module.js', contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
-await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+await offline(page);
 await page.addInitScript(() => localStorage.setItem('vt.opts', JSON.stringify({ figures: 'simple', startAs: 'human', speech: false })));
-await page.goto(`http://localhost:${srv.address().port}/`); await page.waitForFunction(() => window.__vt && window.__vt.cast);
+await page.goto(site.url); await page.waitForFunction(() => window.__vt && window.__vt.cast);
 // time is stepped by hand; what the player's input came to is read back from the game
 await page.evaluate(() => { const v = window.__vt; v.world.renderer.setAnimationLoop(null); v.T = 1000; v.S.skipRender = true; v.adv = secs => { for (let i = 0; i < Math.round(secs * 30); i++) { v.T += 33.34; v.frame(v.T); } };
   v.alone = () => { for (const a of v.S.g.agents) if (a !== v.S.me) { a.stun = 99; a.x = 40; a.z = 40; } }; });
@@ -55,4 +52,4 @@ ok('a touch on the picture or a game button is refused to the browser, so a held
 ok('a touch on Time out or Leave is not, so it still clicks', !await refused('#btnPause') && !await refused('#btnLeave'));
 await page.locator('#btnPause').tap(); ok('Time out', await get(() => window.__vt.S.paused)); await page.locator('#btnResume').tap(); ok('Carry on', !await get(() => window.__vt.S.paused));
 await page.locator('#btnLeave').tap(); ok('Leave', await get(() => !window.__vt.S.g));
-console.log(`\n${pass} passed, ${fail} failed`); await browser.close(); srv.close(); process.exit(fail ? 1 : 0);
+await finish(browser, site);

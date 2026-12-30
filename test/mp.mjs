@@ -1,9 +1,6 @@
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const root = path.resolve('site'); const mime = { '.html': 'text/html', '.js': 'text/javascript' };
-const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'text/plain' }); r.end(d); } }); }).listen(8125);
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
-const ok = (n, c, x = '') => console.log((c ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : ''));
+import { launch, serve, offline, out, ok, finish, FAKE_MIC } from './browser.mjs';
+const site = await serve();
+const browser = await launch(FAKE_MIC);
 const errs = [];
 async function open(label, cast) {
   const ctx = await browser.newContext({ viewport: { width: 900, height: 620 }, deviceScaleFactor: 1, permissions: ['microphone'] });
@@ -11,10 +8,8 @@ async function open(label, cast) {
   if (cast) await page.addInitScript(c => { try { if (!localStorage.getItem('vt-cast-v1')) localStorage.setItem('vt-cast-v1', c); } catch { /* no storage */ } }, JSON.stringify(cast));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|GL Driver/.test(m.text())) errs.push(label + ': ' + m.text().slice(0, 300)); });
   page.on('pageerror', e => errs.push(label + ' PAGEERROR: ' + e.message + '\n' + (e.stack || '').slice(0, 500)));
-  await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: 'node_modules/three/build/three.module.js', contentType: 'text/javascript' }));
-  await page.route('https://cdn.jsdelivr.net/npm/nats.ws@1.30.3/esm/nats.js', r => r.fulfill({ path: 'node_modules/nats.ws/esm/nats.js', contentType: 'text/javascript' }));
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
-  await page.goto('http://localhost:8125/');
+  await offline(page);
+  await page.goto(site.url);
   await page.waitForFunction(() => window.__vt && window.__vt.world);
   await page.evaluate(() => { window.__vt.S.skipRender = true; });     // the loop runs for real; drawing is skipped except for the pictures
   await page.evaluate(() => { document.getElementById('mpAdv').open = true; });
@@ -57,7 +52,7 @@ ok('guest is dealt in, in seat 1, with the host\'s settings', await guest.evalua
 ok('the host seats the cast: herself, the guest as he made himself, then her other character', await host.evaluate(() => { const v = window.__vt, A = v.S.g.agents; return A[0].look.height === 190 && A[1].look.height === 150 && A[1].look.hair === 'braids' && A[1].name === 'Gus' && A[2].name === 'Bo' && A[2].look.hair === 'mohawk' && A[3].look === null && v.S.chars[1].lines.stunned[0] === 'Rats.'; }));
 ok('the guest sees the same people, with their lines, and keeps his own recordings to hand', await guest.evaluate(() => { const v = window.__vt, A = v.S.g.agents; return A[0].look.height === 190 && A[1].look.height === 150 && A[2].name === 'Bo' && A[2].look.hair === 'mohawk' && !A[3].look && v.S.chars[2].lines.tagged[0] === 'Gotcha, chief.' && v.S.chars[2].id === '' && v.S.chars[1].id === 'cgus01' && v.S.chars[3] === null; }));
 ok('names travel', await guest.evaluate(() => window.__vt.S.g.agents[0].name === 'Hana' && window.__vt.S.g.agents[1].name === 'Gus'));
-await shot(guest, 'test/out-mp-guest-card.png');
+await shot(guest, out('out-mp-guest-card.png'));
 await guest.waitForFunction(() => window.__vt.S.g.phase === 'place', null, { timeout: 15000 }); await guest.locator('#view').focus(); await guest.keyboard.press('KeyR'); await host.waitForFunction(() => window.__vt.S.g.agents[1].ready, null, { timeout: 5000 }); await host.waitForTimeout(2500);
 ok('one ready out of two is not enough', await host.evaluate(() => window.__vt.S.g.phase === 'place'), await host.textContent('#prompt'));
 await host.locator('#view').focus(); await host.keyboard.press('KeyR');
@@ -120,7 +115,7 @@ ok('a tag pressed by the guest lands on the host', await host.evaluate(() => win
 await guest.waitForFunction(() => window.__vt.S.g.agents[2].role === 'vampire' && window.__vt.S.me.tags === 1 && window.__vt.S.howls >= 1, null, { timeout: 4000 }).catch(() => {});
 ok('and the howl comes back to the guest', await guest.evaluate(() => window.__vt.S.howls >= 1 && window.__vt.S.me.know[2] === 2), await guest.evaluate(() => JSON.stringify({ howls: window.__vt.S.howls, know: Array.from(window.__vt.S.me.know), tags: window.__vt.S.me.tags, role2: window.__vt.S.g.agents[2].role, log: document.getElementById('log').textContent })));
 ok('voices are placed where their speakers stand', await guest.evaluate(() => { const v = window.__vt, p = [...v.S.voice.peers.values()][0], a = v.S.g.agents[0]; return Math.abs(p.pan.positionX.value - a.x) < 0.5 && Math.abs(p.pan.positionZ.value - a.z) < 0.5; }));
-await shot(guest, 'test/out-mp-guest.png'); await shot(host, 'test/out-mp-host.png');
+await shot(guest, out('out-mp-guest.png')); await shot(host, out('out-mp-host.png'));
 // count to the end: make everyone a vampire and let the host call it
 await host.evaluate(() => { const g = window.__vt.S.g; for (const a of g.agents) { a.role = 'vampire'; a.stun = 0; } });
 await host.keyboard.press('KeyC');
@@ -136,5 +131,4 @@ await host.waitForFunction(() => window.__vt.S.net.roster.size === 0, null, { ti
 ok('a guest who leaves is replaced by a computer player', await host.evaluate(() => window.__vt.S.net.roster.size === 0 && window.__vt.S.g.agents[1].isPlayer === false) && await guest.evaluate(() => window.__vt.S.net === null && window.__vt.S.mode === 'preview'));
 await host.click('#btnLeave'); await host.click('#btnLeaveRoom');
 ok('host closes the room', await host.evaluate(() => window.__vt.S.net === null));
-console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'no console errors');
-await browser.close(); srv.close();
+await finish(browser, site, errs);

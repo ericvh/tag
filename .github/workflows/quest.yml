@@ -1,12 +1,12 @@
-# Checks the native game (native/) and builds APKs of it for Meta Quest and Steam Frame. The APKs are
+# Builds APKs of the native game (native/) for Meta Quest and Steam Frame. The APKs are
 # under "Artifacts" on the run's page. See native/INSTALL.md for putting it on a headset.
 name: Headset apps
 on:
   pull_request:
-    paths: ['native/**', 'site/sim.js', 'test/trace.mjs', 'test/parity.sh', '.github/workflows/quest.yml']
+    paths: ['native/**', '.github/workflows/quest.yml']
   push:
     branches: [main]
-    paths: ['native/**', 'site/sim.js', 'test/trace.mjs', 'test/parity.sh', '.github/workflows/quest.yml']
+    paths: ['native/**', '.github/workflows/quest.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,44 +18,6 @@ env:
   GODOT_DIR: 4.8.stable
   GODOT_URL: https://github.com/godotengine/godot/releases/download/4.8-stable
 jobs:
-  checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - name: Get Godot
-        run: |
-          curl -fsSL --retry 3 -o /tmp/godot.zip "$GODOT_URL/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          unzip -q /tmp/godot.zip -d /tmp/godot
-          sudo mv "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
-      - name: Import the project
-        run: godot --headless --xr-mode off --path native --import
-      - name: It starts and plays, with no script errors
-        run: |
-          godot --headless --xr-mode off --path native -- --autoplay --secs=8 2>&1 | tee /tmp/autoplay.txt
-          grep -q '^autoplay: mode play' /tmp/autoplay.txt
-          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/autoplay.txt
-      - name: The menu works
-        run: timeout 120 godot --headless --xr-mode off --path native --script tests/menu_check.gd -- --autoplay --lobby --panel --secs=999
-      - name: A solo game and the headset controls work (with a simulated headset)
-        run: |
-          timeout 180 godot --headless --xr-mode off --path native --script tests/solo_check.gd -- --check
-          timeout 180 godot --headless --xr-mode off --path native --script tests/xr_check.gd -- --check --panel
-      - name: The field designer and the cast editor work
-        run: timeout 180 godot --headless --xr-mode off --path native --script tests/make_check.gd -- --autoplay --lobby --panel --secs=999
-      - name: Field codes and cast codes match the web game
-        run: |
-          node test/fields-parity.mjs godot
-          node test/cast-parity.mjs godot
-      - name: The rules match the web game
-        run: |
-          for i in 0 15 30; do sh test/parity.sh godot 15 $i > /tmp/parity$i.txt & done; wait
-          cat /tmp/parity*.txt
-          [ "$(grep -c '^15 the same, 0 differ$' /tmp/parity*.txt | grep -c ':1$')" = 3 ]
-
   apk:
     runs-on: ubuntu-latest
     strategy:

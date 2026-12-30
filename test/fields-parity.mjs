@@ -3,6 +3,9 @@
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 import { PRESETS, encodeField, decodeField, generateField, blankField, setCell, setUnder } from '../site/fields.js';
 import { compileField, fieldProblems, generatePlayable } from '../site/sim.js';
+import os from 'node:os';
+import path from 'node:path';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vt-')), tmp = f => path.join(dir, f); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
 const godot = process.argv[2]; if (!godot) { console.error('give the path to the Godot binary'); process.exit(2); }
 const codes = PRESETS.map(p => encodeField(p.make()));
 let s = 99; const r = n => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % n; };
@@ -17,8 +20,8 @@ for (const code of codes) {
 }
 for (let i = 0; i < GEN; i++) out.push(encodeField(generateField(i * 7368787 + 5)));
 for (let i = 0; i < PLAY; i++) out.push(encodeField(generatePlayable(i * 49979687 + 9)));
-fs.writeFileSync('/tmp/vt-codes.txt', codes.join('\n'));
-console.log(execFileSync(godot, ['--headless', '--xr-mode', 'off', '--path', 'native', '--script', 'tests/fields_dump.gd', '--', '/tmp/vt-codes.txt', String(GEN), String(PLAY), '/tmp/vt-fields.txt'], { encoding: 'utf8', timeout: 60000 }).split('\n').filter(l => /random playable|ERROR/.test(l)).join('\n'));
-const got = fs.readFileSync('/tmp/vt-fields.txt', 'utf8').trimEnd().split('\n');
+fs.writeFileSync(tmp('vt-codes.txt'), codes.join('\n'));
+console.log(execFileSync(godot, ['--headless', '--xr-mode', 'off', '--path', 'native', '--script', 'tests/fields_dump.gd', '--', tmp('vt-codes.txt'), String(GEN), String(PLAY), tmp('vt-fields.txt')], { encoding: 'utf8', timeout: 60000 }).split('\n').filter(l => /random playable|ERROR/.test(l)).join('\n'));
+const got = fs.readFileSync(tmp('vt-fields.txt'), 'utf8').trimEnd().split('\n');
 let bad = 0; for (let i = 0; i < Math.max(out.length, got.length); i++) if (out[i] !== got[i] && bad++ < 5) console.log(`line ${i}\n  web:    ${out[i]}\n  native: ${got[i]}`);
 console.log(`${codes.length} codes, ${GEN} random fields, ${PLAY} playable ones: ${bad ? bad + ' lines differ' : 'all the same'}`); process.exit(bad ? 1 : 0);

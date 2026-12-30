@@ -120,9 +120,11 @@ sends the field as a code and the picture of the game in a format that changes b
 
 The files of the game are in `site/`; serve that folder (`npm run serve`, then
 http://localhost:8080). `test/` holds the checks. `npm test` runs the rules tests under plain Node
-with nothing installed. The browser tests (`ui`, `mp`, `speech`, `beds`, `shot`, `shot2`) drive
-headless Chrome through Playwright and have the paths of the machine they were written on near
-the top of each file; `mp` also wants a `nats-server` started with `test/nats.conf`.
+with nothing installed. The browser tests drive headless Chrome: `npm ci`,
+`npx playwright install chromium`, then `npm run test:browser` (or `npm run test:browser -- ui touch` for
+some of them). `mp`, the room test, also wants `nats-server`, on the PATH or named by `NATS`; without it
+that one is left out. `sh test/native.sh /path/to/godot` runs the native game's checks. GitHub runs all of
+these on every pull request.
 
 ## Publishing
 
