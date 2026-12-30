@@ -18,6 +18,12 @@ const BEARDS := [["none", "None"], ["full", "Full beard"], ["chin", "Long thin c
 const EMBLEMS := [["moon", "Crescent moon"], ["bat", "Bat"], ["skull", "Skull"], ["bolt", "Lightning bolt"], ["star", "Star"], ["web", "Spider web"], ["coffin", "Coffin"], ["eye", "Eye"], ["stake", "Crossed stakes"], ["flame", "Flame"]]
 const HEIGHT := [140, 205]
 const WEIGHT := [38, 140]
+## What the web game lets you set by hand about its realistic people. The figures here don't show any of
+## it; it is kept and cleaned so that a cast that passes through this app comes back whole.
+const FINE_NUMBERS := { age = [18, 85], muscle = [0, 100], shoulders = [-100, 100], chest = [-100, 100], bust = [0, 100], waist = [-100, 100], hips = [-100, 100], belly = [0, 100], seat = [-100, 100], neck = [-100, 100], african = [0, 100], asian = [0, 100], european = [0, 100], lipK = [0, 100], length = [55, 160], volume = [80, 130], beard = [0, 100] }
+const FINE_COLOURS := ["hairColor", "lip", "shoeColor"]
+const FINE_NAMES := ["tone", "eyes", "brows", "hair"]
+const NOT_FACE := ["toString", "toLocaleString", "valueOf", "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable"]      # names JavaScript already gives every object, which the web game refuses
 const MAX_VARIANTS := 3
 const MAX_LINE := 90
 const GROUP_SIZE := 14
@@ -109,7 +115,42 @@ static func _clean_img(v) -> String:
 	return ""
 
 static func default_look() -> Dictionary:
-	return { sex = "m", height = 175, weight = 70, skin = 0, hair = "crop", hairColor = 2, outfit = "tee", legs = "jeans", glasses = false, beard = "none", cape = false, mask = false, streamers = false, shield = "", creature = "none", fur = 0, logo = { kind = "emblem", emblem = "moon", text = "", img = "" } }
+	return { sex = "m", height = 175, weight = 70, skin = 0, hair = "crop", hairColor = 2, outfit = "tee", legs = "jeans", glasses = false, beard = "none", cape = false, mask = false, streamers = false, shield = "", creature = "none", fur = 0, face = 0, logo = { kind = "emblem", emblem = "moon", text = "", img = "" } }
+
+static func _finite(v) -> bool: return v is int or (v is float and is_finite(v))
+static func _round_in(v, lo: float, hi: float) -> int: return floori(clampf(v, lo, hi) + 0.5)
+
+## Every character of the text is a letter, or one of the others allowed.
+static func _made_of(s: String, others: String) -> bool:
+	for i in s.length():
+		var c := s.unicode_at(i)
+		if not ((c >= 65 and c <= 90) or (c >= 97 and c <= 122) or others.contains(s[i])): return false
+	return true
+
+static func clean_fine(f) -> Dictionary:
+	var out := {}
+	if f is Array: f = { length = f.size() }                              # a list has a length in JavaScript, and that is a hair length there
+	if not (f is Dictionary): return out
+	for k in FINE_NUMBERS:
+		if _finite(f.get(k)): out[k] = _round_in(f[k], FINE_NUMBERS[k][0], FINE_NUMBERS[k][1])
+	for k in FINE_COLOURS:
+		var v = f.get(k)
+		if v is String and v.length() == 7 and v[0] == "#" and v.substr(1).is_valid_hex_number(): out[k] = v
+	for k in FINE_NAMES:
+		var v = f.get(k)
+		if v is String and v.length() >= 1 and v.length() <= 60 and _made_of(v, "0123456789_-"): out[k] = v
+	if f.get("face") is Dictionary:
+		var face := {}
+		for k in f.face.keys().slice(0, 60):
+			if k is String and k.length() >= 2 and k.length() <= 24 and k[0] >= "a" and k[0] <= "z" and _made_of(k, "") and k not in NOT_FACE and _finite(f.face[k]): face[k] = _round_in(f.face[k], -100, 100)
+		if face.size(): out.face = face
+	return out
+
+## The plain controls win over anything finer said about the same thing.
+static func forget_fine(look: Dictionary, keys: Array) -> void:
+	if not look.has("fine"): return
+	for k in keys: look.fine.erase(k)
+	if look.fine.is_empty(): look.erase("fine")
 
 static func clean_look(src) -> Dictionary:
 	var d := default_look()
@@ -119,16 +160,24 @@ static func clean_look(src) -> Dictionary:
 	var kind: String = lg.kind if lg.get("kind") is String and lg.kind in ["none", "emblem", "text", "image"] else "none"
 	if kind == "image" and img == "": kind = "none"
 	var beard = l.get("beard")
-	return {
+	var height := clampi(floori(_num(l.get("height"), d.height) + 0.5), HEIGHT[0], HEIGHT[1])
+	var weight := clampi(floori(_num(l.get("weight"), d.weight) + 0.5), WEIGHT[0], WEIGHT[1])
+	var face = l.get("face")
+	var has_face: bool = _finite(face) and face == floorf(face) and face >= 0 and face < 1000
+	var fine := clean_fine(l.get("fine"))
+	var out := {
 		sex = "f" if l.get("sex") is String and l.sex == "f" else "m",
-		height = clampi(floori(_num(l.get("height"), d.height) + 0.5), HEIGHT[0], HEIGHT[1]), weight = clampi(floori(_num(l.get("weight"), d.weight) + 0.5), WEIGHT[0], WEIGHT[1]),
+		height = height, weight = weight,
 		skin = clampi(_int(l.get("skin")), 0, SKIN.size() - 1), hair = _pick(HAIR, l.get("hair"), d.hair), hairColor = clampi(_int(l.get("hairColor")), 0, HAIRCOL.size() - 1),
 		outfit = _pick(OUTFITS, l.get("outfit"), d.outfit), legs = _pick(LEGS, l.get("legs"), d.legs), glasses = _truthy(l.get("glasses")),
 		beard = "full" if (beard is bool and beard) or (beard is String and beard == "full") else ("chin" if beard is String and beard == "chin" else "none"),
 		cape = _truthy(l.get("cape")), mask = _truthy(l.get("mask")), streamers = _truthy(l.get("streamers")), shield = _plain(_str(l.get("shield")), "<>").strip_edges().left(10),
 		creature = _pick(CREATURES, l.get("creature"), "none"), fur = clampi(_int(l.get("fur")), 0, FUR.size() - 1),
+		face = int(face) if has_face else (height * 31 + weight * 17 + _int(l.get("skin")) * 101) % 1000,      # someone made before there were faces is given one, and keeps it
 		logo = { kind = kind, emblem = _pick(EMBLEMS, lg.get("emblem"), "moon"), text = _str(lg.get("text")).left(28), img = img },
 	}
+	if fine.size(): out.fine = fine
+	return out
 
 static func clean_lines(src) -> Dictionary:
 	var out := {}
@@ -204,7 +253,7 @@ static func look_for(num: int) -> Dictionary:
 	l.legs = R.pick(["jeans", "jeans", "shorts", "skirt", "skirt"] if f else ["jeans", "jeans", "jeans", "shorts"])
 	l.glasses = R.next() < 0.2
 	l.beard = "full" if (not f and R.next() < 0.3) else "none"
-	l.merge({ cape = false, mask = false, streamers = false, shield = "", creature = "none", fur = 0, logo = { kind = "none", emblem = "moon", text = "", img = "" } })
+	l.merge({ cape = false, mask = false, streamers = false, shield = "", creature = "none", fur = 0, face = (num * 7919) % 1000, logo = { kind = "none", emblem = "moon", text = "", img = "" } })
 	return l
 
 ## The little generator both the strangers' looks and the figure builder use.

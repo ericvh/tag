@@ -101,7 +101,8 @@ func _cast() -> void:
 	ng.text = "Night  shift"; await press("Start"); check("a new group", S.group == "Night shift" and not P._mid.visible)
 	await press("Add someone"); await press("Add someone"); check("two people in it", S.people("Night shift").size() == 2 and P._mid.visible)
 	var c = P.who()
-	await press("Woman"); check("a look changes", c.look.sex == "f")
+	c.look.fine = { bust = 40, waist = 5 }
+	await press("Woman"); check("a look changes", c.look.sex == "f"); check("and wins over the finer points", c.look.fine == { waist = 5 })
 	await press("A bear"); await frames(3); check("a bear", c.look.creature == "bear")
 	await press("Make this one me"); check("that one is me", c.me)
 	await frames(12); await shot("cast-bear")
