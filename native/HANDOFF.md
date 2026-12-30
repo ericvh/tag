@@ -25,6 +25,7 @@ a headset.** The first job is to install one (see [INSTALL.md](INSTALL.md)) and 
 | `ui/meter.gd` | The frame rate meter (`--meter`, or the Comfort page): frames a second, the worst frame, the cost of the rules, draw calls. Prints a `perf:` line every 5 seconds. |
 | `xr/hand_menu.gd` | The powers for bare hands: four words beside the left palm, poked with the right forefinger. |
 | `audio/clips.gd`, `audio/clips/` | The calls and stock lines as recordings of a computer voice, used when the device has no text-to-speech. Made by `python3 tools/clips/make.py` (needs espeak-ng and ffmpeg); replace them with better ones by keeping the file names. |
+| `world/cine.gd` | The cinematic look and the way back to Plain (the Graphics setting). What each part does to the picture, with before and after: `../docs/cinematic/README.md`. |
 | `ui/keys.gd` | The on-screen keyboard: `Keys.attach(edit, menu.root)`. |
 | `world/scenery.gd`, `world/markers.gd`, `world/hand.gd`, `world/weapons.gd` | Moon, stars, trees; the rings and markers in the world; the hands you see as your own; what they hold. |
 | `ui/menu.gd`, `ui/pages.gd`, `ui/look.gd` | The laser menu (a page is a function; `add_page` documents it), the game's own pages, and the colours and fonts. |
@@ -193,6 +194,8 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
    Sitting: press "I am sitting up straight now" and check you stand at full height in the game.
 10. Turn on "Show the frame rate" and play with 14. The top line of the wrist shows it. Write down the
    numbers (#19). The app asks the headset for its lowest refresh rate of 72 or more (`_steady_rate` in `main.gd`).
+12. Graphics on the Game page: Cinematic against Plain. Which looks better through the lenses, is anything too dark
+   to play in, and what does each do to the frame rate? (Every number is at the top of `Cine._apply` and `Cine.use`.)
 11. Cast files: save one on the Cast page's Codes part, find it over USB, load it in the web game, and the other way.
    Does Android's file chooser open from "Load a cast file from this device", and can it be used with the laser?
    If the headset has no text-to-speech voice, are the bundled calls heard instead?

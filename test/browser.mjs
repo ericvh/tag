@@ -26,6 +26,9 @@ export async function serve() {
 // The libraries come from node_modules and not the network, and the typefaces are left out.
 const cors = { 'access-control-allow-origin': '*' };
 export async function offline(page) {
+  // These tests keep time by the clock, and a machine with no graphics card draws the cinematic look's shadows too slowly for
+  // that. So they start in Plain, unless a test has chosen otherwise. test/cine.mjs is the one that tests Cinematic.
+  await page.addInitScript(() => { try { if (!localStorage.getItem('vt.opts')) localStorage.setItem('vt.opts', JSON.stringify({ graphics: 'plain' })); } catch { /* no storage */ } });
   await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', r => r.fulfill({ path: path.join(repo, 'node_modules/three/build/three.module.js'), contentType: 'text/javascript', headers: cors }));
   await page.route('https://cdn.jsdelivr.net/npm/nats.ws@1.30.3/esm/nats.js', r => r.fulfill({ path: path.join(repo, 'node_modules/nats.ws/esm/nats.js'), contentType: 'text/javascript', headers: cors }));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));

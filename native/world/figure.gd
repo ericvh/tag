@@ -113,6 +113,7 @@ func _node(t: Dictionary) -> Node3D:
 		else:
 			var m := StandardMaterial3D.new()
 			m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.95
+			Cine.dress(m, "body")
 			mi.material_override = m; body_mats.append(m)
 		n = mi
 	n.rotation_order = EULER_ORDER_XYZ

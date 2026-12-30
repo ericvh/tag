@@ -3,7 +3,7 @@
 // unless STRICT is set, as it is in the workflow, where a test that cannot run is a failure.
 import { spawn, spawnSync } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { repo } from './browser.mjs';
-const ALL = ['ui', 'speech', 'castui', 'phone', 'touch', 'beds', 'mp'], want = process.argv.slice(2);
+const ALL = ['ui', 'speech', 'castui', 'phone', 'touch', 'beds', 'cine', 'mp'], want = process.argv.slice(2);
 const odd = want.filter(t => !ALL.includes(t)); if (odd.length) { console.error(`no such test: ${odd.join(', ')}. There are: ${ALL.join(', ')}`); process.exit(2); }
 const todo = want.length ? want : [...ALL], results = [];
 const OUT = process.env.OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'vt-test-'));

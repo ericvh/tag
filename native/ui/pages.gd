@@ -48,6 +48,9 @@ func _game(box: VBoxContainer) -> void:
 		"Before the call, a pair raise an arch of clasped hands. If either drew the vampire card, both start as vampires.")
 	menu.choice(box, "Ground", [["mulch", "Wood chips"], ["lava", "Lava"]], main.ground, func(v) -> void:
 		_put("ground", v); main._show_field())
+	menu.choice(box, "Graphics", [["cinematic", "Cinematic"], ["plain", "Plain"]], main.graphics, func(v) -> void:
+		_put("graphics", v); Cine.use(v != "plain", main.env, main.scenery),
+		"Cinematic: a brighter moon and deeper dark, an edge of light on people, mist, and grain in the wood. How far you can see is the same in both.")
 	menu.toggle(box, "Spoken lines", main.spoken, func(v) -> void: _put("spoken", v))
 
 func _pause(box: VBoxContainer) -> void:

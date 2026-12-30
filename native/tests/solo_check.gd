@@ -34,6 +34,15 @@ func _run() -> void:
 	if not main.voice.ready_to_speak():
 		check("and it is what is heard when there is no voice", main.speak("The game, is afoot!", "price", 1.0) and not main.speak("Pass the salt.", "plain", 1.0))
 
+	# the cinematic look, and the way back
+	var wood: StandardMaterial3D = FieldView._mat("grain")
+	check("the cinematic look is on to begin with", Cine.on and main.env.tonemap_mode == Environment.TONE_MAPPER_AGX and wood.normal_enabled and wood.normal_texture != null and wood.rim_enabled and main.scenery.extras.visible)
+	var fog := [main.env.fog_depth_begin, main.env.fog_light_color, main.env.background_color]
+	Cine.use(false, main.env, main.scenery)
+	check("Plain puts everything back", main.env.tonemap_mode == Environment.TONE_MAPPER_LINEAR and is_equal_approx(main.env.ambient_light_energy, 0.55) and not wood.normal_enabled and not wood.rim_enabled and wood.roughness == 1.0 and wood.metallic_specular == 0.0
+		and not main.scenery.extras.visible and is_equal_approx(main.scenery.moon_light.light_energy, Scenery.MOON_PLAIN))
+	Cine.use(true, main.env, main.scenery)
+	check("neither look touches the fog", fog == [main.env.fog_depth_begin, main.env.fog_light_color, main.env.background_color] and main.env.background_mode == Environment.BG_COLOR)
 	main.dark = "moonlit"; main.start_as = "human"; main.hightower = "npc"
 	main.start_game()
 	check("a card is held up", main.card != null)
@@ -42,6 +51,7 @@ func _run() -> void:
 	check("the hiding prompt", main.hud.prompt().begins_with("Hide."))
 	await shot("place")
 	await to_play()
+	await frames(2); check("a dark patch lies under everyone standing", main.scenery.blobs.visible_instance_count >= 1)
 	check("the game is live", main.g.phase == "play")
 	var me: Sim.Agent = main.me
 	Sim.pickup(main.g, me, main.g.weapons[0], 0); me.stam = 0.4; me.winded = true

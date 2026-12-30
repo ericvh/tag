@@ -102,6 +102,14 @@ base64 inside JSON because some places that can show the game serve no other bin
 The code is based on HumanForge (MIT) and the bodies, hair, clothes and skins are from MakeHuman (CC0); see
 `site/people/LICENSE.txt` and `ASSETS.txt`. The high tops were made for this and are CC0 too.
 
+## Graphics
+
+**Graphics** on the Game tab is **Cinematic** or **Plain**. Cinematic has a brighter moon and deeper
+shadows, an edge of light on people, mist and a sky with a direction to it, and grain in the wood. Plain
+is the game as it was drawn before, and is lighter work for a slow device. How far you can see is the
+same in both: the fog is as thick as it was. What each part does, with before and after pictures and the
+measurements, is in [docs/cinematic](docs/cinematic/README.md).
+
 ## Native, for Meta Quest
 
 `native/` is a Godot 4 project that makes the same game a native app for Meta Quest, with a
@@ -140,6 +148,7 @@ To do the same by hand: `npm run deploy`.
 - `sim.js`      the rules, physics and computer players; runs under Node as well
 - `fields.js`   pieces, presets, the random generator, field codes
 - `world.js`    the three.js scene
+- `cine.js`     the cinematic look, added to three.js's own shaders, and the way back to Plain
 - `people.js`   realistic people, drawn over the simple figures in `world.js`
 - `people/`     what they are made of: `lib/` (code) and `data/` (bodies, faces, hair, clothes)
 - `net.js`      rooms over the relay, snapshots

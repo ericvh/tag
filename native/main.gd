@@ -41,6 +41,8 @@ var skill := "normal"        # easy, normal, hard
 var conceal := true          # hidden identities
 var sunrise := 120
 var ground := "mulch"        # mulch, lava
+var graphics := "cinematic"  # cinematic, plain (world/cine.gd)
+var scenery: Scenery
 var spoken := true
 
 # ---- comfort: ui/comfort_page.gd is where these are set ----
@@ -55,7 +57,7 @@ var words_at := 1            # and where: 0 low, 1 lower than the middle, 2 near
 var body := true             # see your own body when you look down
 var show_meter := false:     # frame time and the like, on the wrist and in the log
 	set(v): show_meter = v; meter.on = v; meter.line = ""
-const KEEP: Array[String] = ["field_i", "players", "team_on", "start_as", "hightower", "dark", "skill", "conceal", "sunrise", "ground", "spoken", "turning", "vignette", "lefty", "seated", "sit_h", "lift_cm", "words", "words_at", "body", "show_meter"]
+const KEEP: Array[String] = ["field_i", "players", "team_on", "start_as", "hightower", "dark", "skill", "conceal", "sunrise", "ground", "graphics", "spoken", "turning", "vignette", "lefty", "seated", "sit_h", "lift_cm", "words", "words_at", "body", "show_meter"]
 
 # ---- a game in progress ----
 var paused := false
@@ -193,7 +195,9 @@ func _build_rig() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	add_child(Scenery.new())
+	scenery = Scenery.new()
+	add_child(scenery)
+	Cine.use(graphics != "plain", env, scenery)
 	field_view = FieldView.new()
 	add_child(field_view)
 
@@ -812,6 +816,8 @@ func _process(dt: float) -> void:
 	# everyone where the rules put them
 	var seen := 0
 	var reach := env.fog_depth_end + 1.0
+	var feet := PackedVector3Array()
+	scenery.drift(dt)
 	for a: Sim.Agent in g.agents:
 		if a != me:
 			# someone right out in the black is not drawn, nor moved: that is most of a headset's work saved on a big field
@@ -819,8 +825,10 @@ func _process(dt: float) -> void:
 			figures[a.id].visible = near
 			if not near: continue
 		seen += 1
+		if a.grounded and not a.ghost and a.bat == null: feet.append(Vector3(a.x, a.y, a.z))
 		figures[a.id].pose(a, dt, g.t, not g.opts.conceal, a == me)
 		if a == me: figures[a.id].own_pose(a, dt, body)
+	scenery.patches(feet)
 	for i in g.weapons.size():
 		var w: Sim.Weapon = g.weapons[i]
 		var n := weapon_nodes[i]

@@ -19,7 +19,10 @@ const press = async (n, f) => { const [x, y] = await mid(btn(n)); await touch('t
 const where = () => get(() => [window.__vt.S.me.x, window.__vt.S.me.z]), dist = (a, b) => +Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(2);
 
 await page.locator('#btnPlay').tap(); ok('the stick and buttons are up as soon as the game is', await get(() => !document.getElementById('touch').hidden && document.querySelectorAll('#tbtns button').length === 4));
-await adv(4);
+// Past the dealing of the cards, when nobody can move yet. Stepped until it is over and not for a fixed time: how long
+// the deal takes in steps depends on how busy the machine is.
+for (let i = 0; i < 40 && await get(() => window.__vt.S.g.phase === 'deal'); i++) await adv(0.5);
+await adv(0.5);
 const [sx, sy] = await mid(page.locator('#stick'));
 let a = await where(); await touch('touchStart', [[0, sx, sy]]); await touch('touchMove', [[0, sx, sy - 48]]); await adv(0.4); let b = await where(); ok('stick: pushed, you walk', dist(a, b) > 0.5, dist(a, b));
 let y0 = await get(() => window.__vt.S.look.yaw); await touch('touchStart', [[0, sx, sy - 48], [1, 300, 300]]); await touch('touchMove', [[0, sx, sy - 48], [1, 220, 300]]); const turned = await page.waitForFunction(y => window.__vt.S.look.yaw !== y, y0, { timeout: 3000 }).then(() => true, () => false); ok('the other thumb looks round meanwhile', turned && await get(() => window.__vt.S.stick.id !== null));
