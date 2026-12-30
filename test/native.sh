@@ -2,7 +2,7 @@
 # Every headless check of the native game that needs nothing but Godot and Node, a few at a time:
 #   sh test/native.sh /path/to/godot
 # Fails if a check fails or if any script error is printed along the way. (Rooms and figures have checks of
-# their own that need more: test/rooms-native.mjs and test/figures-parity.mjs.)
+# their own that need more: test/rooms-native.mjs, test/figures-parity.mjs and test/people-parity.mjs.)
 G=${1:?give the path to the Godot binary}; cd "$(dirname "$0")/.." || exit 2
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 check() {   # name, then the command. Its output is kept, and shown if something is wrong with it.
@@ -26,7 +26,11 @@ wait
 check fields    node test/fields-parity.mjs "$G" &
 check cast      node test/cast-parity.mjs "$G" &
 wait
+check people    "$G" --headless --xr-mode off --path native --script tests/people_check.gd &
+check people-data node tools/people/to-native.mjs --check &
+wait
 for i in 0 15 30; do check rules-$i sh test/parity.sh "$G" 15 $i & done
 wait
 [ -f "$T/autoplay.failed" ] || grep -q '^autoplay: mode play' "$T/autoplay.txt" || { echo "FAILED  autoplay: no game was under way at the end"; : > "$T/autoplay.failed"; }
+[ -f "$T/autoplay.failed" ] || grep -q '^autoplay: .* people [1-9]' "$T/autoplay.txt" || { echo "FAILED  autoplay: nobody in the game was a realistic person"; : > "$T/autoplay.failed"; }
 set -- "$T"/*.failed; [ ! -e "$1" ]

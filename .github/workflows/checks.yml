@@ -67,6 +67,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: The figures it builds match the web game
         run: node test/figures-parity.mjs godot
+      - name: The realistic people it works out match the web game
+        run: node test/people-parity.mjs godot
       - name: The data copied from the web game is up to date
         # emblems.json is left out: it holds pictures, which another version of the browser may pack differently
         run: |

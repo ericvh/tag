@@ -16,6 +16,8 @@ a headset.** The first job is to install one (see [INSTALL.md](INSTALL.md)) and 
 | `world/field_view.gd` | Draws the playground from the same compiled field the rules use. A port of `buildField` in `../site/world.js`, drawn as a handful of MultiMeshes. |
 | `world/figure.gd` | Builds and poses the players. The simple shapes come from the web game as data. |
 | `world/figure_parts.gd` | Works out the body for any look: `makeAgent` from `../site/world.js`, number for number. Change one, change both. |
+| `people/` | The realistic people (the Game page's "How people look"). `human_kit.gd` turns a look into a person as `../site/people.js` does; `person_build.gd` builds body, hair and clothes; `person.gd` is the figure in the world, which follows the simple figure's pose; `people.gd` builds them one at a time on a spare thread. What it leaves out against the web game, with pictures: `../docs/people/README.md`. |
+| `data/people/` | The body, shapes, clothes, hair and pictures for the realistic people. Written from `../site/people/data` by `node tools/people/to-native.mjs`; the `.import` files are committed. |
 | `make/field_kit.gd` | Making fields: writing share codes, placing pieces, the designer's checks, the random generator. A port of the rest of `../site/fields.js`. |
 | `cast/` | `cast_kit.gd`: looks, lines and cast codes, cleaned as in `../site/cast.js`. `cast_store.gd`: who is kept on the device, in `user://cast.json` and `user://clips/`. `recorder.gd`: the microphone. `cast_file.gd`: cast files in the web game's format (people and their recordings, as WAV), and fitting a picture to a shirt. |
 | `ui/fields_page.gd`, `ui/field_map.gd` | The field designer. |
@@ -56,6 +58,9 @@ Run these from the repository root. `GODOT` is the path to the Godot 4.8 binary.
   designer's checks, 300 random fields), `node test/cast-parity.mjs $GODOT` (121 casts through cast
   codes both ways) and `node test/figures-parity.mjs $GODOT` (511 figures part by part; needs a
   browser). Last result: all the same.
+- **The realistic people match the web game.** `node test/people-parity.mjs $GODOT` works out 72 people both ways
+  (what they wear, their build, points of the body). Last result: all the same. `tests/people_check.gd` (part of
+  `test/native.sh`) builds the cast and checks feet on the ground in each pose, the hands, the eyes, the ghost and the switch.
 - **The designer and the cast editor work** with a simulated laser: `$GODOT --headless --xr-mode off
   --path native --script tests/make_check.gd -- --autoplay --lobby --panel --secs=999`.
 - **The menu, a solo game and the headset controls work**, each played by a script. All start with
@@ -78,7 +83,7 @@ Run these from the repository root. `GODOT` is the path to the Godot 4.8 binary.
   times that on a Quest. It should still fit, but measure it there.
 
 **Not checked at all:** anything in a headset (tracking, controllers, the climbing, comfort,
-frame rate), sound and speech (there was no audio device), the Android export.
+frame rate, with simple figures or realistic people), sound and speech (there was no audio device), the Android export.
 
 ## Rooms and voice
 
@@ -196,6 +201,10 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
    numbers (#19). The app asks the headset for its lowest refresh rate of 72 or more (`_steady_rate` in `main.gd`).
 12. Graphics on the Game page: Cinematic against Plain. Which looks better through the lenses, is anything too dark
    to play in, and what does each do to the frame rate? (Every number is at the top of `Cine._apply` and `Cine.use`.)
+13. How people look, on the Game page: Realistic against Simple figures, with 14 players and the frame rate showing.
+   Write down both sets of numbers. Do people appear one by one in the first seconds without a hitch? Do skin, hair
+   and clothes look right, are numbers and logos on the chest and back, and do weapons sit in the hands?
+   If Realistic is too slow, the first things to cut are in `../docs/people/README.md`.
 11. Cast files: save one on the Cast page's Codes part, find it over USB, load it in the web game, and the other way.
    Does Android's file chooser open from "Load a cast file from this device", and can it be used with the laser?
    If the headset has no text-to-speech voice, are the bundled calls heard instead?
@@ -207,6 +216,8 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
 - A recording in a cast file saved by an older copy of the web game (WebM or Ogg) cannot be played here.
   The app says how many it left out. Saving the file again from the web game as it is now fixes it.
 - The bundled voice is espeak-ng: clear, plainly a machine. Better clips are a matter of replacing files.
+- The realistic people do not blink or change expression, have no cloth pictures or fur, and walk by copying the
+  simple figure. Your own body, the bear and the bunny stay simple figures. See `../docs/people/README.md`.
 - A store build. Releases for sideloading are built from a tag: see INSTALL.md, "Releases".
 
 ## Sensible next steps

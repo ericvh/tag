@@ -64,4 +64,5 @@ static func use(cinematic: bool, env: Environment, scenery: Scenery) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX if on else Environment.TONE_MAPPER_LINEAR
 	env.tonemap_exposure = 1.15 if on else 1.0
 	env.ambient_light_energy = 0.3 if on else 0.55
+	People.rim(on)
 	if scenery != null: scenery.cinematic(on)

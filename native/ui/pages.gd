@@ -51,6 +51,8 @@ func _game(box: VBoxContainer) -> void:
 	menu.choice(box, "Graphics", [["cinematic", "Cinematic"], ["plain", "Plain"]], main.graphics, func(v) -> void:
 		_put("graphics", v); Cine.use(v != "plain", main.env, main.scenery),
 		"Cinematic: a brighter moon and deeper dark, an edge of light on people, mist, and grain in the wood. How far you can see is the same in both.")
+	menu.choice(box, "How people look", [["real", "Realistic"], ["simple", "Simple figures"]], main.people, func(v) -> void: _put("people", v),
+		"Realistic people take a moment each to appear. Simple figures are faster: try them if the game stutters. Bears and bunnies are always simple figures.")
 	menu.toggle(box, "Spoken lines", main.spoken, func(v) -> void: _put("spoken", v))
 
 func _pause(box: VBoxContainer) -> void:

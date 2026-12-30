@@ -130,7 +130,7 @@ jobs:
           unzip -l "$A" | tee /tmp/files.txt | grep -E '\.so$|assets/data/|classes'
           grep -E 'supportedDevices|intent.category|headtracking|libopenxr' /tmp/manifest.txt || true
           for p in INTERNET RECORD_AUDIO MODIFY_AUDIO_SETTINGS; do grep -q "android.permission.$p'" /tmp/badging.txt || { echo "no $p"; exit 1; }; done
-          for f in lib/arm64-v8a/libgodot_android.so lib/arm64-v8a/libgodotopenxrvendors.so libopenxr_loader.so libwebrtc_native.android assets/data/fields.json assets/data/cast.json assets/data/figures.json; do
+          for f in lib/arm64-v8a/libgodot_android.so lib/arm64-v8a/libgodotopenxrvendors.so libopenxr_loader.so libwebrtc_native.android assets/data/fields.json assets/data/cast.json assets/data/figures.json assets/data/people/people.json assets/data/people/shapes.bin assets/data/people/body.bin assets/data/people/proxies/clothes-shoes07.bin; do
             grep -q "$f" /tmp/files.txt || { echo "missing from the APK: $f"; exit 1; }; done
           ! grep -E 'lib/(x86|x86_64|armeabi)' /tmp/files.txt
       - name: Check what a Quest needs

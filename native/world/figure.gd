@@ -21,6 +21,11 @@ var labels: Array[Label3D] = []
 var bubble: Label3D
 var bubble_until := 0.0
 var is_ghost := false
+var look = null                   # the look this figure was made from (null: a stranger's, by number)
+var person: Person                # the realistic person drawn in this figure's place, once there is one (people/)
+var _job = null
+var _shield_from: Node
+var _shield_at: Transform3D
 
 static func load_data() -> void:
 	if not _data.is_empty(): return
@@ -43,7 +48,9 @@ static func create(cast_id: String, number: int) -> Figure:
 ## The figure for any look at all (clean it with CastKit.clean_look first if it came from outside), or for a stranger if look is null.
 static func from_look(look, number: int) -> Figure:
 	load_data()
-	return _make(FigureParts.build(look, number), number)
+	var f := _make(FigureParts.build(look, number), number)
+	f.look = look
+	return f
 
 static func _make(d: Dictionary, number: int) -> Figure:
 	var f := Figure.new()
@@ -232,6 +239,39 @@ static func _pattern(kind: String) -> ImageTexture:
 		_glitter_tex = ImageTexture.create_from_image(img)
 	return _glitter_tex
 
+## Asks for a realistic person to be drawn in place of this figure. Until they are ready, and for bears and bunnies
+## always, the figure is what is seen.
+func want_person() -> void:
+	var L: Dictionary = look if look != null else CastKit.look_for(num)
+	if person != null or _job != null or not People.on or not HumanKit.can_be_person(L): return
+	_job = People.ask(L, num, _got_person)
+
+func _got_person(p: Person) -> void:
+	_job = null
+	if p == null: return
+	person = p
+	add_child(p)
+	joints.fig.visible = false
+	var sh := shield()
+	if sh != null:
+		_shield_from = sh.get_parent(); _shield_at = sh.transform
+		sh.reparent(p.shield_home, false); sh.position = Vector3(0.02, 0.09, 0.075)
+
+## Back to the simple figure; the person is kept for another time.
+func drop_person() -> void:
+	if _job != null: _job.off = true; _job = null
+	if person == null: return
+	if _shield_from != null and person.shield_home.get_child_count() > 0:
+		var sh := person.shield_home.get_child(0)
+		sh.reparent(_shield_from, false); sh.transform = _shield_at
+	_shield_from = null
+	People.give(person); person = null
+	joints.fig.visible = true
+
+## Where something held in a hand is hung: 1 the weapon hand, 0 the other.
+func hold(i: int) -> Node3D:
+	return person.grips[i] if person != null else joints["hold%d" % i]
+
 ## Words over someone's head for a few seconds.
 func say(text: String, color: Color, secs: float, now: float) -> void:
 	bubble.text = text; bubble.modulate = color; bubble.visible = true; bubble_until = now + secs
@@ -368,5 +408,10 @@ func pose(a: Sim.Agent, dt: float, time: float, show_roles: bool, is_me: bool) -
 	_ease(joints.arm1, 0, rArm, kk); _ease(joints.arm0, 0, lArm, kk)
 	_ease(joints.elbow1, 0, -rEl, kk); _ease(joints.elbow0, 0, -lEl, kk)
 	joints.arm0.rotation.z = lz; joints.arm1.rotation.z = rz
+	if person != null:
+		if a.ghost: person.haunt()
+		person.shine(k != 0, eye_mat)
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		person.follow(self, a, cam.global_position.distance_to(global_position) if cam != null else 0.0)
 	if a.stun > 0 and not is_me: say("%d one-thousand" % mini(10, floori(10 - a.stun) + 1), Color.html("#d6ee58"), 0.3, time)
 	if time > bubble_until: bubble.visible = false
