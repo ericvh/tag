@@ -35,10 +35,17 @@ static func load_data() -> void:
 			pv[i] = Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); nv[i] = Vector3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2])
 		_shapes[k] = [pv, nv]
 
-## The figure for a member of the cast (by id), or for a stranger (by the number on their shirt).
+## The figure for a member of the cast (by id), or for a stranger (by the number on their shirt), as the web game exported them.
 static func create(cast_id: String, number: int) -> Figure:
 	load_data()
-	var d: Dictionary = _data.figures[cast_id] if _data.figures.has(cast_id) else _data.strangers[clampi(number, 1, 14)]
+	return _make(_data.figures[cast_id] if _data.figures.has(cast_id) else _data.strangers[clampi(number, 1, 14)], number)
+
+## The figure for any look at all (clean it with CastKit.clean_look first if it came from outside), or for a stranger if look is null.
+static func from_look(look, number: int) -> Figure:
+	load_data()
+	return _make(FigureParts.build(look, number), number)
+
+static func _make(d: Dictionary, number: int) -> Figure:
 	var f := Figure.new()
 	f.num = number
 	f.tall = d.tall
@@ -83,14 +90,13 @@ func _node(t: Dictionary) -> Node3D:
 		l.pixel_size = 0.125 / (maxi(text.length(), 4) * 0.62 * 48.0)      # the board is 0.14 wide before its own scale
 		l.shaded = true; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 		labels.append(l); n = l
+	elif mat == "logo" and t.has("logo") and t.logo.kind == "text":
+		n = _shirt_words(t.logo.text); labels.append(n)
 	elif mat == "logo":
 		var mi := MeshInstance3D.new()
 		var q := QuadMesh.new(); q.size = Vector2(0.14, 0.14); mi.mesh = q
 		var m := StandardMaterial3D.new()
-		var img := Image.new()
-		var url: String = t.get("img", "")
-		if url.contains(",") and img.load_png_from_buffer(Marshalls.base64_to_raw(url.get_slice(",", 1))) == OK:
-			m.albedo_texture = ImageTexture.create_from_image(img)
+		m.albedo_texture = _logo_tex(t.logo) if t.has("logo") else _picture(t.get("img", ""))
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color.html("#b9bcc4"); m.cull_mode = BaseMaterial3D.CULL_BACK
 		mi.material_override = m; n = mi
 	else:
@@ -114,6 +120,46 @@ func _node(t: Dictionary) -> Node3D:
 	n.scale = Vector3(t.s[0], t.s[1], t.s[2])
 	if t.has("name"): joints[t.name] = n
 	return n
+
+static var _logo_cache := {}
+static func _logo_tex(logo: Dictionary) -> ImageTexture:
+	if logo.kind == "image": return _picture(logo.img)
+	if _logo_cache.is_empty():
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/emblems.json"))
+		for k in d: _logo_cache[k] = _picture(d[k])
+	return _logo_cache.get(logo.emblem)
+
+## A picture from a data address, fitted into a square. Null if it cannot be read.
+static func _picture(url: String) -> ImageTexture:
+	if not url.contains(","): return null
+	var raw := Marshalls.base64_to_raw(url.get_slice(",", 1))
+	var img := Image.new()
+	var err := img.load_png_from_buffer(raw) if url.begins_with("data:image/png") else (img.load_jpg_from_buffer(raw) if url.begins_with("data:image/jpeg") else img.load_webp_from_buffer(raw))
+	if err != OK or img.is_empty(): return null
+	var w := img.get_width()
+	var h := img.get_height()
+	if w != h:
+		img.convert(Image.FORMAT_RGBA8)
+		var side := maxi(w, h)
+		var sq := Image.create(side, side, false, Image.FORMAT_RGBA8)
+		sq.blit_rect(img, Rect2i(0, 0, w, h), Vector2i((side - w) / 2, (side - h) / 2)); img = sq
+	return ImageTexture.create_from_image(img)
+
+## Words on a shirt: up to three short rows, in the page's display type.
+static func _shirt_words(text: String) -> Label3D:
+	var rows := []
+	for w in text.strip_edges().to_upper().split(" ", false):
+		if rows.size() and (rows[-1] + " " + w).length() <= 9: rows[-1] += " " + w
+		else: rows.append(w)
+	rows = rows.slice(0, 3)
+	var l := Label3D.new()
+	l.font = Look.font("display"); l.font_size = 96; l.outline_size = 0; l.modulate = Color.html("#b9b9b0")
+	var wide := 1.0
+	for r in rows: wide = maxf(wide, l.font.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x)
+	l.pixel_size = minf(0.14 / 128 * 40 / 96, 0.129 / wide)
+	l.line_spacing = -18; l.text = "\n".join(rows)
+	l.shaded = true; l.double_sided = false; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+	return l
 
 ## Parts are [shape, colour, x, y, z, sx, sy, sz, rx, ry, rz]: the shape scaled, turned (X then Y
 ## then Z, as three.js does) and moved, then all merged into one mesh coloured per vertex.

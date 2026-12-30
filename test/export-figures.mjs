@@ -23,6 +23,9 @@ const out = await page.evaluate(async () => {
   return { shapes: w.exportShapes(), figures, strangers };
 });
 fs.writeFileSync('native/data/figures.json', JSON.stringify(out));
+// the shirt emblems, drawn by the web game, for the looks people make on the headset
+const emblems = await page.evaluate(async () => { const { drawLogo, EMBLEMS } = await import('/cast.js'); return Object.fromEntries(EMBLEMS.map(([k]) => [k, drawLogo({ kind: 'emblem', emblem: k }).toDataURL('image/png')])); });
+fs.writeFileSync('native/data/emblems.json', JSON.stringify(emblems));
 const parts = t => (t.parts ? t.parts.length : 0) + (t.c || []).reduce((s, c) => s + parts(c), 0);
 console.log(`shapes: ${Object.keys(out.shapes).join(' ')}`);
 console.log(`figures: ${Object.keys(out.figures).length} cast, ${out.strangers.length - 1} strangers; ${Object.values(out.figures).reduce((s, f) => s + parts(f.tree), 0)} parts in the cast; ${(fs.statSync('native/data/figures.json').size / 1024) | 0} KB`);

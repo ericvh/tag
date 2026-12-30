@@ -1763,7 +1763,8 @@ static func _hint(g: Dictionary, a: Agent, text: String) -> void:
 ## A player's turn: movement, then whatever they asked to do. More input keys: yaw, shield, ready,
 ## count, grab (which hand, or null), anyHand, invoke, use, tips (points of a held stake), hands
 ## (a vampire's hands), snatch, mes, bat (a heading, or null).
-## (Rooms, where a guest reports their own position, are not in this port yet: see site/sim.js.)
+## For a guest in a room, who moves on their own machine and reports in: pos {x,y,z}, tp, layer, post,
+## moving, running, sneakNow, onBars, clingLip (or null), clingD.
 static func stepPlayer(g: Dictionary, a: Agent, dt: float, inp: Dictionary) -> void:
 	var F: Dictionary = g.F
 	if inp.get("yaw") != null: a.yaw = inp.yaw
@@ -1772,7 +1773,24 @@ static func stepPlayer(g: Dictionary, a: Agent, dt: float, inp: Dictionary) -> v
 		glide(a, dt)
 		if a.bat == null: a.tp += 1
 		return
-	if not a.away: movePlayer(g, a, dt, inp)
+	if inp.get("pos") != null:
+		# a guest in the room: take their word for where they are standing
+		var p = inp.pos
+		if is_finite(p.x + p.y + p.z) and absf(p.x) <= F.bx and absf(p.z) <= F.bz and inp.get("tp") == a.tp:
+			a.x = p.x; a.y = p.y; a.z = p.z
+			relayer(F, a)
+			if inp.get("layer") != null: a.layer = int(inp.layer)
+			var lc := cellAt(F, a.x, a.z)
+			var h: float
+			if layerOf(F, a, lc) >= 0: h = F.fl[lc][a.layer]
+			else:
+				a.layer = -1; h = surfH(F, a.x, a.z)
+			a.grounded = a.y - h < 0.08; a.onWood = a.grounded and (a.layer >= 0 or F.sWood)
+		a.moving = inp.get("moving", false); a.post = clampi(int(inp.get("post", 0)), 0, 2); a.onBars = inp.get("onBars", false); a.running = inp.get("running", false); a.sneak = inp.get("sneakNow", false)
+		a.cling = { lip = float(inp.clingLip), d = int(inp.get("clingD", 0)) } if inp.get("clingLip") != null else null
+		if a.onBars or a.cling != null:
+			a.grounded = false; a.onWood = false
+	elif not a.away: movePlayer(g, a, dt, inp)
 	if inp.get("ready", false) and g.phase == "place" and not a.ready:
 		a.ready = true; ev(g, "ready", { a = a.id })
 	var grab = inp.get("grab")

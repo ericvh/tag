@@ -4,23 +4,34 @@ This folder is a Godot 4 project (made and checked with **Godot 4.8 stable**) th
 game in `../site/` into a native app for **Meta Quest** (Pro, 3, 3S) through OpenXR. It also runs
 at a desk with a keyboard and mouse, which is how most of it was checked.
 
-It was written in a cloud session that had Godot but no headset, no Android SDK and no sound.
-So: the rules are proven, the picture has been looked at, and **nothing here has ever run on a
-headset or been built into an APK.** The first job on a real computer is to do that and fix
-what it shows up.
+It was written in cloud sessions that had Godot but no headset and no sound. The rules are proven,
+the picture has been looked at, and GitHub builds an APK from it, but **nothing here has ever run on
+a headset.** The first job is to install that APK (see [INSTALL.md](INSTALL.md)) and fix what it shows up.
 
 ## What is here
 
 | File | What it is |
 | --- | --- |
 | `sim/sim.gd` | The game itself: field geometry, physics, the rules, the computer players. A line-for-line port of `../site/sim.js`, same order, same names. |
-| `world/field_view.gd` | Draws the playground from the same compiled field the rules use. Written fresh (boxes and pyramids in two MultiMeshes), so it is simpler than the web game's but agrees with the collisions. |
-| `world/figure.gd` | Builds and poses the players. The figures are not re-coded here: the web game writes them out as data and this reassembles them, so they are the same figures. |
-| `main.gd`, `main.tscn` | Lobby, controls (headset and keyboard), the game loop, events, sound, speech, words on screen. Everything is built in code; the scene file is one node. |
+| `world/field_view.gd` | Draws the playground from the same compiled field the rules use. A port of `buildField` in `../site/world.js`, drawn as a handful of MultiMeshes. |
+| `world/figure.gd` | Builds and poses the players. The simple shapes come from the web game as data. |
+| `world/figure_parts.gd` | Works out the body for any look: `makeAgent` from `../site/world.js`, number for number. Change one, change both. |
+| `make/field_kit.gd` | Making fields: writing share codes, placing pieces, the designer's checks, the random generator. A port of the rest of `../site/fields.js`. |
+| `cast/` | `cast_kit.gd`: looks, lines and cast codes, cleaned as in `../site/cast.js`. `cast_store.gd`: who is kept on the device, in `user://cast.json` and `user://clips/`. `recorder.gd`: the microphone. |
+| `ui/fields_page.gd`, `ui/field_map.gd` | The field designer. |
+| `ui/cast_page.gd` | The cast editor. |
+| `ui/keys.gd` | The on-screen keyboard: `Keys.attach(edit, menu.root)`. |
+| `world/scenery.gd`, `world/markers.gd`, `world/hand.gd`, `world/weapons.gd` | Moon, stars, trees; the rings and markers in the world; the hands you see as your own; what they hold. |
+| `ui/menu.gd`, `ui/pages.gd`, `ui/look.gd` | The laser menu (a page is a function; `add_page` documents it), the game's own pages, and the colours and fonts. |
+| `ui/hud.gd`, `ui/card.gd` | Words in front of you and on the left wrist, the breath bar, prompts; the dealt card. |
+| `audio/` | `sounds.gd` makes every sound from arithmetic when the app starts. `speech.gd` paces the device's text-to-speech and puts the sound beds under it. |
+| `xr/bare_hands.gd` | Playing without controllers: turns tracked hands into the controller input the game already reads. |
+| `fonts/`, `art/` | The web game's typefaces (with their licences) and a few textures. The `.png.import` files are committed on purpose: they turn mipmaps on. |
+| `main.gd`, `main.tscn` | The rig, controls (headset and keyboard), the game loop and events. Everything is built in code; the scene file is one node. |
 | `data/fields.json` | The five preset fields and 40 random ones, as share codes. Written by `node test/export-native.mjs`. |
 | `data/cast.json` | Team Fiasco (looks, descriptions, lines), the stock lines, the strangers' looks. Same script. |
-| `data/figures.json` | The shapes and the figures: 12 cast, 14 strangers. Written by `node test/export-figures.mjs` (needs a browser through Playwright). |
-| `tests/` | Headless checks: `trace.gd` (for the comparison below), `smoke.gd`, `figure_check.gd`. |
+| `data/figures.json`, `data/emblems.json` | The shapes, the shirt emblems, and the figures of the 12 cast and 14 strangers (now only a reference; the game builds its own). Written by `node test/export-figures.mjs` (needs a browser through Playwright). |
+| `tests/` | Headless checks: `trace.gd` (for the comparison below), `smoke.gd`, `figure_check.gd`, and the scripted players of the menu, a solo game, the headset controls and the editors. |
 | `openxr_action_map.tres` | Godot's default OpenXR action map, unedited. |
 
 `../site/` stays the source of truth for fields, cast and figures. After changing any of them
@@ -35,6 +46,18 @@ Run these from the repository root. `GODOT` is the path to the Godot 4.8 binary.
   the web engine under Node and in `sim.gd` under headless Godot, and compares their traces
   line by line. Last result: 45 the same, 0 differ. If you change `sim.gd` or `site/sim.js`,
   change both and run this.
+- **Fields, casts and figures match the web game.** `node test/fields-parity.mjs $GODOT` (codes, the
+  designer's checks, 300 random fields), `node test/cast-parity.mjs $GODOT` (121 casts through cast
+  codes both ways) and `node test/figures-parity.mjs $GODOT` (511 figures part by part; needs a
+  browser). Last result: all the same.
+- **The designer and the cast editor work** with a simulated laser: `$GODOT --headless --xr-mode off
+  --path native --script tests/make_check.gd -- --autoplay --lobby --panel --secs=999`.
+- **The menu, a solo game and the headset controls work**, each played by a script. All start with
+  `$GODOT --headless --xr-mode off --path native --script`:
+  `tests/menu_check.gd -- --check --panel` clicks through the menu with a laser;
+  `tests/solo_check.gd -- --check` plays through card, HUD, sounds and the end screen;
+  `tests/xr_check.gd -- --check --panel` plays with simulated controllers, then simulated bare hands
+  (`--seed=N` for another game). `--check` neither reads nor saves your settings.
 - **It starts and plays.** `$GODOT --headless --xr-mode off --path native -- --autoplay --secs=8`
   starts a game, walks about and quits, printing one `autoplay:` line. No script errors.
 - **It draws.** With software graphics (`xvfb-run $GODOT --rendering-driver opengl3 --path native
@@ -48,26 +71,49 @@ Run these from the repository root. `GODOT` is the path to the Godot 4.8 binary.
 **Not checked at all:** anything in a headset (tracking, controllers, the climbing, comfort,
 frame rate), sound and speech (there was no audio device), the Android export.
 
+## Rooms and voice
+
+`net/nats.gd` is a small NATS client over a WebSocket, `net/room.gd` is a port of `../site/net.js`
+(same messages, so browsers and headsets share a room), `net/voice.gd` is the voice, and
+`net/rooms.gd` ties them to the game and brings the "Play together" page of the menu.
+
+- **Voice.** Godot's WebRTC (github.com/godotengine/webrtc-native, fetched by
+  `sh native/tools/get-webrtc.sh`) carries data channels only, no audio tracks. So the app sends
+  sound over a data channel, as 16 kHz mu-law, and `site/voice.js` answers in kind when the other
+  end is the app. Browsers still use ordinary audio tracks with each other. **The published web
+  page has to be the version with that change before a browser and a headset can hear each other;**
+  rooms themselves work with the older page. Without the extension the app runs and only voice is missing.
+- **Checking it.** `GODOT=... NATS=/path/to/nats-server node test/rooms-native.mjs` starts a relay on
+  this machine and plays two rooms at once: a native host with a browser and another native player,
+  and a browser host with a native guest. Joining, dealing, walking, tagging, weapons, the bat, the
+  end, dealing again, leaving, and sound both ways (a made-up tone in place of the microphone).
+- **From a desk:** `-- --host=CODE` or `-- --join=CODE`, with `--relay=wss://...` and `--name=...`.
+  M mutes in a game.
+- **Not checked, because it needs headsets:** the real microphone and the headset's permission question,
+  whether a headset's own speakers come back through its microphone as an echo (the app does nothing
+  about echo itself), voice between two different networks (only a public STUN server is set; some
+  networks need a TURN server), the public relay, and what a room costs in frame rate.
+
 ## Getting it onto a Quest
 
-These are the usual steps; check each against the current Godot documentation for 4.8
-("Deploying to Android", and the XR section on Meta Quest), because the details move.
+The workflow `.github/workflows/quest.yml` builds an APK for every pull request and every push to
+main that touches `native/`, and by hand. [INSTALL.md](INSTALL.md) says where to find it and how to
+put it on a headset. The export preset is `export_presets.cfg` ("Meta Quest": Gradle, OpenXR,
+arm64-v8a, the Meta features of the OpenXR Vendors plugin, internet and microphone).
 
-1. Install Godot 4.8 (standard build). Open `native/` once so it imports.
-2. Android tools: a JDK (17), the Android SDK with platform-tools, a build-tools and platform
-   version Godot asks for, and the NDK and CMake versions it names. Point Editor Settings >
-   Export > Android at the SDK and JDK. Godot can make the debug keystore.
-3. Editor > Manage Export Templates: download the templates for this Godot version. Then
-   Project > Install Android Build Template.
-4. Add the **Godot OpenXR Vendors** plugin that matches this Godot version (Asset Library, or
-   github.com/GodotVR/godot_openxr_vendors releases) so it lands in `native/addons/`, and
-   enable it. `native/.gitignore` does not exclude `addons/`; decide whether to commit it.
-5. Project > Export > Add > Android. Turn on Use Gradle Build, set XR Mode to OpenXR, enable
-   the Meta features of the vendors plugin, keep arm64-v8a only, give it a package name, and
-   set the minimum SDK the plugin asks for. No export preset is committed, because one could
-   not be tested here.
-6. Headset: developer mode on, USB debugging allowed, `adb devices` shows it. Export, then
-   `adb install -r <the apk>`, or use the editor's one-click deploy.
+To build one here you need Godot 4.8 with its export templates, JDK 17, and the Android SDK with
+platform 36, build-tools 36.1.0 and NDK 29.0.14206865, with Editor Settings > Export > Android
+pointed at the JDK and the SDK. Then, from the repository root:
+
+    sh native/tools/get-addons.sh          # the vendors plugin, at the version Godot 4.8 names; not committed
+    sh native/tools/get-webrtc.sh          # voice in rooms; not committed
+    mkdir -p native/build
+    godot --headless --path native --import
+    godot --headless --path native --install-android-build-template --export-debug "Meta Quest" build/VampireTag.apk
+    adb install -r native/build/VampireTag.apk
+
+The workflow uses `--export-release` signed with a debug key instead, because the rules run faster in
+the release template. No signing key or password is in the repository.
 
 Quicker for trying things: with a PC OpenXR runtime (Quest Link or SteamVR) running, pressing
 Play in the editor puts the game in the headset with no export at all. On a Mac that route is
@@ -78,17 +124,18 @@ was looked at here.
 
 ## Controls
 
-**Headset.** Left stick moves; push it less than half way and you sneak; click it to run.
-Right stick left and right turns in 30 degree steps; down and up on it ducks and rises, for
-playing seated (really crouching and lying down works too: posture is read from head height).
-Either trigger uses what is in that hand (stab, wave the cross, or reach out as a vampire).
-Touching counts as well: a held stake's point, and a vampire's hands. Grip takes hold: of a
-weapon within reach, or of anything solid, and then you climb by pulling. A jumps (and climbs
-a ledge in front of you). B and Y say "ready" before the call; after it they drop what that
-hand holds, or with the hand empty, Y calls a count and B invokes the cross (mesmerize, for a
-vampire). X is the shield (snatch, for a vampire). Click the right stick to go as a bat. The
-menu button leaves the game. In the lobby the sticks choose and A starts; the words on screen
-say which.
+**Headset.** The web game's layout; the menu's Controls table says the same (`ui/pages.gd`).
+In the menu, point and pull a trigger. In a game: the left stick moves, less than half way sneaks,
+click it to run. The right stick turns in steps; down lowers you, or opens a hatch you stand on; up
+rises or jumps. Really crouching and lying down works too. A jumps. A trigger readies before the
+call, and then uses that hand: stab, tag, or hold up the cross. Touching counts as well. Grip picks
+up, drops, and takes hold of anything solid, so you climb by pulling. X snatches, Y mesmerizes, B
+goes as a bat where your right hand points, and a click of the right stick calls a count. An empty
+hand close to your face is the shield. The menu button takes a time out.
+
+**Bare hands.** Put the controllers down. A pinch is the trigger and a fist is the grip. In a game a
+left pinch walks, a right pinch acts, both together jump, and walking over a weapon picks it up. Left
+palm to your face with a pinch takes a time out. Bat, snatch, mesmerize and count need controllers.
 
 **Keyboard.** W A S D, mouse to look, Space jump, Shift run, X duck, Z sneak, E pick up or
 drop, F or click to use, V invoke, R ready, Q shield, C count, 1 bat, 2 snatch, 3 mesmerize,
@@ -96,7 +143,7 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
 
 ## What to try first on the headset, in order
 
-1. Does it start in the headset and show the lobby text in front of you? (OpenXR start-up is
+1. Does it start in the headset with the menu in front of you, in reach of the laser and readable? (OpenXR start-up is
    in `_build_rig` in `main.gd`.)
 2. Start a game. Are you standing on the deck at the right height, facing the way the figure
    would, with hands where your hands are? (`start_game`, and the end of `_process`.)
@@ -105,29 +152,22 @@ Esc leave. Lobby: arrows, T, M, N, K, H, Enter.
 4. Crouch and lie down for the catacombs; then the same with the right stick.
 5. Grip a rail or a ledge and pull. This is the part most likely to need work: the grip test
    is `Sim.handTouch`, the pull goes in as `inp.pull`, letting go as `inp.fling`.
-6. Pick up a weapon with the grip, stab with a trigger and by touch, drop with B or Y.
+6. Pick up a weapon with the grip, stab with a trigger and by touch, drop with the grip. Do the hands and weapons sit right?
+   (Angles and offsets are guesses: `HOLD` and `TIP` in `world/weapons.gd`, `_dress_hands` in `main.gd`.)
 7. Play a whole game against the computer. Check that the words can be read, that the howl,
-   the call and the lines are heard (speech uses the device's text-to-speech, if it has a
-   voice), and what the frame rate does with 14 players.
+   the call, the footsteps and the lines are heard and balanced (speech uses the device's
+   text-to-speech, if it has a voice), and what the frame rate does with 14 players.
+8. Put the controllers down and try bare hands. The pinch and fist thresholds are in `xr/bare_hands.gd`.
 
 ## What the native game does not have yet
 
-- Rooms: no multiplayer and no voice chat. The web game's `net.js` and `voice.js` are not
-  ported, and `stepPlayer` in `sim.gd` leaves out the branch where a guest reports its own
-  position.
-- No field designer and no way to type a field code in. Fields come from `data/fields.json`.
-- No cast editor, no recordings, no line-writing. Team Fiasco is built in; you can play as any
-  of them or as a stranger. New looks need the web game and `test/export-figures.mjs`.
-- Figures for strangers exist for numbers 1 to 14, which is every number a game deals.
-- The picture is plainer than the web game's: no tree line, no drifting lava, railings on
-  ramps are level, and there is no dealt-card screen (the card is told in words).
-- Words on screen are plain text: a line in front of you for big moments, the rest on the
-  left wrist. No breath bar, only a percentage.
-- Sound is a howl and a few synthesized cues. No dread or panic beds under the voices.
+- In the cast editor: no picture of your own on a shirt (one that arrives in a cast code is shown), no
+  cast files, so recordings stay on the device they were made on, and nothing to have Claude write lines.
+- You see your own hands but no body below the neck.
+- Bare hands cannot go as a bat, snatch, mesmerize or call a count.
 
 ## Sensible next steps
 
 1. Get it running on the headset and fix what steps 1 to 5 above turn up.
-2. Make the hands look like hands, and put weapons in them properly.
-3. A wrist or laser menu, so the lobby is not sticks and buttons.
-4. Then, in whatever order matters: rooms, the dealt card, sound beds, a field code entry.
+2. Tune what only a headset can show: hand and weapon angles, where the words sit, comfort, sound levels.
+3. Measure the frame rate with 14 players, and in a room.

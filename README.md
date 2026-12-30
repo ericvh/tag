@@ -36,6 +36,8 @@ A page served over https can only reach a `wss://` relay. `ws://` works from `ht
 
 ## Voice
 
+(The headset app joins the same calls over a data channel instead of an audio track; `voice.js` says how.)
+
 Voice is WebRTC, peer to peer, with the relay carrying only the handshakes. In a game each
 voice comes from where its speaker is standing. The default ICE list is one public STUN
 server. Players behind strict NATs will need a TURN server: add it to the ICE servers box as

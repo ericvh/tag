@@ -1,0 +1,151 @@
+# Checks the native game (native/) and builds an APK of it for Meta Quest. The APK is under
+# "Artifacts" on the run's page. See native/INSTALL.md for putting it on a headset.
+name: Quest app
+on:
+  pull_request:
+    paths: ['native/**', 'site/sim.js', 'test/trace.mjs', 'test/parity.sh', '.github/workflows/quest.yml']
+  push:
+    branches: [main]
+    paths: ['native/**', 'site/sim.js', 'test/trace.mjs', 'test/parity.sh', '.github/workflows/quest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quest-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_DIR: 4.8.stable
+  GODOT_URL: https://github.com/godotengine/godot/releases/download/4.8-stable
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Get Godot
+        run: |
+          curl -fsSL --retry 3 -o /tmp/godot.zip "$GODOT_URL/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo mv "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+      - name: Import the project
+        run: godot --headless --xr-mode off --path native --import
+      - name: It starts and plays, with no script errors
+        run: |
+          godot --headless --xr-mode off --path native -- --autoplay --secs=8 2>&1 | tee /tmp/autoplay.txt
+          grep -q '^autoplay: mode play' /tmp/autoplay.txt
+          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/autoplay.txt
+      - name: The menu works
+        run: timeout 120 godot --headless --xr-mode off --path native --script tests/menu_check.gd -- --autoplay --lobby --panel --secs=999
+      - name: A solo game and the headset controls work (with a simulated headset)
+        run: |
+          timeout 180 godot --headless --xr-mode off --path native --script tests/solo_check.gd -- --check
+          timeout 180 godot --headless --xr-mode off --path native --script tests/xr_check.gd -- --check --panel
+      - name: The field designer and the cast editor work
+        run: timeout 180 godot --headless --xr-mode off --path native --script tests/make_check.gd -- --autoplay --lobby --panel --secs=999
+      - name: Field codes and cast codes match the web game
+        run: |
+          node test/fields-parity.mjs godot
+          node test/cast-parity.mjs godot
+      - name: The rules match the web game
+        run: |
+          for i in 0 15 30; do sh test/parity.sh godot 15 $i > /tmp/parity$i.txt & done; wait
+          cat /tmp/parity*.txt
+          [ "$(grep -c '^15 the same, 0 differ$' /tmp/parity*.txt | grep -c ':1$')" = 3 ]
+
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Get Godot
+        run: |
+          curl -fsSL --retry 3 -o /tmp/godot.zip "$GODOT_URL/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo mv "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+      - name: Android export template (cached)
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-android-templates-4.8-stable-1
+      - name: Get the Android export template
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o /tmp/templates.tpz "$GODOT_URL/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/$GODOT_DIR"
+          unzip -q -j /tmp/templates.tpz templates/version.txt 'templates/android_*' -d "$HOME/.local/share/godot/export_templates/$GODOT_DIR"
+          rm /tmp/templates.tpz
+      - name: Get the plugins that are not in the repository
+        run: for s in native/tools/get-*.sh native/get-*.sh; do if [ -f "$s" ]; then sh "$s"; fi; done
+      # Signing. An APK only installs over an earlier one if both have the same signature. The key made
+      # here is a throwaway debug key kept in the Actions cache; if the cache is lost, uninstall the old
+      # app first. To keep one key for good, make the repository secret QUEST_KEYSTORE_BASE64 from a
+      # keystore with alias androiddebugkey and password android.
+      - name: Signing key (cached)
+        uses: actions/cache@v4
+        with:
+          path: ~/quest-key
+          key: quest-debug-key-1
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.QUEST_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p ~/quest-key
+          if [ -n "$KEY" ]; then
+            printf %s "$KEY" | base64 -d > ~/signing.keystore
+          else
+            [ -f ~/quest-key/debug.keystore ] || keytool -genkeypair -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias androiddebugkey -keystore ~/quest-key/debug.keystore -storepass android -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US"
+            cp ~/quest-key/debug.keystore ~/signing.keystore
+          fi
+      - name: Point Godot at the Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.1.0" "ndk;29.0.14206865" > /dev/null
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.8.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
+      - name: Build
+        # The release template, because the rules run a good deal faster in it, signed with the debug key.
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /home/runner/signing.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          sed -i "s|^version/code=.*|version/code=${{ github.run_number }}|" native/export_presets.cfg
+          mkdir -p native/build
+          godot --headless --xr-mode off --path native --import
+          godot --headless --xr-mode off --path native --install-android-build-template --export-release "Meta Quest" build/VampireTag.apk 2>&1 | tee /tmp/export.txt
+          test -s native/build/VampireTag.apk
+      - name: Check what is in it
+        run: |
+          B="$ANDROID_HOME/build-tools/36.1.0"; A=native/build/VampireTag.apk
+          "$B/apksigner" verify --print-certs "$A"
+          "$B/aapt2" dump badging "$A" | tee /tmp/badging.txt
+          "$B/aapt2" dump xmltree --file AndroidManifest.xml "$A" > /tmp/manifest.txt
+          unzip -l "$A" | tee /tmp/files.txt | grep -E '\.so$|assets/data/|classes'
+          grep -E 'supportedDevices|intent.category|headtracking|libopenxr' /tmp/manifest.txt
+          for p in INTERNET RECORD_AUDIO MODIFY_AUDIO_SETTINGS; do grep -q "android.permission.$p'" /tmp/badging.txt || { echo "no $p"; exit 1; }; done
+          for f in lib/arm64-v8a/libgodot_android.so lib/arm64-v8a/libgodotopenxrvendors.so libopenxr_loader.so libwebrtc_native.android assets/data/fields.json assets/data/cast.json assets/data/figures.json; do
+            grep -q "$f" /tmp/files.txt || { echo "missing from the APK: $f"; exit 1; }; done
+          grep -q 'com.oculus.intent.category.VR' /tmp/manifest.txt
+          grep -q "uses-feature-not-required: name='oculus.software.handtracking'" /tmp/badging.txt      # hands are optional
+          ! grep -E 'lib/(x86|x86_64|armeabi)' /tmp/files.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VampireTag-quest
+          path: native/build/VampireTag.apk
+          compression-level: 0

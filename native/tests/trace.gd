@@ -9,15 +9,17 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var fi := int(args[0]); var sd := int(args[1]); var players := int(args[2]); var steps := int(args[3])
 	var pseed := int(args[4]) if args.size() > 4 else 0   # with a fifth number, agent 0 is a player fed made-up input
+	var gseed := int(args[5]) if args.size() > 5 else 0   # with a sixth, agent 1 is a guest who reports made-up positions, as in a room
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/fields.json"))
 	var all: Array = data.presets + data.random
 	var F := Sim.compileField(Sim.decodeField(all[fi].code))
-	var g := Sim.createGame(F, { players = players, botsOnly = pseed == 0, humans = 1, startAs = "vampire" if pseed % 2 else "human", skill = "normal", conceal = true, sunrise = 120, dark = "dark", hightower = "npc" if fi % 2 else "off" }, sd)
+	var g := Sim.createGame(F, { players = players, botsOnly = pseed == 0, humans = 2 if gseed else 1, startAs = "vampire" if pseed % 2 else "human", skill = "normal", conceal = true, sunrise = 120, dark = "dark", hightower = "npc" if fi % 2 else "off" }, sd)
 	var nums := []
 	for a in g.agents: nums.append(str(a.num))
 	var out := PackedStringArray(["nodes %d entries %d head %d nums %s" % [F.nodes.size(), F.entries.size(), g.head, ",".join(nums)]])
 	var pr := Sim.Rng.new(pseed if pseed else 1)
 	var yaw := 0.0; var mag := 0.0; var run := false; var sneak := false
+	var gr := Sim.Rng.new(gseed if gseed else 1)
 	var i := 1
 	while i <= steps and g.phase != "over":
 		var inp = null
@@ -28,6 +30,14 @@ func _init() -> void:
 			for k in 9: r.append(pr.next())
 			inp = { yaw = yaw, wx = sin(yaw) * mag, wz = cos(yaw) * mag, run = run, sneak = sneak, ready = true, anyHand = true, jump = r[0] < 0.03, lower = r[1] < 0.01, use = r[2] < 0.05, grab = 0 if r[3] < 0.03 else null,
 				invoke = r[4] < 0.005, count = r[5] < 0.002, snatch = r[6] < 0.01, mes = r[7] < 0.01, bat = yaw if r[8] < 0.005 else null }
+		if gseed:
+			var r := []
+			for k in 12: r.append(gr.next())
+			var a: Sim.Agent = g.agents[1]
+			var cling: bool = r[6] < 0.05
+			var pos := { x = a.x + (r[0] - 0.5) * 0.4, y = maxf(0.0, a.y + ((r[2] - 0.5) * 1.5 if r[1] < 0.1 else 0.0)), z = a.z + (r[3] - 0.5) * 0.4 }
+			inp = { byId = { 0: inp if inp != null else {}, 1: { pos = pos, tp = a.tp + 1 if r[4] < 0.05 else a.tp, yaw = r[5] * 6.283, layer = null if r[7] < 0.5 else int((r[7] - 0.5) * 8) - 1, post = int(r[8] * 3), moving = r[9] < 0.7, running = r[9] < 0.2, sneakNow = r[9] > 0.9, onBars = r[6] > 0.95, clingLip = 1.5 if cling else null, clingD = int(r[2] * 4) if cling else 0,
+				ready = true, use = r[10] < 0.1, count = r[10] > 0.999, snatch = r[11] < 0.01, mes = r[11] > 0.99, grab = 0 if r[11] > 0.5 and r[11] < 0.55 else null, anyHand = true, invoke = r[10] > 0.9 and r[10] < 0.92 } } }
 		Sim.stepGame(g, 1.0 / 60, inp)
 		if i % 120 == 0: Sim.botCounts(g)
 		for e in g.events:
