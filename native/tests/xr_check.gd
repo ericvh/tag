@@ -45,6 +45,25 @@ func put(c: int, y := -1.0) -> void:                 # stand the player on a cel
 	me.vx = 0; me.vz = 0; me.vy = 0; me.climb = null; me.cling = null; me.stun = 0.0; me.grounded = true; me.layer = -1; me.post = 0; me.room = 1e9; me.duck = 0.0
 	main.duck_steps = 0
 
+## Every action the game reads must be bound for the Steam Frame's controllers, on the hand it is read from, to inputs they have.
+func _frame_profile() -> void:
+	var path := "/interaction_profiles/valve/frame_controller_valve"
+	var map: OpenXRActionMap = load("res://openxr_action_map.tres")
+	var p := map.find_interaction_profile(path)
+	check("the action map has the Steam Frame's controllers", p != null)
+	if p == null: return
+	var got := {}
+	for i in p.get_binding_count():
+		var b := p.get_binding(i)
+		var hand_i := 0 if b.binding_path.begins_with("/user/hand/left/") else 1
+		if not map.get_action_set(0).actions.has(b.action): check("  %s is an action in the set" % b.binding_path, false)
+		got["%d %s" % [hand_i, b.action.resource_name]] = b.binding_path
+	var need := ["0 menu_button", "0 ax_button", "0 by_button", "1 ax_button", "1 by_button", "1 x_button", "1 y_button", "1 start_button"]
+	for i in 2:
+		for k in ["trigger", "grip", "primary", "primary_click", "grip_pose", "aim_pose", "haptic"]: need.append("%d %s" % [i, k])
+	var lost := need.filter(func(k): return not got.has(k))
+	check("everything the game reads is bound for them" + ("" if lost.is_empty() else ", but not: " + ", ".join(lost)), lost.is_empty())
+
 func _run() -> void:
 	for i in 2:
 		var c := XRControllerTracker.new()
@@ -142,6 +161,14 @@ func _run() -> void:
 	hand(1, Vector3(0.15, 1.35, -0.2), Vector3(0.0, 0.0, -1)); await frames(4)
 	await shot("xr-pause")
 	main.resume(); await frames(3)
+	# a Steam Frame: X, Y and Menu are on the right hand
+	main.log_lines.clear(); main.now += 60.0
+	await press(1, "start_button"); check("the right menu button is a time out too", main.paused and main.menu.is_open)
+	main.resume(); await frames(3)
+	check("Quest controllers are not taken for a Steam Frame's", not main.frame_pads())
+	ctl[1].profile = "/interaction_profiles/valve/frame_controller_valve"; check("a Steam Frame's controllers are known", main.frame_pads())
+	ctl[1].profile = ""
+	_frame_profile()
 	# no controllers: hands are seen instead
 	for i in 2: XRServer.remove_tracker(ctl[i])
 	var bh: Array[XRHandTracker] = []

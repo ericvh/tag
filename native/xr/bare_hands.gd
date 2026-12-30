@@ -23,7 +23,8 @@ func setup(main_) -> void:
 
 func _process(_dt: float) -> void:
 	on = false
-	if not main.xr: return
+	# the hands a Steam Frame reports are worked out from the controllers being held, so they never mean bare hands
+	if not main.xr or OS.has_feature("steam_frame"): return
 	for i in 2: _hand(i)
 
 func _hand(i: int) -> void:

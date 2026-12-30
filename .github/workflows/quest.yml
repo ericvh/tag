@@ -1,6 +1,6 @@
-# Checks the native game (native/) and builds an APK of it for Meta Quest. The APK is under
-# "Artifacts" on the run's page. See native/INSTALL.md for putting it on a headset.
-name: Quest app
+# Checks the native game (native/) and builds APKs of it for Meta Quest and Steam Frame. The APKs are
+# under "Artifacts" on the run's page. See native/INSTALL.md for putting it on a headset.
+name: Headset apps
 on:
   pull_request:
     paths: ['native/**', 'site/sim.js', 'test/trace.mjs', 'test/parity.sh', '.github/workflows/quest.yml']
@@ -58,6 +58,12 @@ jobs:
 
   apk:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { preset: Meta Quest, apk: VampireTag.apk, artifact: VampireTag-quest, key: quest-debug-key-1 }
+          - { preset: Steam Frame, apk: VampireTag-SteamFrame.apk, artifact: VampireTag-steam-frame, key: frame-debug-key-1 }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -93,7 +99,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/quest-key
-          key: quest-debug-key-1
+          key: ${{ matrix.key }}
       - name: Signing key
         env:
           KEY: ${{ secrets.QUEST_KEYSTORE_BASE64 }}
@@ -128,24 +134,30 @@ jobs:
           sed -i "s|^version/code=.*|version/code=${{ github.run_number }}|" native/export_presets.cfg
           mkdir -p native/build
           godot --headless --xr-mode off --path native --import
-          godot --headless --xr-mode off --path native --install-android-build-template --export-release "Meta Quest" build/VampireTag.apk 2>&1 | tee /tmp/export.txt
-          test -s native/build/VampireTag.apk
+          godot --headless --xr-mode off --path native --install-android-build-template --export-release "${{ matrix.preset }}" "build/${{ matrix.apk }}" 2>&1 | tee /tmp/export.txt
+          test -s "native/build/${{ matrix.apk }}"
       - name: Check what is in it
         run: |
-          B="$ANDROID_HOME/build-tools/36.1.0"; A=native/build/VampireTag.apk
+          B="$ANDROID_HOME/build-tools/36.1.0"; A="native/build/${{ matrix.apk }}"
           "$B/apksigner" verify --print-certs "$A"
           "$B/aapt2" dump badging "$A" | tee /tmp/badging.txt
           "$B/aapt2" dump xmltree --file AndroidManifest.xml "$A" > /tmp/manifest.txt
           unzip -l "$A" | tee /tmp/files.txt | grep -E '\.so$|assets/data/|classes'
-          grep -E 'supportedDevices|intent.category|headtracking|libopenxr' /tmp/manifest.txt
+          grep -E 'supportedDevices|intent.category|headtracking|libopenxr' /tmp/manifest.txt || true
           for p in INTERNET RECORD_AUDIO MODIFY_AUDIO_SETTINGS; do grep -q "android.permission.$p'" /tmp/badging.txt || { echo "no $p"; exit 1; }; done
           for f in lib/arm64-v8a/libgodot_android.so lib/arm64-v8a/libgodotopenxrvendors.so libopenxr_loader.so libwebrtc_native.android assets/data/fields.json assets/data/cast.json assets/data/figures.json; do
             grep -q "$f" /tmp/files.txt || { echo "missing from the APK: $f"; exit 1; }; done
+          ! grep -E 'lib/(x86|x86_64|armeabi)' /tmp/files.txt
+      - name: Check what a Quest needs
+        if: matrix.preset == 'Meta Quest'
+        run: |
           grep -q 'com.oculus.intent.category.VR' /tmp/manifest.txt
           grep -q "uses-feature-not-required: name='oculus.software.handtracking'" /tmp/badging.txt      # hands are optional
-          ! grep -E 'lib/(x86|x86_64|armeabi)' /tmp/files.txt
+      - name: Check what a Steam Frame needs
+        if: matrix.preset == 'Steam Frame'
+        run: python3 native/tests/frame_manifest.py /tmp/manifest.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: VampireTag-quest
-          path: native/build/VampireTag.apk
+          name: ${{ matrix.artifact }}
+          path: native/build/${{ matrix.apk }}
           compression-level: 0
