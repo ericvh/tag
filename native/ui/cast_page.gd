@@ -21,6 +21,7 @@ var _scroll: ScrollContainer
 var _view: SubViewport
 var _stand: Node3D
 var _fig: Figure
+var _still := Sim.Agent.new()
 var _stale := false
 var _wait := 0.0
 var _turn := 0.0
@@ -140,11 +141,12 @@ func _process(dt: float) -> void:
 	_wait -= dt
 	if _stale and _wait <= 0:
 		_stale = false; _wait = 0.12                      # a slider being dragged asks for a new body many times a second
-		if _fig != null: _fig.queue_free(); _fig = null
+		if _fig != null: _fig.drop_person(); _fig.queue_free(); _fig = null
 		var c = who()
 		if c != null:
 			_fig = Figure.from_look(c.look, 1 + store.people(store.group).find(c))
 			_stand.add_child(_fig)
+			_fig.want_person()
 			for s in 2:
 				_fig.joints["elbow%d" % s].rotation.x = -0.22; _fig.joints["arm%d" % s].rotation.z = -0.06 if s else 0.06
 	if _dirty and _wait <= -1.0:
@@ -152,6 +154,7 @@ func _process(dt: float) -> void:
 		if not store.save(): menu.status("This could not be saved. Copy the cast code to keep it.", true)
 	_turn += dt * 0.5
 	_stand.rotation.y = _turn
+	if _fig != null and _fig.person != null: _fig.person.follow(_fig, _still, 0.0)
 	if rec.on and _rec_btn != null and is_instance_valid(_rec_btn): _rec_btn.text = "Stop " + "|".repeat(1 + int(rec.level * 5))
 
 ## Something about the person changed: keep it, and dress them again if it shows.

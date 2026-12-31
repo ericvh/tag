@@ -9,3 +9,4 @@ addons/godotopenxrvendors/
 build/
 *.keystore
 addons/webrtc/
+!data/people/**/*.import

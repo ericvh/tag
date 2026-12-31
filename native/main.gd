@@ -42,6 +42,8 @@ var conceal := true          # hidden identities
 var sunrise := 120
 var ground := "mulch"        # mulch, lava
 var graphics := "cinematic"  # cinematic, plain (world/cine.gd)
+var people := "real":        # real, simple: realistic people, or the simple figures alone, which are faster (people/)
+	set(v): people = v; People.on = v != "simple"; _people_changed()
 var scenery: Scenery
 var spoken := true
 
@@ -57,7 +59,7 @@ var words_at := 1            # and where: 0 low, 1 lower than the middle, 2 near
 var body := true             # see your own body when you look down
 var show_meter := false:     # frame time and the like, on the wrist and in the log
 	set(v): show_meter = v; meter.on = v; meter.line = ""
-const KEEP: Array[String] = ["field_i", "players", "team_on", "start_as", "hightower", "dark", "skill", "conceal", "sunrise", "ground", "graphics", "spoken", "turning", "vignette", "lefty", "seated", "sit_h", "lift_cm", "words", "words_at", "body", "show_meter"]
+const KEEP: Array[String] = ["field_i", "players", "team_on", "start_as", "hightower", "dark", "skill", "conceal", "sunrise", "ground", "graphics", "people", "spoken", "turning", "vignette", "lefty", "seated", "sit_h", "lift_cm", "words", "words_at", "body", "show_meter"]
 
 # ---- a game in progress ----
 var paused := false
@@ -74,6 +76,7 @@ var g := {}
 var me: Sim.Agent
 var chars: Array = []        # the cast member each agent is, or null
 var figures: Array[Figure] = []
+var _lined := []                 # --lineup: [figure, where they stand]
 var weapon_nodes: Array[WeaponModel] = []
 var acc := 0.0
 var slow := 0.0
@@ -173,6 +176,7 @@ func _ready() -> void:
 			if a.begins_with("--shot="): auto_shot = a.get_slice("=", 1)
 			if a.begins_with("--players="): players = int(a.get_slice("=", 1))
 			if a.begins_with("--card="): start_as = a.get_slice("=", 1)
+			if a.begins_with("--people="): people = a.get_slice("=", 1)
 		if args.has("--lineup"): _lineup()
 		elif not args.has("--lobby"):
 			_show_field(); start_game()
@@ -246,10 +250,13 @@ func _lineup() -> void:
 	mode = "lineup"
 	var team: Array = cast.teams[0].members
 	var n := team.size() + 2
-	var a := Sim.Agent.new()
 	for i in n:
+		var a := Sim.Agent.new()
 		var f := Figure.create(team[i].id if i < team.size() else "", i + 1)
 		add_child(f)
+		if i < team.size(): f.look = CastKit.clean_look(team[i].look)
+		f.want_person()
+		_lined.append([f, a])
 		a.x = (i - (n - 1) / 2.0) * 0.85; a.y = 0.0; a.z = F.bz + 6.0; a.yaw = 0.0; a.id = i
 		f.pose(a, 1.0, 0.0, false, false)
 		if i < team.size(): f.say(team[i].name, Color("e4e9f5"), 99.0, 0.0)
@@ -432,17 +439,29 @@ func start_game() -> void:
 	enter_game(game, 0)
 	show_card()
 
+## How people look was changed: everyone on the field changes with it.
+func _people_changed() -> void:
+	for f in figures:
+		if People.on:
+			if figures.find(f) != (me.id if me != null else -1): f.want_person()
+		else: f.drop_person()
+
+func _clear_figures() -> void:
+	for f in figures:
+		f.drop_person(); f.queue_free()
+	figures.clear()
+
 ## Put this player into a game: a real one, or a guest's copy of the host's (see net/rooms.gd).
 func enter_game(game: Dictionary, my_id: int) -> void:
 	g = game
 	me = g.agents[my_id]
-	for f in figures: f.queue_free()
-	figures.clear()
+	_clear_figures()
 	for a in g.agents:
 		var ch = chars[a.id]
 		var f := Figure.from_look(ch.look if ch != null else null, a.num)
 		add_child(f)
 		figures.append(f)
+		if a.id != my_id: f.want_person()
 	figures[my_id].own()
 	_dress_hands()
 	for w in weapon_nodes: w.queue_free()
@@ -492,8 +511,7 @@ func resume() -> void:
 
 func end_game() -> void:
 	mode = "lobby"; paused = false; _faced = false
-	for f in figures: f.queue_free()
-	figures.clear()
+	_clear_figures()
 	for w in weapon_nodes: w.queue_free()
 	weapon_nodes.clear()
 	g = {}; me = null
@@ -773,6 +791,7 @@ func _snap(turn: float) -> void:
 # =============================== the loop ===============================
 
 func _process(dt: float) -> void:
+	People.tick()
 	now += dt
 	if auto:
 		if mode == "play" and g.phase != "over":
@@ -781,9 +800,12 @@ func _process(dt: float) -> void:
 			yaw += dt * 0.4
 		if now >= auto_secs:
 			if auto_shot != "": get_viewport().get_texture().get_image().save_png(auto_shot)
-			print("autoplay: mode ", mode, " phase ", g.get("phase", "-"), " t ", g.get("t", 0.0), " figures ", figures.size(), " fps ", Engine.get_frames_per_second())
+			print("autoplay: mode ", mode, " phase ", g.get("phase", "-"), " t ", g.get("t", 0.0), " figures ", figures.size(), " people ", figures.filter(func(f): return f.person != null).size(), " fps ", Engine.get_frames_per_second(),
+				" draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " triangles ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 			get_tree().quit()
-	if mode == "lineup": return
+	if mode == "lineup":
+		for q in _lined: q[0].pose(q[1], dt, 0.0, false, false)
+		return
 	if mode == "lobby":
 		_lobby(dt); return
 	var inp := _input_xr(dt) if xr else _input_flat()
@@ -835,7 +857,7 @@ func _process(dt: float) -> void:
 		var parent: Node = self
 		if w.holder != null:
 			if w.holder == me: parent = hands[w.hand] if xr else cam
-			else: parent = figures[w.holder.id].joints["hold1" if w.holder.held.find(w) == 0 else "hold0"]
+			else: parent = figures[w.holder.id].hold(1 if w.holder.held.find(w) == 0 else 0)
 		if n.get_parent() != parent: n.reparent(parent, false)
 		if parent == self: n.lie(Vector3(w.x, w.y, w.z), w.fly != null, g.t, i)
 		elif w.holder != me: n.seat_in_fist()
